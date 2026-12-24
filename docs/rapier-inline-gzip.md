@@ -7,8 +7,22 @@ vendor SHA before replacing one inline expression. It changes neither the
 installed package nor the decoded WASM instructions. Development keeps the
 original vendor path.
 
-Each build inflates its own compressed payload and checks exact byte equality
-before emitting it, including when the hosting server uses a different zlib.
+The compressed payload is committed as
+[rapier-0.21.0.wasm.gz](../assets/physics/rapier-0.21.0.wasm.gz): the vendor's WASM
+gzipped once by zopfli (30 iterations). It is an ordinary gzip stream of 1,114,835
+bytes, 60,725 fewer than zlib's best setting, and browsers inflate it the same way.
+Each build inflates it and checks exact byte equality with the WASM inside the
+installed package before emitting it. The build itself needs no zopfli.
+
+To move to a new Rapier version, extract its embedded WASM, compress that file with
+any zopfli build, save it under the new version's name and update the hashes in the
+helper. The build and the focused test both reject a payload that does not match.
+
+Alternatives measured on 25 December 2026: 7-Zip's deflate gives 1,119,165 bytes.
+Brotli would give about 852,000, but
+[Chrome on Android cannot decode it](https://caniuse.com/mdn-api_compressionstream_compressionstream_brotli)
+through Compression Streams. Fetching the gzip as its own file would save only the 4 KB that
+base64 costs after HTTP compression, and would add a request that can fail.
 
 The existing async `init()` waits for the browser's `DecompressionStream('gzip')`
 then passes the restored ArrayBuffer to the original loader. Public exports and

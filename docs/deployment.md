@@ -31,6 +31,10 @@ geometry, visibility and camera checks plus the shipping world/Workshop tests.
 The superseded force/torque and native mechanical-certificate experiments remain
 available through `npm run test:research`; they are not deployment gates. Some
 research tests require archived local receipts and retain unresolved model exits.
+The research code stays in `src/` but the game cannot reach it: anything that needs
+the physical model goes through `src/view/village-research-kit.ts`, which only tests
+and offline scripts import. The build fails if a research module enters the bundle
+(`scripts/no-shipped-research.ts`).
 This separation does not remove or replace any puzzle-physics tests.
 
 The full Playwright suite and standalone performance test are not currently in the gate. The earlier 21-minute run and loaded instruction-toast failure are historical ninety-level observations, not the duration or result of the 120-level release. Run the full suite on the reviewed release revision, then run performance alone with `--no-deps`, and record actual results in [verification.md](verification.md). Browser measurements do not establish physical-phone performance.
