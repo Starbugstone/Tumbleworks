@@ -333,7 +333,7 @@ export class App {
   }
 
   private async loadBreaks(): Promise<void> {
-    if (demoEntry || TRY_LEVEL || !previewAsked(location, import.meta.env.DEV)) return;
+    if (document.documentElement.dataset.demoSession || TRY_LEVEL || !previewAsked(location, import.meta.env.DEV)) return;
     try {
       const { createBreaks } = await import('../breaks');
       this.breaks = createBreaks(on => { this.covered = on; sfx.hush(on); this.redraw = true; });

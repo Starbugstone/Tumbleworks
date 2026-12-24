@@ -47,7 +47,8 @@ export class BreakChoice {
 
   /** The game asks once. The question counts as a no from the moment it shows; false when even that cannot be kept. */
   ask(): boolean {
-    return this.preference.answer === null && this.preference.choose('denied') && read(this.storage, CHOICE_KEY) !== null;
+    const answer = (): string | undefined => this.preference.answer?.choice;
+    return !answer() && this.preference.choose('denied') && answer() === 'denied';
   }
 
   /** Opens the consent window. A yes already in force stays as it is, with its first date. */

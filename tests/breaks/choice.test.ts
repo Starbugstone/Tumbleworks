@@ -143,6 +143,13 @@ describe('storage that fails', () => {
     expect(choice.on).toBe(false);
   });
 
+  it('does not take an answer that has run out for the one it could not keep', async () => {
+    await page().choice.allow();
+    now += 181 * DAY;
+    storage.fault = 'dropping';
+    expect(page().choice.ask()).toBe(false);
+  });
+
   it('asks nothing without storage', async () => {
     const choice = new BreakChoice(null, new ScriptedBreaks());
     expect(choice.ask()).toBe(false);

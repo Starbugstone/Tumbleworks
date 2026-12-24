@@ -274,6 +274,7 @@ test('the offer leaves with the menu, a touch elsewhere or a hidden tab', async 
 
   await nextStop(page, 17);
   await settled(page);
+  await expect(panel(page), 'the building is still rising').toHaveCount(0);
   await page.touchscreen.tap(187, 540);
   await rested(page);
   await expect(panel(page), 'a hand on the map before the building stands').toHaveCount(0);

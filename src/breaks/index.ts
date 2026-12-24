@@ -41,20 +41,26 @@ function browserStorage(): KeyValueStore | null {
 /** The package's stand-in reports an answer kept or cleared even when the browser did neither. This one checks. */
 export function pretendBreaks(storage: KeyValueStore | null, outcome: PreviewSettings['outcome'], yes: () => string | null, cover: Cover): Breaks {
   const breaks = new PretendBreaks({ yes, storage, key: CONSENT_KEY, outcome, words: words.pretend });
-  const held = (): string | null => { try { return storage?.getItem(CONSENT_KEY) ?? null; } catch { return null; } };
+  const granted = (): boolean => {
+    const mine = yes();
+    try { return mine !== null && storage?.getItem(CONSENT_KEY) === `${mine} granted`; } catch { return false; }
+  };
   return {
     get consent() { return breaks.consent; },
     confirm: async signal => {
       cover(true);
       try {
-        const answer = await breaks.confirm(signal), mine = yes();
-        return answer !== 'granted' || (mine !== null && held()?.startsWith(mine)) ? answer : 'none';
+        const answer = await breaks.confirm(signal);
+        return answer !== 'granted' || granted() ? answer : 'none';
       } finally { cover(false); }
     },
-    request: options => breaks.request(options),
+    request: async options => {
+      const ad = await breaks.request(options);
+      return granted() ? ad : null;
+    },
     forget: async () => {
       await breaks.forget();
-      return held() === null;
+      try { return !storage || storage.getItem(CONSENT_KEY) === null; } catch { return false; }
     },
   };
 }

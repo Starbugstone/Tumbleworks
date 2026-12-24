@@ -6,6 +6,8 @@ type PanelWindow = Window & { panel: Panel; fixture: { breakPanel: typeof breakP
 
 // The bar without the game, on a small file of the same site, with replies timed by the test.
 test.beforeEach(async ({ page }) => {
+  // After an edit, Vite tells the first page that connects to reload, which would wipe the bar mid-test.
+  await page.routeWebSocket(/.*/, () => undefined);
   await page.goto('/village-themes.json');
   await page.evaluate(() => document.body.replaceChildren());
   await page.evaluate(async () => {
@@ -58,6 +60,8 @@ for (const [name, leave] of [
 
 test('an ad that takes too long is never shown', async ({ page }) => {
   await asking(page);
+  // As after a reload, when the platform has not been asked yet: being slow is not a no.
+  await page.evaluate(() => { (window as unknown as PanelWindow).panel.breaks.consent = 'none'; });
   await expect(bar(page)).toContainText('No ad this time.', { timeout: 6000 });
   await fill(page);
   expect(await seen(page)).toMatchObject({ on: true, shows: 0, covers: [] });
@@ -84,27 +88,40 @@ test('"Keep off" beats a consent window still open in another tab', async ({ pag
   expect((await seen(page)).on).toBe(false);
 });
 
-test('the words change inside one live region', async ({ page }) => {
+test('every word is announced by one status that was there first', async ({ page }) => {
+  const status = page.locator('p[role=status]');
+  await expect(status).toBeEmpty();
+  const heard = await status.evaluateHandle(element => {
+    const words: string[] = [];
+    new MutationObserver(() => { if (element.textContent) words.push(element.textContent); }).observe(element, { childList: true });
+    return words;
+  });
   await page.evaluate(() => { (window as unknown as PanelWindow).panel.stop.stopBuilt(3); });
-  const status = await bar(page).getByRole('status').elementHandle();
-  await expect(bar(page)).toHaveAccessibleName('Allow ads between stops?');
+  await expect(page.getByRole('region', { name: 'Allow ads between stops?' })).toBeVisible();
   await bar(page).getByRole('button', { name: 'Keep off' }).click();
-  await expect(bar(page)).toContainText('Ads stay off.');
-  expect(await status!.evaluate(element => element.isConnected && element.textContent)).toContain('Ads stay off.');
+  await expect(page.getByRole('region', { name: /^Ads stay off/ })).toBeVisible();
+  expect(await heard.jsonValue()).toEqual(['Allow ads between stops?', 'Ads stay off. You can change this in Settings.']);
+  await expect(bar(page)).toHaveCount(0, { timeout: 5000 });
+  await expect(status).toBeEmpty();
 });
 
 test('the pretend platform admits what the browser did not keep or clear', async ({ page }) => {
   const result = await page.evaluate(async () => {
     const { pretendBreaks, CONSENT_KEY } = (window as unknown as PanelWindow).fixture;
-    const items = new Map<string, string>(); let writes = true, removes = true;
-    const storage = { getItem: (key: string) => items.get(key) ?? null, setItem: (key: string, value: string) => { if (writes) items.set(key, value); }, removeItem: (key: string) => { if (removes) items.delete(key); } };
+    const items = new Map<string, string>(); let writes = true, removes = true, reads = true;
+    const storage = { getItem: (key: string) => { if (!reads) throw new Error('blocked'); return items.get(key) ?? null; }, setItem: (key: string, value: string) => { if (writes) items.set(key, value); }, removeItem: (key: string) => { if (removes) items.delete(key); } };
     const breaks = pretendBreaks(storage, 'fill', () => 'mine', () => undefined);
     const accept = (): Promise<string> => { const answer = breaks.confirm(); document.querySelectorAll<HTMLButtonElement>('#pretend-consent button')[1]!.click(); return answer; };
     writes = false; const dropped = await accept();
     writes = true; const kept = await accept();
-    removes = false; const stuck = await breaks.forget();
+    const ask = (): Promise<unknown> => breaks.request({ signal: new AbortController().signal });
+    const ad = await ask() !== null;
+    const waiting = ask(); items.delete(CONSENT_KEY); const lost = await waiting;
+    await accept();
+    reads = false; removes = false; const blocked = await breaks.forget();
+    reads = true; const stuck = await breaks.forget();
     removes = true; const cleared = await breaks.forget();
-    return { dropped, kept, stuck, cleared, left: items.has(CONSENT_KEY) };
+    return { dropped, kept, ad, lost, blocked, stuck, cleared, left: items.has(CONSENT_KEY) };
   });
-  expect(result).toEqual({ dropped: 'none', kept: 'granted', stuck: false, cleared: true, left: false });
+  expect(result).toEqual({ dropped: 'none', kept: 'granted', ad: true, lost: null, blocked: false, stuck: false, cleared: true, left: false });
 });

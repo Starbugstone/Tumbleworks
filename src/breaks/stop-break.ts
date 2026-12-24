@@ -25,11 +25,16 @@ export class StopBreak {
   private kind: 'question' | 'offer' | 'note' = 'note';
   private timer = 0;
   private showing = false;
+  /** Read out by screen readers, which announce a change to a status already on the page, not one that arrives with its words. */
+  private readonly status = document.createElement('p');
 
   constructor(
     private readonly breaks: Breaks, private readonly choice: BreakChoice, private readonly pace: Pace,
     private readonly cover: Cover, private readonly parent: HTMLElement,
-  ) {}
+  ) {
+    this.status.className = 'sr'; this.status.setAttribute('role', 'status');
+    parent.append(this.status);
+  }
 
   /** The building has risen and the map is still. */
   stopBuilt(stop: number): void {
@@ -46,6 +51,7 @@ export class StopBreak {
     window.clearTimeout(this.timer);
     this.panel?.remove();
     this.panel = null;
+    this.status.textContent = '';
     visit?.abort();
   }
 
@@ -112,9 +118,8 @@ export class StopBreak {
     this.panel = document.createElement('section');
     this.panel.className = 'stop-break';
     this.panel.setAttribute('aria-labelledby', 'stop-break-title');
-    // One live region for the whole visit: screen readers announce changes to it, not a new one.
     const title = document.createElement('p');
-    title.id = 'stop-break-title'; title.setAttribute('role', 'status');
+    title.id = 'stop-break-title';
     this.panel.append(title, document.createElement('div'));
     this.panel.inert = true;
     this.parent.append(this.panel);
@@ -127,7 +132,7 @@ export class StopBreak {
     const panel = this.panel!;
     const held = panel.contains(document.activeElement);
     const [heading, answers] = panel.children as unknown as [HTMLElement, HTMLElement];
-    heading.textContent = title;
+    heading.textContent = this.status.textContent = title;
     answers.replaceChildren(...buttons.map(([label, action]) => {
       const button = document.createElement('button');
       button.type = 'button'; button.textContent = label; button.addEventListener('click', action);
@@ -139,10 +144,10 @@ export class StopBreak {
 
   /** The last word, for a moment. */
   private note(text: string): void {
-    const held = this.panel?.contains(document.activeElement) ?? false;
+    // An inert panel or a closed window has already let go of the keyboard.
+    const held = document.activeElement === document.body || (this.panel?.contains(document.activeElement) ?? false);
     this.kind = 'note';
     this.fill(text, []);
-    this.panel!.inert = true;
     if (held) focusPlay();
     this.timer = window.setTimeout(() => this.leave(), NOTE_MS);
   }
