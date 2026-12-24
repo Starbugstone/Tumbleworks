@@ -126,7 +126,11 @@ docker compose exec -T dev npx tsx scripts/level-score.ts score <ids...>   # one
 docker compose exec -T dev npx tsx scripts/level-score.ts merge            # folds them into tests/levelling/scores.json
 docker compose exec -T dev npx tsx scripts/level-author.ts run <id> <want> <minutes>   # search one target, resumable
 docker compose exec -T dev npx tsx scripts/level-emit.ts <id:seed[:capacity]>...       # writes chosen candidates into the banks
+docker compose exec -T dev npx tsx scripts/gold-par.ts play <shard> <shards> <dir>     # plays the witnesses for the third gold marble's targets
+docker compose exec -T dev npx tsx scripts/gold-par.ts emit <dir>                      # writes src/rewards/pars.ts once every shard is there
 ```
+
+A registered level without a target, or one whose witness no longer meets it, fails `tests/rewards/`: replay the shards after changing a board, a witness or belt timing.
 
 Every candidate an author tries leaves a line in `output/current/levelling/first-stretch/candidates/<id>.jsonl`. Scores are keyed by a versioned hash of the scorer policy, seed sets and board rules (excluding ID, title and stored solution): changing a board without a re-score fails `tests/levelling/curve.test.ts`. A full re-score takes hours, so CI checks the table and replays six recorded games per game.
 
