@@ -1,3 +1,6 @@
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { minify } from 'vite';
 import { defineConfig } from 'vitest/config';
 import { rapierInlineGzip } from './scripts/rapier-inline-gzip';
 
@@ -18,6 +21,17 @@ const research = process.env.TW_VILLAGE_RESEARCH === '1';
 
 export default defineConfig({
   plugins: [rapierInlineGzip(), {
+    // Vite copies public files as they are. These two reach every player before the game does.
+    name: 'minify-launcher',
+    apply: 'build',
+    async writeBundle({ dir }) {
+      const shell = join(dir!, 'village-shell.js'), themes = join(dir!, 'village-themes.json');
+      const { code, errors } = await minify(shell, readFileSync(shell, 'utf8'));
+      if (errors.length) throw new Error(`Cannot minify ${shell}: ${errors[0]!.message}`);
+      writeFileSync(shell, code);
+      writeFileSync(themes, JSON.stringify(JSON.parse(readFileSync(themes, 'utf8'))));
+    },
+  }, {
     name: 'demo-landing-page',
     enforce: 'post',
     configureServer(server) {
@@ -56,7 +70,7 @@ export default defineConfig({
   test: {
     include: research ? ['tests/world/**/*.test.ts'] : [
       'tests/rules/**/*.test.ts', 'tests/loop/**/*.test.ts', 'tests/machine/**/*.test.ts',
-      'tests/puzzles/**/*.test.ts', 'tests/engine/**/*.test.ts', 'tests/levelling/**/*.test.ts',
+      'tests/puzzles/**/*.test.ts', 'tests/breaks/**/*.test.ts', 'tests/engine/**/*.test.ts', 'tests/levelling/**/*.test.ts',
       ...shippingWorldTests,
     ],
     exclude: research ? shippingWorldTests : [],

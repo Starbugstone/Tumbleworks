@@ -40,6 +40,11 @@ describe('the first-download budget', () => {
   it('counts the game bundle deferred by the cold demo menu', () => {
     expect(check(site({ 'index.js': 10_000, 'main-dynamic.js': 95_000 })).status).toBe(1);
   });
+  it('leaves out the ad preview no player downloads, up to its own ceiling', () => {
+    expect(check(site({ 'index.js': 95_000, 'breaks-AbCd1234.js': 5_000 }), '101000').status).toBe(0);
+    expect(check(site({ 'index.js': 95_000, 'breaks-AbCd1234.js': 7_000 }), '200000').stderr).toContain('Ad preview over budget');
+    expect(check(site({ 'index.js': 10_000, 'breaks-AbCd1234.js': 5_000 }, '<script src="/assets/index.js"></script><script src="/assets/breaks-AbCd1234.js"></script>')).status).toBe(1);
+  });
   it('counts the chosen island poster and its launcher thumbnails once', () => {
     const root = site({ 'index.js': 40_000 });
     writeFileSync(join(root, 'poster.webp'), randomBytes(30_000));

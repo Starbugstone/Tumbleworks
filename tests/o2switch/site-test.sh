@@ -73,6 +73,9 @@ status() { curl --silent --output /dev/null --write-out '%{http_code}' "$base$1"
 header() { curl --silent --head "$base$1" | tr -d '\r' | sed -n "s/^$2: //Ip"; }
 expect_status() { [[ "$(status "$2")" == "$1" ]] || fail "$2 should answer $1, got $(status "$2")"; }
 
+# The ad preview is a pretend one: the release may name Playgama only in the seller-list redirect.
+if grep -rqiE 'playgama\.(com|net)|googletag|doubleclick|breaks\.(preprod\.)?tumbleworks' "$public" --exclude=.htaccess; then fail 'the release must hold no ad address or SDK'; fi
+
 bundle=$(basename "$(ls "$public"/assets/index-*.js)")
 expect_status 200 /
 expect_status 200 "/assets/$bundle"
@@ -94,17 +97,21 @@ for path in /.htaccess /.env /.git/config /.well-known/private /.well-known/acme
   expect_status 403 "$path"
 done
 
-live_host='Host: tumbleworks.starbugstone.com'
-redirect() { curl --silent --output /dev/null --write-out '%{http_code} %{redirect_url}' --header "$live_host" "$@"; }
-[[ "$(redirect "$base/level?x=1%20y")" == '301 https://tumbleworks.starbugstone.com/level?x=1%20y' ]] || fail 'HTTP must redirect to HTTPS, keeping the path and query'
-[[ "$(redirect --header 'X-Forwarded-Proto: https' "$base/")" == '200 ' ]] || fail 'a request already on HTTPS must not redirect, or the site loops'
-[[ "$(redirect "$base/.well-known/acme-challenge/$token")" == '200 ' ]] || fail 'HTTP-01 tokens must be served without a redirect'
+sellers='301 https://ads.playgama.com/ads-txt/p_ec3f24d8-b7b1-4f3d-940e-56b2b819d71d.txt'
+for host in tumbleworks.starbugstone.com preprod.tumbleworks.starbugstone.com; do
+  redirect() { curl --silent --output /dev/null --write-out '%{http_code} %{redirect_url}' --header "Host: $host" "$@"; }
+  [[ "$(redirect "$base/level?x=1%20y")" == "301 https://$host/level?x=1%20y" ]] || fail "$host: HTTP must redirect to HTTPS, keeping the path and query"
+  [[ "$(redirect --header 'X-Forwarded-Proto: https' "$base/")" == '200 ' ]] || fail "$host: a request already on HTTPS must not redirect, or the site loops"
+  [[ "$(redirect "$base/.well-known/acme-challenge/$token")" == '200 ' ]] || fail "$host: HTTP-01 tokens must be served without a redirect"
+  # Buyers follow one redirect off the domain, so HTTP must not add a second.
+  [[ "$(redirect "$base/ads.txt")" == "$sellers" ]] || fail "$host: /ads.txt must go straight to the seller list"
+done
 
 php tests/o2switch/site-build.php ready "$source_dir" "$root" "$id" "$base" || { tail -n 10 "$root/logs/control.log"; exit 1; }
 tail -n 1 "$root/logs/control.log" | grep -q '"result":"ready"' || fail 'static readiness did not report ready'
 echo 'Hosting build and Apache checks passed.'
 
 # Dependencies install inside the disposable source, so this also runs where node_modules is a Docker volume.
-docker run --rm --network "$network" --user "$(id -u):$(id -g)" -e HOME=/tmp -e "TUMBLEWORKS_URL=http://$site" \
+docker run --rm --network "$network" --user "$(id -u):$(id -g)" -e HOME=/tmp -e "TUMBLEWORKS_URL=http://$site" -e "BREAKS_RELEASE_SITE=$site" \
   -v "$source_dir:/app" -w /app mcr.microsoft.com/playwright:v1.64.1-noble \
-  sh -c 'npm ci --no-audit --no-fund && npx playwright test tests/e2e/smoke.spec.ts'
+  sh -c 'npm ci --no-audit --no-fund && npx playwright test tests/e2e/smoke.spec.ts tests/e2e/breaks-release.spec.ts --project game'

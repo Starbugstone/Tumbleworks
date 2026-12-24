@@ -86,6 +86,7 @@ class Sfx {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private muted = isMuted();
+  private hushed = false;
   private loading: Promise<void> | null = null;
   private readonly buffers = new Map<Cue, AudioBuffer>();
   private readonly voices = new Set<AudioScheduledSourceNode>();
@@ -118,7 +119,7 @@ class Sfx {
         compressor.attack.value = 0.012;
         compressor.release.value = 0.18;
         this.master = this.ctx.createGain();
-        this.master.gain.value = 0.8;
+        this.syncMaster();
         this.master.connect(compressor).connect(this.ctx.destination);
         this.ctx.onstatechange = () => this.syncAmbience();
         if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => {
@@ -150,7 +151,7 @@ class Sfx {
   toggleMute(): boolean {
     this.muted = !this.muted;
     setMuted(this.muted);
-    if (this.master) this.master.gain.value = this.muted ? 0 : 0.8;
+    this.syncMaster();
     if (this.muted) {
       this.cancel();
       this.stopHarbour();
@@ -158,6 +159,15 @@ class Sfx {
     } else this.unlock();
     return this.muted;
   }
+
+  /** Silent while something outside the game covers it. The player's own mute is separate, and saved. */
+  hush(on: boolean): void {
+    this.hushed = on;
+    if (on) this.cancel();
+    this.syncMaster();
+  }
+
+  private syncMaster(): void { if (this.master) this.master.gain.value = this.muted || this.hushed ? 0 : 0.8; }
 
   private track(source: AudioScheduledSourceNode, envelope: GainNode): void {
     this.voices.add(source);

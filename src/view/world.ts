@@ -510,6 +510,10 @@ export class WorldView {
   }
   get currentChapter(): number { return this.view === 'film' ? this.filmIndex : this.chapter; }
   get mode(): string { return this.view; }
+  /** The village stands in full view with nothing rising, and no transition over it. */
+  get settled(): boolean {
+    return this.view === 'map' && !this.element.hidden && this.curtain.hidden && this.scene?.chapter === this.chapter && this.scene.constructionProgress >= 1;
+  }
 
   private mapChanged(): void {
     this.scene?.inspect();this.positions();this.dirty=true;this.resetView.hidden=!this.scene?.orbit.changed;
