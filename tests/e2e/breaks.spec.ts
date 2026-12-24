@@ -142,10 +142,13 @@ test('allow, offer, ad and close, then withdraw in Settings', async ({ page }) =
   await finishStop(page);
   await panel(page).getByRole('button', { name: 'Allow' }).tap({ timeout: 60_000 });
   await page.screenshot({ path: `${SHOTS}/consent-en.png` });
+  const before = await view(page);
+  for (const key of ['ArrowLeft', '+']) await page.keyboard.press(key);
   await consent(page).getByRole('button', { name: 'Accept' }).tap();
   await expect(panel(page)).toContainText('Ads are on.');
-  await expect(ad(page), 'allowing shows no ad').toHaveCount(0);
   await expect(panel(page)).toHaveCount(0, { timeout: 10_000 });
+  expect(await view(page), 'keys pressed in the window never reached the map').toEqual(before);
+  await expect(ad(page), 'allowing shows no ad').toHaveCount(0);
 
   await nextStop(page, 14);
   await expect(panel(page)).toContainText('Ad break', { timeout: 60_000 });
@@ -182,6 +185,14 @@ test('allow, offer, ad and close, then withdraw in Settings', async ({ page }) =
   await expect(panel(page), 'off means nothing more').toHaveCount(0);
 });
 
+const view = (page: Page) => page.evaluate(() => {
+  const { camera } = (window as unknown as GameWindow).tumbleworks.app['world']['scene']!;
+  return [...camera.position.toArray(), camera.zoom];
+});
+const hide = (page: Page, hidden: boolean) => page.evaluate(hidden => {
+  Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
+  document.dispatchEvent(new Event('visibilitychange'));
+}, hidden);
 const sound = (page: Page) => page.evaluate(async () => {
   const path = '/src/audio.ts';
   const { sfx } = await import(/* @vite-ignore */ path) as { sfx: { hushed: boolean; master: GainNode | null } };
@@ -190,11 +201,14 @@ const sound = (page: Page) => page.evaluate(async () => {
 
 /** Skips the next stop's first two puzzles, reloads as a returning player would, and wins the third. */
 async function nextStop(page: Page, completed: number): Promise<void> {
+  await returning(page, completed);
+  await finishStop(page);
+}
+async function returning(page: Page, completed: number): Promise<void> {
   await page.evaluate(([key, ids]) => localStorage.setItem(key, JSON.stringify({ completed: ids, muted: false, current: null })),
     [PROGRESS, CAMPAIGN.slice(0, completed).map(level => level.id)] as const);
   await page.reload();
   await settled(page);
-  await finishStop(page);
 }
 /** A browser that already said yes to both. */
 async function allowed(page: Page): Promise<void> {
@@ -257,7 +271,7 @@ test('no ad, a slow ad and moving on', async ({ page }) => {
   await expect(ad(page)).toHaveCount(0);
 });
 
-test('the offer leaves with the menu, a touch elsewhere or a hidden tab', async ({ page }) => {
+test('the offer leaves with the menu or a touch elsewhere', async ({ page }) => {
   await allowed(page);
   await open(page, '?ads=preview&pace=every', 11);
   await finishStop(page);
@@ -279,13 +293,24 @@ test('the offer leaves with the menu, a touch elsewhere or a hidden tab', async 
   await rested(page);
   await expect(panel(page), 'a hand on the map before the building stands').toHaveCount(0);
 
-  await nextStop(page, 20);
+});
+
+test('a hidden tab ends an offer and never earns one', async ({ page }) => {
+  await allowed(page);
+  await open(page, '?ads=preview&pace=every', 11);
+  await finishStop(page);
   await expect(panel(page)).toBeVisible({ timeout: 60_000 });
-  await page.evaluate(() => {
-    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
-    document.dispatchEvent(new Event('visibilitychange'));
-  });
+  await hide(page, true);
   await expect(panel(page)).toHaveCount(0);
+
+  await returning(page, 14);
+  await play(page).tap();
+  await playTube(page);
+  await hide(page, true);
+  await expect.poll(async () => (await app(page)).screen, { timeout: 30_000 }).toBe('map');
+  await hide(page, false);
+  await rested(page);
+  await expect(panel(page), 'the win finished while nobody was looking').toHaveCount(0);
 });
 
 test('going on before the building stands loses the offer, and a replay never brings one', async ({ page }) => {

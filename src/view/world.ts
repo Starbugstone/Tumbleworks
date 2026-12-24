@@ -629,7 +629,7 @@ export class WorldView {
     }, { passive: false });
     document.addEventListener('keydown',event=>{
       if(this.element.hidden||this.view!=='map'||!this.scene||!this.panel.hidden||!this.curtain.hidden)return;
-      if(event.target instanceof HTMLElement&&event.target.closest('#levels,input,textarea,select'))return;
+      if(event.target instanceof HTMLElement&&event.target.closest('#levels,dialog,input,textarea,select'))return;
       const orbit=this.scene.orbit;
       switch(event.key){
         case 'ArrowLeft':orbit.rotate(-12,0);break;case 'ArrowRight':orbit.rotate(12,0);break;

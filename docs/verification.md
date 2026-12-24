@@ -8,7 +8,7 @@ the eight islands starts at 163. The production name never downloads the preview
 hosting build. The preprod controller's branch gate, rollback and installation were checked against local fixtures.
 
 Production builds no longer carry the authored Tube Sort solutions, which the game never read: the first download
-measures **2,123,236 of 2,125,000 bytes**, against 2,124,948 before.
+measures **2,123,251 of 2,125,000 bytes**, against 2,124,948 before.
 
 Not checked: a physical phone, a screen reader, and the live preprod host, which did not exist yet.
 

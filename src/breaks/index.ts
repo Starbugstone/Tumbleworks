@@ -46,7 +46,7 @@ export function pretendBreaks(storage: KeyValueStore | null, outcome: PreviewSet
     try { return mine !== null && storage?.getItem(CONSENT_KEY) === `${mine} granted`; } catch { return false; }
   };
   return {
-    get consent() { return breaks.consent; },
+    get consent() { return breaks.consent === 'granted' && !granted() ? 'none' : breaks.consent; },
     confirm: async signal => {
       cover(true);
       try {
@@ -83,7 +83,8 @@ export function createBreaks(cover: Cover, settings = previewSettings(location.s
   document.addEventListener('pointerdown', event => { rising = null; stop.touched(event.target); }, { capture: true, passive: true });
   void choice.settle();
   return {
-    built: index => { rising = { stop: index, look: LOOK_SECONDS }; },
+    // A win can finish celebrating in a tab nobody is looking at.
+    built: index => { rising = document.hidden ? null : { stop: index, look: LOOK_SECONDS }; },
     rest: (seconds, settled) => {
       if (!rising || !settled || (rising.look -= seconds) > 0) return;
       const built = rising.stop;

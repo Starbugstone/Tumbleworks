@@ -116,12 +116,12 @@ test('the pretend platform admits what the browser did not keep or clear', async
     writes = true; const kept = await accept();
     const ask = (): Promise<unknown> => breaks.request({ signal: new AbortController().signal });
     const ad = await ask() !== null;
-    const waiting = ask(); items.delete(CONSENT_KEY); const lost = await waiting;
+    const waiting = ask(); items.delete(CONSENT_KEY); const lost = await waiting, after = breaks.consent;
     await accept();
     reads = false; removes = false; const blocked = await breaks.forget();
     reads = true; const stuck = await breaks.forget();
     removes = true; const cleared = await breaks.forget();
-    return { dropped, kept, ad, lost, blocked, stuck, cleared, left: items.has(CONSENT_KEY) };
+    return { dropped, kept, ad, lost, after, blocked, stuck, cleared, left: items.has(CONSENT_KEY) };
   });
-  expect(result).toEqual({ dropped: 'none', kept: 'granted', ad: true, lost: null, blocked: false, stuck: false, cleared: true, left: false });
+  expect(result).toEqual({ dropped: 'none', kept: 'granted', ad: true, lost: null, after: 'none', blocked: false, stuck: false, cleared: true, left: false });
 });

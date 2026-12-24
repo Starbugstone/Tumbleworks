@@ -38,7 +38,7 @@ an ad came. *Not now* ends offers until the page is loaded again, for testers to
 - The game's question is a **preference**. The consent platform's window is **consent**. Ads are on only while this
   browser holds both for the same yes. A yes lasts 180 days and is not extended by saying it again.
 - Every answer is written and read back. If the browser cannot keep one, ads are off and the game does not ask.
-- An offer checks the ten minutes again when *Show ad* is tapped, so two tabs cannot both open one.
+- An offer checks the ten minutes again when *Show ad* is tapped, so a second waiting tab does not open another.
 - A reload in the consent window, an answer in another tab, a late reply and a failed clean-up all mean off.
 - The keys start with `tumbleworks.breaks.preview.` and are separate from the save. `preview` keeps a tester's answers
   from ever counting for real ads, and each host has its own storage, so preprod and production share nothing.
