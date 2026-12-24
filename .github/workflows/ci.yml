@@ -1,11 +1,12 @@
-# The o2switch controller deploys a commit on main once this workflow's push run
-# succeeds, so every job here gates deployment. See docs/deployment.md.
+# Two o2switch controllers deploy from this workflow: production follows main, preprod follows
+# preprod. Each needs a successful push run for its own branch and exact commit, so every job
+# here gates deployment. See docs/deployment.md.
 name: CI
 
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, preprod]
   workflow_dispatch:
 
 permissions:
@@ -55,6 +56,28 @@ jobs:
         if: always()
         run: docker compose down
 
+  breaks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Allow the game containers to write their bind mount
+        run: sudo chown -R 1000:1000 "$GITHUB_WORKSPACE"
+      - name: Start the game
+        run: docker compose up -d --build dev
+      - name: Wait for the game to answer
+        run: timeout 180 sh -c 'until curl -fsS -o /dev/null http://localhost:5180/; do sleep 2; done'
+      - name: Check the ad preview's answers and moments
+        run: docker compose --profile e2e run --rm e2e npx playwright test tests/e2e/breaks-panel.spec.ts tests/e2e/breaks.spec.ts --project game --workers=2
+      - name: Show server diagnostics on failure
+        if: failure()
+        run: docker compose logs dev
+      - name: Stop this job's game server
+        if: always()
+        run: docker compose down
+
   hosting:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -76,5 +99,7 @@ jobs:
           php tests/o2switch/deploy-test.php
           php tests/o2switch/health-test.php
           php tests/o2switch/setup-test.php
+          php tests/o2switch/preprod-test.php
+          bash tests/o2switch/install-preprod-test.sh
       - name: Build like the host, serve with Apache, play in a browser
         run: bash tests/o2switch/site-test.sh

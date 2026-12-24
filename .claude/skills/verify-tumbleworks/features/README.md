@@ -36,4 +36,5 @@ Each feature file starts with an H1 title and a paragraph describing the player-
 - [Tube Sort](tube-sort.md) covers transferring groups by taps or drags.
 - [Controls](controls.md) covers Undo, Restart, Hint, held fast forward and Sound.
 - [Level menu and progress](level-picker.md) covers level selection, Settings and help, and persisted wins.
+- [Ad preview](ad-preview.md) covers the preprod-only pretend ad break and its answers.
 - [World progression](world-progression.md) covers village stops, map inspection, films and Workshop. See [World and Workshop checks](../integration.md) for source references and earlier snapshots.

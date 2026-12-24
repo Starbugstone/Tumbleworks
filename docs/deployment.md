@@ -2,7 +2,7 @@
 
 A push to `main` goes live on <https://tumbleworks.starbugstone.com> by itself, once CI has passed on that commit. The first half of this page explains how; the [first-time setup](#first-time-setup) and [maintenance](#maintenance) sections are the commands to run on the host.
 
-`main` is the only target: there is no preprod, so anything pushed to `main` reaches players after CI.
+Anything pushed to `main` reaches players after CI. The `preprod` branch goes to a second host for testing, through a controller of its own: see [Preprod](#preprod).
 
 ## How a release goes live
 
@@ -22,9 +22,10 @@ Every job in `ci.yml` gates deployment.
 | --- | --- |
 | `game` | `npm ci`, typecheck, lint, shipping unit tests including puzzle physics/scripted witnesses and cinematic films, build with its first-download budget |
 | `browser` | Sixteen real-touch and rendering checks, using the Compose game server and pinned Playwright image with two workers |
-| `hosting` | The controller's own tests, then `tests/o2switch/site-test.sh` |
+| `breaks` | The [ad preview](breaks.md) in the running game: every answer, withdrawal, other tab, failure and moment |
+| `hosting` | The controller's own tests, the preprod installation and branch gate, then `tests/o2switch/site-test.sh` |
 
-`site-test.sh` builds the commit with the real controller and the settings below, and serves the release with Apache. It checks the cache headers, the 404 and 403 rules, the HTTPS redirect and certificate renewal, then runs `tests/e2e/smoke.spec.ts` in Chromium: the page boots, the board draws, a real tap reaches the game and all registered campaign levels are listed (currently 180), derived from `CAMPAIGN` rather than an old fixed count.
+`site-test.sh` builds the commit with the real controller and the settings below, and serves the release with Apache. It checks the cache headers, the 404 and 403 rules, the HTTPS redirect and certificate renewal, then runs `tests/e2e/smoke.spec.ts` in Chromium: the page boots, the board draws and a real tap reaches the game. `tests/e2e/breaks-release.spec.ts` then finishes a construction stop under both host names: the [ad preview](breaks.md) appears on preprod only, and no request leaves the game.
 
 Village films use `VillageCinematic`. `npm test` runs their timeline, native
 geometry, visibility and camera checks plus the shipping world/Workshop tests.
@@ -158,6 +159,54 @@ tail -n 0 -F "$project_root/logs/cron.log"
 
 Expected: `Deployed <release id>` once CI has passed and the build has finished, and `/release.txt` shows the new release. Press Ctrl+C to stop watching. That only stops `tail`, not the deployment.
 
+## Preprod
+
+A push to `preprod` goes live on <https://preprod.tumbleworks.starbugstone.com> the same way: CI must pass on that exact commit, as a push to `preprod`. A pull request's run or a run on `main` doesn't count. Preprod shares no directory, checkout, configuration, lock or cron job with production, and each host keeps its own saves.
+
+| Setting | Value |
+| --- | --- |
+| Site | `https://preprod.tumbleworks.starbugstone.com` |
+| Deployment root | `$HOME/apps/tumbleworks-preprod` |
+| Document root | `$HOME/apps/tumbleworks-preprod/current/public` |
+| Git checkout | `$HOME/repositories/tumbleworks-preprod` |
+| Branch, workflow | `preprod`, `ci.yml` |
+| Everything else | As production |
+
+### Set it up once
+
+Run this in cPanel's Terminal as your cPanel user, after CI has passed on `preprod`. It changes nothing in production.
+
+1. Clone the branch and install. Do this before creating the subdomain, because `current` must be a symlink.
+
+   ```bash
+   project_php=/opt/alt/php83/usr/bin/php
+   project_root="$HOME/apps/tumbleworks-preprod"
+   project_checkout="$HOME/repositories/tumbleworks-preprod"
+   git clone --branch preprod https://github.com/Starbugstone/Tumbleworks.git "$project_checkout"
+   bash "$project_checkout/scripts/preprod/install.sh" "$project_php"
+   ```
+
+   Expected: `Saved the preprod configuration.`, the document root and the cron command. Polling is off.
+
+2. Give it the GitHub token. Production's token already reads this repository's Actions runs, so copy it instead of creating another:
+
+   ```bash
+   install -m 600 "$HOME/apps/tumbleworks/shared/github-token" "$project_root/shared/github-token"
+   ```
+
+   When you renew production's token, copy it here again.
+
+3. In cPanel's **Domains** tool, create `preprod.tumbleworks.starbugstone.com` with the document root `apps/tumbleworks-preprod/current/public`, not shared with the main domain. If DNS is managed elsewhere, add the same A record as `tumbleworks.starbugstone.com`. Opening the site over HTTP should show **Awaiting first deployment**.
+4. In **Let's Encrypt SSL**, issue a certificate for this subdomain only, with **http-01** validation. Skip **Force HTTPS Redirect**.
+5. Deploy once by hand, as in [step 5](#5-deploy-once-by-hand), with the variables above. `/release.txt` must start with the head commit of `preprod`.
+6. Turn on polling and add the cron job, every minute, as in [step 6](#6-turn-on-automation). The saved line reads `/bin/bash /home/USER/apps/tumbleworks-preprod/control/run.sh /opt/alt/php83/usr/bin/php poll`.
+
+The commands under [Maintenance](#maintenance), rollback included, work on preprod with these variables. To update its controller, pull `preprod` instead of `main` and run `scripts/preprod/install.sh` again.
+
+To remove preprod, run `disable`, then delete the cron job, the subdomain and the two directories above.
+
+The [ad preview](breaks.md) runs only on this host. The host's bot protection can answer headless browsers with 429, so check the live site in an ordinary browser.
+
 ## Maintenance
 
 Set the variables from step 2 again in each new terminal session.
@@ -198,7 +247,8 @@ The template's [setup guide](https://github.com/Starbugstone/test-auto-deploy/bl
 These files are specific to Tumbleworks:
 
 - `.github/workflows/ci.yml`
-- `public/.htaccess`, which Vite copies into each release so the controller keeps it. It rechecks the page on every visit and caches hashed bundles for good, so phones pick up a release straight away. It redirects HTTP to HTTPS on the real host only, so the local test Apache stays on HTTP. It has no fallback to `index.html`, because a removed bundle answered with HTML would leave a black page. Keep its certificate-renewal rule.
+- `scripts/preprod/`, `tests/o2switch/preprod-test.php`, `tests/o2switch/install-preprod-test.sh`
+- `public/.htaccess`, which Vite copies into each release so the controller keeps it. It rechecks the page on every visit and caches hashed bundles for good, so phones pick up a release straight away. It redirects HTTP to HTTPS on the two real hosts only, so the local test Apache stays on HTTP, and sends preprod's `/ads.txt` to the account's seller list. It has no fallback to `index.html`, because a removed bundle answered with HTML would leave a black page. Keep its certificate-renewal rule.
 - `tests/o2switch/site-build.php`, `tests/o2switch/site-test.sh`, `tests/e2e/smoke.spec.ts`
 
 The template repository is private, so its links need your GitHub login.

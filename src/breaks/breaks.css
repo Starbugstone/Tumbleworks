@@ -1,0 +1,16 @@
+/* On the water under the village name, in the 65 px above the highest pin of any island at 375×690: one slim bar, far
+   from the thumb on Play next level. */
+#hud .stop-break { position:absolute; z-index:2; top:max(102px,calc(env(safe-area-inset-top) + 98px)); left:12px; right:12px; max-width:351px; height:58px; margin:auto; box-sizing:border-box; padding:0 10px; display:flex; align-items:center; justify-content:space-between; gap:10px; border:1px solid #bda375; border-radius:14px; background:linear-gradient(145deg,#34595b,#1c4148); color:#fff2d1; box-shadow:0 3px 6px #142f3659; pointer-events:auto; }
+#hud .stop-break p { margin:0 2px; font:600 15px/1.2 Fredoka,system-ui,sans-serif; }
+.stop-break > div { flex:none; display:flex; gap:10px; }
+#hud .stop-break button { min-width:72px; min-height:44px; padding:6px 9px; border-radius:10px; background:#f8dfaa; color:#18383d; box-shadow:inset 0 -2px #bd9b60; font:600 15px/1.1 Fredoka,system-ui,sans-serif; }
+#hud .stop-break button:focus-visible { outline:3px solid #fff3c5; outline-offset:2px; }
+/* Reset view has this place once the island is turned. */
+body:has(.stop-break) .wv-view-controls { top:max(168px,calc(env(safe-area-inset-top) + 164px)); }
+/* Wide screens have pins in the middle at that height. */
+@media (min-width:900px) { #hud .stop-break { left:16px; right:auto; } }
+#break-setting { display:grid; grid-template-columns:1fr auto; align-items:center; gap:4px 8px; margin-bottom:16px; font-size:14px; }
+#break-setting > div { display:flex; padding:3px; border-radius:13px; background:#e7dccb; }
+#break-setting small { grid-column:1 / -1; font-size:12px; color:#40595c; }
+#hud #break-setting button { min-width:48px; min-height:44px; padding:8px 10px; border-radius:10px; background:none; font-size:14px; }
+#hud #break-setting button[aria-pressed='true'] { background:var(--ink); color:#fff9ee; box-shadow:0 2px 3px #213e4026; }
