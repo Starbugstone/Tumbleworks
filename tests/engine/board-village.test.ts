@@ -37,8 +37,8 @@ it('keeps each island’s artwork and demo links valid as the campaign grows', (
   for (const [chapter, theme] of themes.entries()) {
     expect(theme.name).toHaveLength(2);
     expect(['slate', 'tile', 'timber']).toContain(theme.counter.stock);
-    expect(theme.counter.stain).toMatch(/^#[0-9a-f]{6}$/i);
-    for (const paint of [theme.terrain, theme.roof, theme.accent]) expect(paint).toMatch(/^#[0-9a-f]{6}$/i);
+    const { stain, land, patch, water, bank } = theme.counter;
+    for (const paint of [stain, land, patch, water, bank, theme.terrain, theme.roof, theme.accent]) expect(paint).toMatch(/^#[0-9a-f]{6}$/i);
     if (theme.print) expect(existsSync(new URL('../../public/' + theme.print, import.meta.url))).toBe(true);
     for (const card of theme.demo ?? []) {
       expect(existsSync(new URL('../../public/' + card.image, import.meta.url))).toBe(true);

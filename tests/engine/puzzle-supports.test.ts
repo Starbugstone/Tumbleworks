@@ -23,7 +23,7 @@ it('seats every tube foot on the lit facet of the island worktop, including the 
     for (const { x, z } of rack.places) for (const offset of [-.76, .76]) {
       expect(heightAt(geometry, x + offset, z), board.id).toBeCloseTo(.185, 4);
     }
-    expect(heightAt(geometry, rack.halfWidth + 2, 0)).toBeLessThan(-.9);
+    expect(heightAt(geometry, rack.halfWidth + 2, 0), 'the ground beyond the worktop').toBeCloseTo(.185 - .62, 4);
     geometry.dispose();
   }
 });

@@ -54,7 +54,7 @@ export function workshopGlass(material: THREE.MeshStandardMaterial): Glass<THREE
           .5 - .5 * smoothstep(.3, 1.2, abs(windowX + .46 - 5.0 * texel) / texel))`};
         float edge = pow(1.0 - abs(dot(toEye, normal)), 3.0);
         outgoingLight = mix(mix(outgoingLight, vec3(.42, .70, .76), edge), vec3(1.0), line);
-        diffuseColor.a = max(diffuseColor.a * .1 + .5 * edge, .7 * line);
+        diffuseColor.a = max(diffuseColor.a * .05 + .5 * edge, .7 * line);
         #include <opaque_fragment>`);
     };
   }

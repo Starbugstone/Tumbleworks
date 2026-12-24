@@ -38,7 +38,11 @@
     ],
     "counter": {
       "stock": "timber",
-      "stain": "#867762"
+      "stain": "#DDC8A0",
+      "land": "#43B7CB",
+      "patch": "#5CC6D4",
+      "water": "#3FB3C8",
+      "bank": "#FFF3D6"
     }
   },
   {
@@ -61,7 +65,11 @@
     ],
     "counter": {
       "stock": "tile",
-      "stain": "#7a837a"
+      "stain": "#A5CC9B",
+      "land": "#86C763",
+      "patch": "#F39AB4",
+      "water": "#5CBFD6",
+      "bank": "#E9F3C2"
     },
     "print": "islands/glasshouse-gardens/workshop.webp",
     "demo": [
@@ -92,7 +100,11 @@
     ],
     "counter": {
       "stock": "timber",
-      "stain": "#8b735f"
+      "stain": "#CFC97A",
+      "land": "#74BE5E",
+      "patch": "#A5D46A",
+      "water": "#4FA9D8",
+      "bank": "#F4EDB4"
     },
     "print": "islands/willow-mill/workshop.webp",
     "demo": [
@@ -123,7 +135,11 @@
     ],
     "counter": {
       "stock": "slate",
-      "stain": "#777e83"
+      "stain": "#A7B5E3",
+      "land": "#8CC070",
+      "patch": "#B4D67C",
+      "water": "#5FAFDB",
+      "bank": "#F3EFD2"
     },
     "print": "islands/clockmakers-hill/workshop.webp",
     "demo": [
@@ -154,7 +170,11 @@
     ],
     "counter": {
       "stock": "timber",
-      "stain": "#79796f"
+      "stain": "#96D4EF",
+      "land": "#8FD0F5",
+      "patch": "#FFFFFF",
+      "water": "#74C0F0",
+      "bank": "#FFFFFF"
     },
     "print": "islands/cloud-bridge/workshop.webp",
     "demo": [
@@ -185,7 +205,11 @@
     ],
     "counter": {
       "stock": "tile",
-      "stain": "#778289"
+      "stain": "#9FDCC6",
+      "land": "#F0DCB0",
+      "patch": "#E3C587",
+      "water": "#55BCD0",
+      "bank": "#FFF6DC"
     },
     "print": "islands/high-glassworks/workshop.webp",
     "demo": [
@@ -215,8 +239,12 @@
       4
     ],
     "counter": {
-      "stock": "timber",
-      "stain": "#706d64"
+      "stock": "tile",
+      "stain": "#ECB2A6",
+      "land": "#F7EFE8",
+      "patch": "#D9EEF2",
+      "water": "#5FB7D6",
+      "bank": "#FFFFFF"
     },
     "print": "islands/saltmere-pans/workshop.webp",
     "demo": [
@@ -247,7 +275,11 @@
     ],
     "counter": {
       "stock": "tile",
-      "stain": "#806f65"
+      "stain": "#D88B66",
+      "land": "#D7B27A",
+      "patch": "#C2A05F",
+      "water": "#4FA3C8",
+      "bank": "#F6E0B4"
     },
     "print": "islands/potters-reach/workshop.webp",
     "demo": [
@@ -274,7 +306,11 @@
     "kind": "bridge",
     "counter": {
       "stock": "timber",
-      "stain": "#867463"
+      "stain": "#CFB0D6",
+      "land": "#A9CF74",
+      "patch": "#C5DE86",
+      "water": "#62B4DA",
+      "bank": "#F3F0CF"
     }
   },
   {
@@ -293,7 +329,11 @@
     "kind": "clock",
     "counter": {
       "stock": "slate",
-      "stain": "#78737b"
+      "stain": "#F0B47F",
+      "land": "#7DBF73",
+      "patch": "#A3D386",
+      "water": "#5AAAD6",
+      "bank": "#FBEBC4"
     }
   },
   {
@@ -311,8 +351,12 @@
     "accent": "#f7d3a0",
     "kind": "glass",
     "counter": {
-      "stock": "slate",
-      "stain": "#72828a"
+      "stock": "tile",
+      "stain": "#B8D68A",
+      "land": "#EEF4F7",
+      "patch": "#B8D4E8",
+      "water": "#79BFE6",
+      "bank": "#FFFFFF"
     }
   },
   {
@@ -330,8 +374,12 @@
     "accent": "#ffd489",
     "kind": "glass",
     "counter": {
-      "stock": "tile",
-      "stain": "#7f8177"
+      "stock": "timber",
+      "stain": "#8FCFCB",
+      "land": "#E6C46A",
+      "patch": "#F3DB8C",
+      "water": "#58B5D8",
+      "bank": "#FFF1C2"
     }
   }
 ]

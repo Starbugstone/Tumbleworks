@@ -28,7 +28,7 @@ void main() {
   vec3 spill = max(textureLod(map, vUv, 3.0).rgb - 1.0, 0.0) + max(textureLod(map, vUv, 5.0).rgb - 1.0, 0.0);
   color += spill * glow;
   vec2 corner = vUv - 0.5;
-  color *= 1.0 - dot(corner, corner) * 0.42;
+  color *= 1.0 - dot(corner, corner) * 0.2;
   gl_FragColor = vec4(color, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
