@@ -15,10 +15,6 @@ export function stored(storage: KeyValueStore | null, key: string, value: string
   } catch { return false; }
 }
 
-function remove(storage: KeyValueStore | null, key: string): void {
-  try { storage?.removeItem(key); } catch { /* Blocked: nothing can be read back either. */ }
-}
-
 const read = (storage: KeyValueStore | null, key: string): string | null => {
   try { return storage?.getItem(key) ?? null; } catch { return null; }
 };
@@ -47,17 +43,14 @@ export class BreakChoice {
 
   /** The game asks once. The question counts as a no from the moment it shows; false when even that cannot be kept. */
   ask(): boolean {
-    const answer = (): string | undefined => this.preference.answer?.choice;
-    return !answer() && this.preference.choose('denied') && answer() === 'denied';
+    return !this.preference.answer && this.preference.choose('denied');
   }
 
   /** Opens the consent window. A yes already in force stays as it is, with its first date. */
   async allow(signal?: AbortSignal): Promise<boolean> {
     if (this.on) return true;
-    const before = this.yes();
-    const kept = this.preference.choose('granted'), yes = this.yes();
-    // A write the browser dropped leaves the old yes, or none.
-    if (!kept || yes === null || yes === before) return this.refuse();
+    const yes = this.preference.choose('granted') ? this.yes() : null;
+    if (yes === null) return this.refuse();
     const window = new AbortController();
     const leave = (): void => window.abort();
     signal?.addEventListener('abort', leave, { once: true });
@@ -74,12 +67,7 @@ export class BreakChoice {
   /** Off at once, in a browser that takes no more writes too. */
   refuse(): false {
     this.preference.choose('denied');
-    remove(this.storage, GRANT_KEY);
-    if (this.yes() !== null) {
-      // The no was dropped, and with it the note that the platform still holds something.
-      remove(this.storage, CHOICE_KEY);
-      void this.breaks.forget();
-    }
+    try { this.storage?.removeItem(GRANT_KEY); } catch { /* Blocked: nothing can be read back either. */ }
     this.check();
     void this.settle();
     return false;
