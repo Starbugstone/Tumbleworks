@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { candy } from '../engine/candy';
 import { TRUCK, TUB } from '../loop/layout';
 import type { Color } from '../sim/types';
@@ -20,7 +19,7 @@ export function lorryMaterials() {
     body: candy(new THREE.MeshStandardMaterial({ roughness: 0.4, vertexColors: true })),
     // Ordinary and instanced geometry need separate material identities to keep shader variants stable.
     wheels: new THREE.MeshStandardMaterial({ roughness: 0.6, vertexColors: true }),
-    signs: new THREE.MeshBasicMaterial({ transparent: true, vertexColors: true, depthWrite: false, toneMapped: false }),
+    signs: new THREE.MeshBasicMaterial({ color: 0xfff9d8, side: THREE.DoubleSide, toneMapped: false }),
   };
 }
 export type LorryMaterials = ReturnType<typeof lorryMaterials>;
@@ -85,10 +84,7 @@ function painted(geometry: THREE.BufferGeometry, color: Color): THREE.BufferGeom
 
 /** The cab's side view, extruded across it: a tall roof, a windscreen raked towards the player and a snub bonnet. */
 function cabShell(width: number, back: number): THREE.BufferGeometry {
-  const side = new THREE.Shape(), bevel = 0.05;
-  const outline = [[0.13, 0.3], [0.13, ROOF], [0.64, ROOF], [0.76, 0.82], [0.86, 0.72], [0.87, 0.3]] as const;
-  outline.forEach(([z, y], index) => { const px = -z, py = y; if (index) side.lineTo(px, py); else side.moveTo(px, py); });
-  side.closePath();
+  const bevel = 0.05, side = outline([[-0.13, 0.3], [-0.13, ROOF], [-0.64, ROOF], [-0.76, 0.82], [-0.86, 0.72], [-0.87, 0.3]]);
   const shell = new THREE.ExtrudeGeometry(side, { depth: width - bevel * 2, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelOffset: -bevel, bevelSegments: 3 });
   return shell.translate(0, 0, -(width / 2 - bevel)).rotateY(Math.PI / 2).translate(0, 0, back);
 }
@@ -146,29 +142,12 @@ function bedFloor(length: number): THREE.BufferGeometry {
   return bed;
 }
 
-/** Chevrons (their brightness runs outward) and pause bars, printed on the tailgate's inner face. */
-function gateSigns(): { chevrons: THREE.BufferGeometry; pause: THREE.BufferGeometry } {
-  const lit = (geometry: THREE.BufferGeometry): THREE.BufferGeometry => {
-    const flat = geometry.index ? geometry.toNonIndexed() : geometry;
-    if (flat !== geometry) geometry.dispose();
-    const ink = new THREE.Color(0xfff9d8), count = flat.getAttribute('position').count;
-    flat.setAttribute('color', new THREE.BufferAttribute(new Float32Array(Array.from({ length: count }, () => [ink.r, ink.g, ink.b, 1]).flat()), 4));
-    return flat;
-  };
-  const merge = (parts: THREE.BufferGeometry[]): THREE.BufferGeometry => {
-    const merged = mergeGeometries(parts);
-    for (const part of parts) part.dispose();
-    if (!merged) throw new Error('Tailgate signs could not be merged');
-    return merged;
-  };
-  const arrow = new THREE.Shape();
-  arrow.moveTo(-0.24, -0.05); arrow.lineTo(0, 0.07); arrow.lineTo(0.24, -0.05); arrow.lineTo(0.24, -0.12); arrow.lineTo(0, 0); arrow.lineTo(-0.24, -0.12);
-  arrow.closePath();
-  return {
-    chevrons: merge([0, 1].map((index) => lit(new THREE.ShapeGeometry(arrow).rotateX(-Math.PI / 2).translate(0, 0, -0.1 - index * 0.12)))),
-    pause: merge([-1, 1].map((side) => lit(new THREE.PlaneGeometry(0.1, 0.2).rotateX(-Math.PI / 2).translate(side * 0.11, 0, -0.14)))),
-  };
-}
+const outline = (points: readonly (readonly [number, number])[]): THREE.Shape => new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y)));
+/** Signs printed on the tailgate's inner face, measured outward from its hinge. */
+const sign = (shapes: THREE.Shape[]): THREE.BufferGeometry => new THREE.ShapeGeometry(shapes).rotateX(-Math.PI / 2).translate(0, 0.008, 0);
+const CHEVRON_STEP = 0.1;
+const chevron = (at: number): THREE.Shape => outline([[-0.26, at], [0, at + 0.07], [0.26, at], [0.26, at + 0.055], [0, at + 0.125], [-0.26, at + 0.055]]);
+const bar = (side: number): THREE.Shape => outline([[side * 0.06, 0.05], [side * 0.17, 0.05], [side * 0.17, 0.25], [side * 0.06, 0.25]]);
 
 export interface LorryShell {
   /** The wheels stay on the deck; everything in `sprung` rides on them. */
@@ -230,18 +209,14 @@ export function lorry(target: Color, length: number, materials: LorryMaterials, 
   add([tinted(box(w * 0.94, thickness, reach, 0, -thickness / 2, -reach / 2, 0.02), RUBBER),
     painted(box(w * 0.98, thickness, 0.07, 0, -thickness / 2 + 0.012, -reach + 0.035, 0.02).translate(0, h + 0.4, 0), target).translate(0, -h - 0.4, 0),
     tinted(new THREE.CylinderGeometry(0.05, 0.05, w * 0.8, 10).rotateZ(Math.PI / 2), CHROME)], gate);
-  const signs = gateSigns();
-  const chevrons = new THREE.Mesh(signs.chevrons, materials.signs), pause = new THREE.Mesh(signs.pause, materials.signs);
-  chevrons.position.y = pause.position.y = 0.008;
+  const chevrons = new THREE.Mesh(sign([chevron(0), chevron(CHEVRON_STEP)]), materials.signs), pause = new THREE.Mesh(sign([bar(-1), bar(1)]), materials.signs);
   gate.add(chevrons, pause);
   sprung.add(gate);
   const setUnloading = (state: 'pouring' | 'waiting' | null, time: number): void => {
     pause.visible = state === 'waiting';
     chevrons.visible = state === 'pouring';
-    if (!chevrons.visible) return;
-    const ink = signs.chevrons.getAttribute('color'), each = ink.count / 2;
-    for (let i = 0; i < ink.count; i++) ink.setW(i, 0.3 + 0.7 * Math.max(0, Math.sin(time * 12 - Math.floor(i / each) * 1.4)));
-    ink.needsUpdate = true;
+    // One step of travel brings each chevron to the place of the next, so they run outward without a break.
+    chevrons.position.z = -(time * 0.6 % CHEVRON_STEP);
   };
   setUnloading(null, 0);
 

@@ -30,8 +30,7 @@ const cargoEdge = (color: Color): string => color === 'white' ? `inset 0 0 0 1px
 const STYLE = `
 .lr { position: fixed; inset: 0; pointer-events: none; font-family: Fredoka, "Trebuchet MS", sans-serif; }
 .lr-backplate { position: absolute; pointer-events: none; box-sizing: border-box; border-radius: 13px;
-  background: repeating-linear-gradient(#262c45 0 var(--row), #3b4467 var(--row) calc(var(--row) + ${ROSTER.rowGap}px)) 0 ${ROSTER.seam / 2 - 2}px #262c45;
-  border: 2px solid #e9c181; box-shadow: inset 0 3px 5px rgb(6 9 24 / 0.6), 0 3px 0 #a87b45, 0 6px 10px rgb(10 16 30 / 0.35); }
+  background: #262c45; border: 2px solid #e9c181; box-shadow: inset 0 3px 5px rgb(6 9 24 / 0.6), 0 3px 0 #a87b45, 0 6px 10px rgb(10 16 30 / 0.35); }
 .lr-tag, .lr-pin { position: absolute; width: 18px; height: 18px; border-radius: 50%; background: ${IVORY}; color: ${INK}; display: grid; place-items: center; font-weight: 600; font-size: 12px; line-height: 1; }
 .lr-pin { transform: translate(-50%, -50%); box-shadow: 0 1px 3px rgb(0 0 0 / 0.45); }
 .lr-card { position: absolute; display: flex; gap: 3px; padding: 3px 4px 2px 3px; border-radius: 11px 8px 8px 11px; box-sizing: border-box; transition: left 0.44s cubic-bezier(0.25, 1.35, 0.4, 1) 0.1s, width 0.3s ease 0.1s, opacity 0.2s ease; }
@@ -134,7 +133,6 @@ export class LoopRoster {
       left: `${panel.x + 2}px`, top: `${panel.y - lip}px`,
       width: `${panel.width - 4}px`, height: `${panel.height + 2 * lip}px`,
     });
-    this.backplate.style.setProperty('--row', `${this.layoutNow.rowHeight}px`);
     this.key = '';
     this.closePeek();
     this.sync();
