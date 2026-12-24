@@ -28,7 +28,7 @@ export function boxLeap(age: number, gain: number, away: number, shared: boolean
   const rise = 2 * u - 1;
   out.y = (2.1 + 0.35 * gain) * (1 - rise * rise * (u < 0.5 ? 1 : 0.55));
   out.z = 1.35 * smooth(u / 0.45);
-  out.x = away * 2.1 * u * u;
+  out.x = away * 2.9 * u ** 1.6;
   const turn = smooth((u - 0.13) / 0.75);
   out.spin = shared ? 0 : (away || 1) * Math.PI * (2 + gain) * turn;
   out.tilt = shared ? 0 : 0.5 * Math.sin(Math.PI * turn);
