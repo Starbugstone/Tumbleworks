@@ -25,25 +25,31 @@ function pattern(color: Color, ink: string): string {
 
 // Neutral cargo needs an edge against both the ivory current card and its dark rail.
 const cargoEdge = (color: Color): string => color === 'white' ? `inset 0 0 0 1px ${INK}`
-  : color === 'black' ? `inset 0 0 0 1px ${COLORS.black.light}` : '';
+  : color === 'black' ? `inset 0 0 0 1px ${COLORS.black.light}` : '0 0 #0000';
 
 const STYLE = `
 .lr { position: fixed; inset: 0; pointer-events: none; font-family: Fredoka, "Trebuchet MS", sans-serif; }
-.lr-backplate { position: absolute; pointer-events: none; box-sizing: border-box; border-radius: 10px;
-  background: #34464c; border: 1px solid #26373c; box-shadow: inset 0 1px 0 #5e6c6c, 0 2px 0 #203038; }
+.lr-backplate { position: absolute; pointer-events: none; box-sizing: border-box; border-radius: 13px;
+  background: repeating-linear-gradient(#262c45 0 var(--row), #3b4467 var(--row) calc(var(--row) + ${ROSTER.rowGap}px)) 0 ${ROSTER.seam / 2 - 2}px #262c45;
+  border: 2px solid #e9c181; box-shadow: inset 0 3px 5px rgb(6 9 24 / 0.6), 0 3px 0 #a87b45, 0 6px 10px rgb(10 16 30 / 0.35); }
 .lr-tag, .lr-pin { position: absolute; width: 18px; height: 18px; border-radius: 50%; background: ${IVORY}; color: ${INK}; display: grid; place-items: center; font-weight: 600; font-size: 12px; line-height: 1; }
 .lr-pin { transform: translate(-50%, -50%); box-shadow: 0 1px 3px rgb(0 0 0 / 0.45); }
-.lr-card { position: absolute; display: flex; gap: 3px; padding: 3px 4px 2px 3px; border-radius: 9px; box-sizing: border-box; transition: left 0.24s ease, width 0.24s ease, opacity 0.2s ease; }
-.lr-card.now { background: ${IVORY}; color: ${INK}; box-shadow: 0 3px 0 #b9a98a, 0 5px 8px rgb(0 0 0 / 0.35); }
-.lr-card.waiting { background: rgb(8 18 34 / 0.62); color: #eef2f5; }
+.lr-card { position: absolute; display: flex; gap: 3px; padding: 3px 4px 2px 3px; border-radius: 11px 8px 8px 11px; box-sizing: border-box; transition: left 0.44s cubic-bezier(0.25, 1.35, 0.4, 1) 0.1s, width 0.3s ease 0.1s, opacity 0.2s ease; }
+.lr-card.now { background: linear-gradient(#fffdf7, #fbf0da 62%, #ecdab8); color: ${INK}; box-shadow: inset 0 1.5px 0 #fff, inset 0 -1px 0 #d3b988, 0 3px 0 #a9865a, 0 6px 8px rgb(4 8 20 / 0.5); }
+.lr-card.waiting { background: linear-gradient(#141a30, #1b2239); box-shadow: inset 0 0 0 1px #434d72; color: #eef2f5; }
 .lr-card.leaving { opacity: 0; }
-.lr-card.pouring { outline: 2px solid ${IVORY}; outline-offset: 2px; }
-.lr-cab { flex: none; position: relative; border-radius: 7px 3px 3px 7px; display: grid; place-items: center; }
+.lr-card.off { opacity: 1; z-index: 2; animation: lr-off 0.5s linear forwards; }
+@keyframes lr-off { 0% { transform: none; animation-timing-function: cubic-bezier(0.2, 0.8, 0.4, 1); } 28% { transform: translateX(7px) scaleX(0.97); animation-timing-function: cubic-bezier(0.6, 0, 1, 0.7); } 85% { opacity: 1; } 100% { transform: translateX(calc(-100% - 40px)); opacity: 0; } }
+.lr-card.pouring { outline: 2px solid #ffd98a; outline-offset: 1px; animation: lr-pour 0.34s ease-out; }
+@keyframes lr-pour { 25% { transform: translateX(-5px) rotate(-0.8deg); } 60% { transform: translateX(2px) rotate(0.4deg); } }
+.lr-cab { flex: none; position: relative; border-radius: 8px 3px 3px 8px; display: grid; place-items: center; }
+.lr-cab::before { content: ""; position: absolute; left: 1px; top: 18%; bottom: 18%; width: 3px; border-radius: 3px 1px 1px 3px; background: linear-gradient(#a9d2ee, #17314c 45%); }
+.lr-cab, .lr-fill:not(.free) { box-shadow: var(--edge, 0 0 #0000), inset 0 2px 0 rgb(255 255 255 / 0.3), inset 0 -3px 0 rgb(10 10 40 / 0.24); }
 .lr-cab img { width: 76%; aspect-ratio: 1; object-fit: contain; }
-.lr-card.now .lr-cab::after { content: ""; position: absolute; left: 3px; right: 3px; bottom: -5px; height: 7px; background: radial-gradient(circle at 25% 50%, #20243a 3px, transparent 3.5px), radial-gradient(circle at 75% 50%, #20243a 3px, transparent 3.5px); }
+.lr-card.now .lr-cab::after { content: ""; position: absolute; left: 1px; right: 0; bottom: -7px; height: 10px; background: radial-gradient(circle at 26% 50%, #bccbdc 1.6px, #20243a 2px 4.4px, transparent 4.9px), radial-gradient(circle at 76% 50%, #bccbdc 1.6px, #20243a 2px 4.4px, transparent 4.9px); }
 .lr-load { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.lr-rail { flex: none; background: #15243a; border-radius: 5px; padding: 2px; display: flex; gap: ${ROSTER.stretchGap}px; }
-.lr-fill { flex: none; box-sizing: border-box; border-radius: 3px; display: grid; place-items: center; transition: width 0.18s linear; overflow: hidden; }
+.lr-rail { flex: none; background: #10182e; border-radius: 6px; padding: 2px; box-shadow: inset 0 2px 3px rgb(0 0 0 / 0.55), 0 1px 0 rgb(255 255 255 / 0.5); display: flex; gap: ${ROSTER.stretchGap}px; }
+.lr-fill { flex: none; box-sizing: border-box; border-radius: 4px; display: grid; place-items: center; transition: width 0.18s linear; overflow: hidden; }
 .lr-fill img { width: var(--pattern); height: var(--pattern); max-width: 100%; object-fit: contain; }
 .lr-fill.free { border: 1.5px dashed #8fa3b5; }
 .lr-numbers { display: flex; gap: ${ROSTER.stretchGap}px; padding: 0 2px; }
@@ -51,8 +57,8 @@ const STYLE = `
 .lr-number small { font-size: 0.68em; font-weight: 500; opacity: 0.8; }
 .lr-number.free { opacity: 0.75; }
 .lr-state { position: absolute; right: 7px; top: 6px; width: 12px; height: 12px; }
-.lr-fold { position: absolute; display: grid; place-items: center; border-radius: 9px; background: rgb(8 18 34 / 0.62); color: #eef2f5; font-weight: 600; font-size: 12px; transition: left 0.24s ease; }
-.lr-delivered { position:absolute; box-sizing:border-box; border-radius:7px; border:1px solid #756e5d; background:#26383e; display:flex; align-items:center; justify-content:space-around; }
+.lr-fold { position: absolute; display: grid; place-items: center; border-radius: 9px; background: #171e35; box-shadow: inset 0 0 0 1px #434d72; color: #eef2f5; font-weight: 600; font-size: 12px; transition: left 0.3s ease; }
+.lr-delivered { position:absolute; box-sizing:border-box; border-radius:9px; background:#171e35; box-shadow:inset 0 2px 4px #0a0f22; display:flex; align-items:center; justify-content:space-around; }
 .lr-delivered::before { content:''; position:absolute; inset:50% 5% auto; border-top:2px solid #aa8a57; }
 .lr-medal { position:relative; display:grid; place-items:center; border-radius:50%; border:2px solid #ecce91; box-sizing:border-box; color:#fff6db; box-shadow:0 2px 1px #122630; }
 .lr-medal img { width:74%; height:74%; }
@@ -65,7 +71,7 @@ const STYLE = `
 .lr-link { position:absolute; right:5px; bottom:4px; height:16px; padding:0 3px; box-sizing:border-box; border-radius:3px; background:#20243a; color:#fff7e5; display:flex; align-items:center; gap:2px; }
 .lr-link svg { width:10px; height:10px; }
 .lr-link b { font-size:11px; font-weight:600; line-height:16px; }
-@media (prefers-reduced-motion: reduce) { .lr-backplate, .lr-tag, .lr-card, .lr-fill, .lr-number, .lr-fold { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .lr-backplate, .lr-tag, .lr-card, .lr-fill, .lr-number, .lr-fold { transition: none; animation: none; } .lr-card.off { opacity: 0; } }
 `;
 
 /** Two interlocking links, ivory on the dark chip: readable by shape in grayscale. */
@@ -128,6 +134,7 @@ export class LoopRoster {
       left: `${panel.x + 2}px`, top: `${panel.y - lip}px`,
       width: `${panel.width - 4}px`, height: `${panel.height + 2 * lip}px`,
     });
+    this.backplate.style.setProperty('--row', `${this.layoutNow.rowHeight}px`);
     this.key = '';
     this.closePeek();
     this.sync();
@@ -191,10 +198,17 @@ export class LoopRoster {
     for (const [id, view] of this.cards) {
       if (live.has(id)) continue;
       this.cards.delete(id);
-      // The finished lorry's card slides out as the toy lorry lifts away, then the row moves up.
+      const { lane, truck, kind } = view.element.dataset, front = this.machine.rules.front(Number(lane));
+      view.element.classList.remove('pouring');
       view.element.classList.add('leaving');
-      view.element.style.left = `${Number.parseFloat(view.element.style.left) - 40}px`;
-      window.setTimeout(() => view.element.remove(), 260);
+      if (kind === 'now' && (!front || front.index > Number(truck))) {
+        // The finished lorry's card fills to the brim, rocks back and drives off cab first; the row rolls up behind it.
+        const done = this.machine.board.lanes[Number(lane)]![Number(truck)]!, capacity = done.capacity ?? this.machine.board.truckCapacity;
+        const finalColor = done.segments.at(-1)!.color;
+        this.paint(view, { chip: false, capacity, latchColor: null, latchLane: null, linkLane: null, truck: Number(truck), finalColor, stretches: [{ color: finalColor, units: capacity }], state: null }, Number.parseFloat(view.element.style.width), 'now', 0);
+        view.element.classList.add('off');
+      }
+      window.setTimeout(() => view.element.remove(), 520);
     }
     if (this.peek) { const lane = this.peek.lane; this.closePeek(); if (this.place(lines[lane]!).foldedFrom !== null) this.openPeek(lane, lines[lane]!); }
   }
@@ -292,7 +306,7 @@ export class LoopRoster {
     if (view.truckKey !== lorry.finalColor) {
       view.truckKey = lorry.finalColor;
       view.cab.style.background = COLORS[lorry.finalColor].base;
-      view.cab.style.boxShadow = cargoEdge(lorry.finalColor);
+      view.cab.style.setProperty('--edge', cargoEdge(lorry.finalColor));
       view.cab.innerHTML = `<img alt="" src="${pattern(lorry.finalColor, cargoInk(lorry.finalColor))}">`;
     }
     view.cab.style.width = `${cab}px`;
@@ -303,7 +317,7 @@ export class LoopRoster {
       view.rail.replaceChildren(...stretches.map((stretch) => {
         const fill = document.createElement('i');
         fill.className = `lr-fill${stretch.color ? '' : ' free'}`;
-        if (stretch.color) { fill.style.background = COLORS[stretch.color].base; fill.style.boxShadow = cargoEdge(stretch.color); fill.innerHTML = `<img alt="" src="${pattern(stretch.color, cargoInk(stretch.color))}">`; }
+        if (stretch.color) { fill.style.background = COLORS[stretch.color].base; fill.style.setProperty('--edge', cargoEdge(stretch.color)); fill.innerHTML = `<img alt="" src="${pattern(stretch.color, cargoInk(stretch.color))}">`; }
         return fill;
       }));
       view.numbers.replaceChildren(...stretches.map((stretch) => {
