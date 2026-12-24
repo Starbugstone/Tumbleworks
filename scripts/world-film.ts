@@ -1,4 +1,5 @@
 import { Stage } from '../src/engine/stage';
+import '../src/view/village-research-kit'; // The offline renderer plays the physical model.
 import { WorldFilm } from '../src/view/world-film';
 
 const canvas = document.getElementById('film');

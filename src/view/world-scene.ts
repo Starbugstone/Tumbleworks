@@ -1,4 +1,3 @@
-import{certifyRockerScene}from'./gravity-rocker-native';
 import{bindNativeTerrain}from'./village-terrain';
 import { markVillageArtisan, villageArtisans } from './village-artisan';
 import villageThemes from '../world/village-themes.json';
@@ -29,8 +28,8 @@ import { createProjectReward } from './project-rewards';
 import { WorkshopBuilding } from './workshop-building';
 import { bakeWorldGroup, appendWorldGeometry } from './world-bake';
 import { browserScheduler, drain, type TaskScheduler } from './cooperative';
-import { defaultStaticProofBackend, type StaticProofBackend, type StaticProofOwner } from './static-proof-owner';
-import { assertStaticSupportCertificate } from './static-support-graph';
+import type { StaticProofBackend, StaticProofOwner } from './static-proof-owner';
+import { villageResearch } from './village-research';
 
 const MAX_YAW = Math.PI / 12;
 /** Production defaults: the module worker and the browser scheduler. Tests inject both. */
@@ -248,11 +247,11 @@ export class WorldScene {
       foundation.visible = false; this.foundations.push(foundation); this.scene.add(foundation);
     }
     yield 'foundations';
-    if(this.machine.route.mode==='physical'&&this.scenePlan.plan.stations.some(s=>s.rollingDrive?.kind==='contact-gravity-rocker')){this.machine.apply(0);this.scene.updateMatrixWorld(true);try{certifyRockerScene(this.machine,bakedLand);this.rockerFilmReady=this.machine.route.motionStatus.state==='ready';}catch(error){this.dispose();throw error;}}
+    if(this.machine.route.mode==='physical'&&this.scenePlan.plan.stations.some(s=>s.rollingDrive?.kind==='contact-gravity-rocker')){this.machine.apply(0);this.scene.updateMatrixWorld(true);try{villageResearch().certifyRockerScene(this.machine,bakedLand);this.rockerFilmReady=this.machine.route.motionStatus.state==='ready';}catch(error){this.dispose();throw error;}}
     yield 'rocker';
     this.installProjects(); this.setYaw(0); this.shade();
     yield 'projects';
-    if(this.machine.route.mode==='physical')this.staticProof = yield* this.machine.sealStaticProof(options.proof ?? defaultStaticProofBackend(), () => this.constructed && this.nativeAtRest(), options.scheduler ?? browserScheduler(), options.sliceMs);
+    if(this.machine.route.mode==='physical')this.staticProof = yield* this.machine.sealStaticProof(options.proof ?? villageResearch().defaultStaticProofBackend(), () => this.constructed && this.nativeAtRest(), options.scheduler ?? browserScheduler(), options.sliceMs);
     this.constructed = true;
   }
 
@@ -383,7 +382,7 @@ export class WorldScene {
   beginFilm(): void {
     const status = this.staticProof?.status; if (!status) return;
     if (status.state !== 'ready') throw new Error('Village supports are not confirmed');
-    try { assertStaticSupportCertificate(status.certificate); this.filmStarted=true; } catch (error) { this.staticProof!.invalidate(String((error as Error).message)); throw error; }
+    try { villageResearch().assertStaticSupportCertificate(status.certificate); this.filmStarted=true; } catch (error) { this.staticProof!.invalidate(String((error as Error).message)); throw error; }
   }
   /** The film's first framing without the marble or motion, shown while it waits. */
   filmPoster(cameraMotion = true): void {

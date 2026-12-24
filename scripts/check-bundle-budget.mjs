@@ -53,11 +53,10 @@ const page = readFileSync(join(directory, 'index.html'));
 const linked = [...page.toString().matchAll(/(?:href|src)="\/?(assets\/[^"]+\.(?:js|css))"/g)].map((match) => match[1]);
 if (!linked.some((file) => file.endsWith('.js'))) throw new Error(`${directory}/index.html links no script: the budget would measure nothing`);
 const fonts = readdirSync(join(directory, 'assets')).filter((file) => /-latin-\d+-normal-[^.]+\.woff2$/.test(file) || file.endsWith('.wasm')).map((file) => `assets/${file}`);
-// The support-check worker loads with the first village map: Little Harbour is a new player's first village.
-// Vite bundles the worker with its own dependency closure into this one file; count all of it.
-const workers = readdirSync(join(directory, 'assets')).filter((file) => /^static-proof\.worker-[\w-]+\.js$/.test(file)).map((file) => `assets/${file}`);
-if (workers.length !== 1) throw new Error(`${directory}/assets must hold exactly one support-check worker, found ${workers.length}`);
-if (/\bimport\s*(?:[({'"*]|[\w$]+\s*(?:,|from\b))|\bimportScripts\s*\(|\bexport\s*(?:\*[^;]*|\{[^}]*\})\s*from\s*['"]/.test(readFileSync(join(directory, workers[0]), 'utf8'))) throw new Error('The support-check worker must be self-contained so the budget counts its whole closure');
+// Every emitted script is counted below, workers included; a worker must carry its whole closure for that to hold.
+for (const file of readdirSync(join(directory, 'assets')).filter((file) => /\.worker-[\w-]+\.js$/.test(file))) {
+  if (/\bimport\s*(?:[({'"*]|[\w$]+\s*(?:,|from\b))|\bimportScripts\s*\(|\bexport\s*(?:\*[^;]*|\{[^}]*\})\s*from\s*['"]/.test(readFileSync(join(directory, 'assets', file), 'utf8'))) throw new Error(`${file} must be self-contained so the budget counts its whole closure`);
+}
 const sounds = readdirSync(join(directory, 'assets')).filter((file) => /\.(mp3|ogg|opus|wav|m4a|aac)$/i.test(file)).map((file) => `assets/${file}`);
 // Media is already compressed; count its actual transfer bytes rather than assuming server gzip savings.
 const audioBytes = sounds.reduce((sum, file) => sum + readFileSync(join(directory, file)).length, 0);

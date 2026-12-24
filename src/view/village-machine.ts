@@ -1,14 +1,11 @@
-import{axleSpliceGeometry,axleSpliceSource}from'./axle-splice';
 import{HarbourStaticConstruction,type PostOwner}from'./harbour-static-construction';
-import{StaticProofOwner,type StaticProofBackend}from'./static-proof-owner';
+import type{StaticProofOwner,StaticProofBackend}from'./static-proof-owner';
+import{villageResearch}from'./village-research';
+import type{VillageAxleRig}from'./village-axle-rig';
 import{drain,type TaskScheduler}from'./cooperative';
-import {AxleLand}from'./axle-ground';
-import {AxleDrawBinding}from'./axle-draw';
-import {axleParts}from'./axle-parts';
-import type{AxleStation}from'../world/axle-types';
 import { TerrainFootGround, terrainPlankPile, terrainFootDescriptor, bindTerrainFoot, verifyTerrainFoot, type TerrainFootBinding } from './terrain-foot';
 import { connectorSupportFrames, type VillageConnector } from '../world/village-plan';
-import{relativeSceneMatrix}from'./gravity-rocker-native';
+import type{RockerBinding}from'./gravity-rocker-native';
 import{gravityHingeParts}from'./gravity-hinge-parts';
 import type{NativeHingePart,NativeGroundFace}from'../world/gravity-hinge-support';
 import type{CarrierWeldId,CarrierWeldPart}from'../world/village-captive-welds';
@@ -30,8 +27,8 @@ import {VILLAGE_SHAPES}from'../world/village-shapes';
 import{cinematicClockWheel,cinematicClockFollower}from'./cinematic-clock';
 import{VillageCinematic}from'../world/village-cinematic';
 import type{VillageRoute,VillageMotionMode}from'../world/village-motion';
-import { VillageProgram } from '../world/village-program';
-import { VillageTerminalPath } from '../world/village-terminal';
+import type { VillageProgram } from '../world/village-program';
+import { VillageTerminalPath } from '../world/village-terminal-path';
 import type { VillageAuxiliary, VillageAuxiliaryPose } from '../world/village-motion';
 import { VILLAGE_RADIUS, villagePort, type VillagePlan, type VillagePort, type VillageStation, type VillageProfile, type VillageVec3 } from '../world/village-plan';
 import { islandHoist } from './island-hoists';
@@ -80,7 +77,7 @@ export class VillageMachine {
   private pending?: Generator<unknown, void, void>;
   private readonly geometries = new Set<THREE.BufferGeometry>();
   private readonly movers: Mover[] = [];
-  private readonly rockerBindings=new Map<number,{parts:(NativeHingePart&{sourceMesh:THREE.Mesh})[];carrier:THREE.Group;fixed:THREE.Group}>();
+  private readonly rockerBindings=new Map<number,RockerBinding>();
   private readonly stationBounds = new Map<number, THREE.Box3>();
   private readonly wholeBounds = new THREE.Box3();
   private readonly matrix = new THREE.Matrix4();
@@ -96,8 +93,8 @@ export class VillageMachine {
 
   constructor(readonly plan: VillagePlan, _assets: Assets, private readonly material: THREE.Material,
     private readonly groundHeightAt: (x: number, z: number) => number | undefined, nativeGround?: THREE.Mesh,staticHome?:THREE.Object3D,construction:'sync'|'staged'='sync',motion:VillageMotionMode='physical') {
-    if(motion==='physical'){this.program=new VillageProgram(plan);this.route=this.program;}else this.route=new VillageCinematic(plan);
-    if(plan.stations.some(s=>s.mechanism.kind==='wheelbucket'&&s.mechanism.axleCarry)){if(!nativeGround)throw new Error('Axle needs actual WorldScene land before frame construction');this.axleLand=new AxleLand(nativeGround);}
+    if(motion==='physical'){this.program=new(villageResearch().VillageProgram)(plan);this.route=this.program;}else this.route=new VillageCinematic(plan);
+    if(plan.stations.some(s=>s.mechanism.kind==='wheelbucket'&&s.mechanism.axleCarry)){if(!nativeGround)throw new Error('Axle needs actual WorldScene land before frame construction');this.axle=new(villageResearch().VillageAxleRig)(this,material,nativeGround);}
     if(plan.stations.some(s=>s.terrainFeet!==undefined)||plan.connectors.some(l=>l.terrainFeet!==undefined||l.terrainFrameFeet!==undefined)){if(!nativeGround)throw new Error('Terrain feet require the actual native ground provider');this.footGround=new TerrainFootGround(nativeGround,groundHeightAt);}
     if(plan.staticSupports!==undefined){if(!nativeGround||!staticHome)throw Error('Actual static home/ground required');staticHome.add(this.root);this.staticConstruction=new HarbourStaticConstruction(plan,staticHome,nativeGround);}
     const ground = (position: readonly [number, number, number]): boolean => {
@@ -213,7 +210,7 @@ export class VillageMachine {
           for (const u of [0, 1]) box.union(local.clone().applyMatrix4(mechanismMatrix(mechanism, station.anchor, u, new THREE.Matrix4())));
         }
       }
-      const axleEnvelope=this.axleDraw.get(station.stop);if(axleEnvelope){if(axleEnvelope.boundsPending)throw new Error('Actual axle swept ranges are not bounded');box.union(axleEnvelope.sweptBounds);}
+      const axleEnvelope=this.axle?.binding(station.stop);if(axleEnvelope){if(axleEnvelope.boundsPending)throw new Error('Actual axle swept ranges are not bounded');box.union(axleEnvelope.sweptBounds);}
       box.expandByPoint(new THREE.Vector3(...station.entry.position)).expandByPoint(new THREE.Vector3(...station.exit.position)).expandByScalar(VILLAGE_RADIUS);
       this.stationBounds.set(station.stop, box);
       yield 'bounds:'+station.stop;
@@ -222,8 +219,8 @@ export class VillageMachine {
       const station = plan.stations.find(s => s.stop === link.from)!;
       const receiving = plan.stations.find(s => s.stop === link.to)!;
       const selected=plan.stations.find(s=>s.mechanism.kind==='wheelbucket'&&s.mechanism.axleCarry&&(link.to===s.stop&&link.from===s.stop+1||link.from===s.stop&&link.to===s.stop-1));
-      const connectorGeometry=selected?this.axleSplice(link,selected):villageChannelGeometry(link.points,plan.profile,{start:dockingTravel(station),end:dockingTravel(receiving)},link.refineFloor??false,undefined,this.staticConstruction!==undefined);
-      const connectorMesh=this.mesh(this.staticSolids[link.from]!,connectorGeometry,station.color);if(selected)this.axleSplices.set(link,{source:connectorMesh,dock:link.to===selected.stop?'home':'top'});connectorMesh.name=`village-track-connector-${link.from}-${link.to}`;
+      const connectorGeometry=selected?this.requireAxle().splice(link,selected):villageChannelGeometry(link.points,plan.profile,{start:dockingTravel(station),end:dockingTravel(receiving)},link.refineFloor??false,undefined,this.staticConstruction!==undefined);
+      const connectorMesh=this.mesh(this.staticSolids[link.from]!,connectorGeometry,station.color);if(selected)this.requireAxle().spliced(link,connectorMesh,selected);connectorMesh.name=`village-track-connector-${link.from}-${link.to}`;
       this.staticConstruction?.track({kind:'connector',connector:link},connectorMesh);
       if (link.span) this.mesh(this.staticSolids[link.from]!, villageSpanGeometry(link.points, plan.profile), 0x657578).name = `village-span-${link.from}-${link.to}`;
       if (link.span && (!link.supports || link.supports.length < 2)) throw new Error('Structural connector span requires two authored bank supports');
@@ -242,7 +239,7 @@ export class VillageMachine {
     for (const fixed of this.staticSolids) this.wholeBounds.union(new THREE.Box3().setFromObject(fixed));
     for (const fixed of this.staticSolids) { this.merge(fixed); yield 'merge:'+fixed.name; }
     for (const mover of this.movers) { this.merge(mover.group); yield 'merge:'+mover.group.name; }
-    this.movingGroupCount = this.movers.length+3*this.axleDraw.size;
+    this.movingGroupCount = this.movers.length+3*(this.axle?.size??0);
     let triangles = 0;
     this.root.traverse(object => { if (object instanceof THREE.Mesh) triangles += (object.geometry.index?.count ?? object.geometry.getAttribute('position').count) / 3; });
     this.triangleCount = triangles;
@@ -260,7 +257,7 @@ export class VillageMachine {
     if (!Number.isFinite(seconds)) throw new Error('Village time must be finite');
     const finale=this.route.finale;
     if (finale && this.pierHammer) this.pierHammer.motion.pose(hammerAngle(seconds,finale.seat,finale.strike));
-    if(this.axleDraw.size)for(const binding of this.axleDraw.values())binding.apply(seconds);
+    this.axle?.apply(seconds);
     for (const mover of this.movers) {
       if(mover.auxiliary==='damper') {
         this.route.terminalHeadPose(mover.station.stop,seconds,mover.group.matrix);
@@ -309,7 +306,7 @@ export class VillageMachine {
   }
   dispose(): void {
     if (this.disposed) return; this.disposed = true; this.staticProof?.dispose(); this.staticConstruction?.dispose(); this.pending?.return(); this.pending = undefined;
-    this.axleDraw.forEach(b=>b.dispose());this.axleDraw.clear();
+    this.axle?.dispose();
     this.geometries.forEach(g => g.dispose()); this.geometries.clear(); this.root.removeFromParent();
   }
   private mesh(parent: THREE.Group, geometry: THREE.BufferGeometry, color: number): THREE.Mesh {
@@ -559,44 +556,14 @@ export class VillageMachine {
     const mesh=this.mesh(head,geometry,0x793e29);mesh.name='harbour-pier-hammer';
     this.pierHammer={mesh,motion:new PierHammer(mesh)};
   }
-  private readonly axleLand?:AxleLand;
-  private readonly axleDraw=new Map<number,AxleDrawBinding>();
-  private readonly axleNeighbours=new Map<number,THREE.Mesh>();
-  private readonly axleSplices=new Map<VillageConnector,{source:THREE.Mesh;dock:'home'|'top'}>();
-  private readonly axleTrackRanges=new Map<THREE.Mesh,{mesh:THREE.Mesh;home:THREE.Group;first:number;count:number;position:Float32Array;normal:Float32Array;color:Float32Array;geometry:THREE.BufferGeometry;attributes:readonly THREE.BufferAttribute[];arrays:readonly object[];versions:readonly number[];counts:readonly number[];operator:THREE.Matrix4}>();
-  private axleFixedSource?:{mesh:THREE.Mesh;binding:AxleDrawBinding};
-  axleMover(id:string){for(const binding of this.axleDraw.values())for(const mover of binding.physicalMovers)if(mover.id===id)return mover;return undefined;}
-  axleInspection(stop:number){const b=this.axleDraw.get(stop);if(!b)throw new Error('No actual axle binding');return b;}
-  private axleSplice(link:VillageConnector,station:VillageStation){
-    if(this.plan.profile!=='timber'||this.staticConstruction)throw new Error('Selected axle splice requires the unchanged timber emitter');
-    const binding=this.axleInspection(station.stop),motion=this.route.axleMotion(station.stop)!,deck=binding.parts.find(p=>p.id==='deck-channel');
-    if(!deck||deck.body!=='carrier'||deck.frame!=='carrier-local')throw new Error('Actual owned deck source required');
-    // Verify the canonical floor against its literal two-ring emitter before deriving the source ring.
-    const expected=villageChannelGeometry([villagePort([-.8,0,0]),villagePort([.8,0,0])],'timber');
-    try{for(const name of['position','normal']){const a=deck.render.getAttribute(name),b=expected.getAttribute(name);if(a.itemSize!==b.itemSize||a.count!==b.count||Array.from(a.array).some((v,i)=>!Object.is(v,b.array[i])))throw new Error('Changed actual deck emitter '+name);}if(Array.from(deck.render.index!.array).some((v,i)=>v!==expected.index!.array[i]))throw new Error('Changed actual deck index');}finally{expected.dispose();}
-    const dock=link.to===station.stop?'home':'top',neighbour=this.axleNeighbours.get(dock==='home'?station.stop+1:station.stop-1);if(!neighbour)throw new Error('Actual selected static track neighbour missing');
-    const matrix=new THREE.Matrix4();motion.carrierPose(dock==='home'?motion.approach.start:motion.end,matrix);
-    motion.work.phase='native-splice-source';motion.work.tick(160);return axleSpliceGeometry(link.points,{tick:n=>motion.work.tick(n),dock,deckLocal:deck.render.getAttribute('position')as THREE.BufferAttribute,deckEndRing:[0,1,2,3,4,5,6,7],matrix,neighbour,home:this.staticSolids[link.from]!,neighbourEnd:dock==='home'?'last':'first'});
-  }
-  private axleNativeValidation?:Map<THREE.Mesh,{mesh:THREE.Mesh;geometry:THREE.BufferGeometry;first:number;count:number;toWorld:THREE.Matrix4}>;
-  /** Invocation-local, actual RANGE keys. Every distinct source/slice/frame is
-   * deeply checked once in this synchronous gate; independent reads stay deep. */
-  withAxleNativeValidation<V>(run:()=>V):V{if(this.axleNativeValidation)throw Error('Nested native axle validation');this.axleNativeValidation=new Map();try{return run();}finally{this.axleNativeValidation=undefined;}}
-  axleSpliceInspection(link:VillageConnector,tick?:(n?:number)=>void){
-    const actual=this.axleSplices.get(link);if(!actual||!axleSpliceSource(actual.source.geometry,tick))throw new Error('Changed/unowned selected splice source');
-    const native=(source:THREE.Mesh)=>{const checked=this.axleNativeValidation?.get(source);if(checked){tick?.(1);return checked;}const range=this.axleTrackRanges.get(source);if(!range||range.mesh.parent!==range.home||range.mesh.geometry.index||range.mesh.matrixWorldNeedsUpdate)throw new Error('Changed/unbound actual axle track range');
-      for(let owner:THREE.Object3D|null=range.mesh;owner;owner=owner.parent){if(!owner.visible||owner.matrixWorldNeedsUpdate)throw new Error('Hidden/dirty actual axle track ancestor');const local=owner.matrixAutoUpdate?new THREE.Matrix4().compose(owner.position,owner.quaternion,owner.scale):owner.matrix;if(local.elements.some((v,i)=>!Object.is(v,owner.matrix.elements[i])))throw new Error('Stale actual axle track manual/parent matrix');}
-      const identity=new THREE.Matrix4();if(range.mesh.matrixWorld.elements.some((v,i)=>v!==identity.elements[i]))throw new Error('Selected track requires its actual fixed world frame');
-      const p=range.mesh.geometry.getAttribute('position'),n=range.mesh.geometry.getAttribute('normal'),c=range.mesh.geometry.getAttribute('color');
-      tick?.(3*range.count*3+range.count*3);if(range.mesh.geometry!==range.geometry||Object.keys(range.geometry.attributes).sort().join(',')!=='color,normal,position'||range.geometry.drawRange.start!==0||range.geometry.drawRange.count!==Infinity||!p||!n||!c||[p,n,c].some((a,i)=>a!==range.attributes[i]||a.array!==range.arrays[i]||a.version!==range.versions[i]||a.count!==range.counts[i])||[p,n,c].some(a=>a.itemSize!==3||a.normalized||range.first+range.count>a.count))throw new Error('Changed native axle track shape');
-      for(const[a,b]of[[p,range.position],[n,range.normal],[c,range.color]]as const)for(let i=0;i<b.length;i++)if(!Object.is(a.array[range.first*3+i],b[i]))throw new Error('Changed actual native axle track stores');
-      const expanded=source.geometry.index?source.geometry.toNonIndexed():source.geometry.clone();try{expanded.applyMatrix4(range.operator);for(const name of['position','normal','color']){const a=expanded.getAttribute(name),b=range.mesh.geometry.getAttribute(name);if(a.itemSize!==3||a.count!==range.count)throw new Error('Changed actual track source shape');for(let i=0;i<a.array.length;i++)if(!Object.is(a.array[i],b.array[range.first*3+i]))throw new Error('Changed actual track source/bake');}}finally{expanded.dispose();}
-      const result={mesh:range.mesh,geometry:range.mesh.geometry,first:range.first,count:range.count,toWorld:range.mesh.matrixWorld.clone()};this.axleNativeValidation?.set(source,result);return result;};
-    const neighbour=this.axleNeighbours.get(actual.dock==='home'?link.from:link.to);if(!neighbour)throw new Error('Missing actual static neighbour');
-    return{...actual,native:native(actual.source),neighbour:{source:neighbour,native:native(neighbour)}};
-  }
+  private readonly axle?:VillageAxleRig;
+  private requireAxle():VillageAxleRig{if(!this.axle)throw new Error('No actual axle binding');return this.axle;}
+  axleMover(id:string){return this.axle?.mover(id);}
+  axleInspection(stop:number){return this.requireAxle().inspection(stop);}
+  withAxleNativeValidation<V>(run:()=>V):V{return this.axle?this.axle.withNativeValidation(run):run();}
+  axleSpliceInspection(link:VillageConnector,tick?:(n?:number)=>void){return this.requireAxle().spliceInspection(link,tick);}
   private build(station: VillageStation): void {
-    if(station.mechanism.kind==='wheelbucket'&&station.mechanism.axleCarry){const motion=this.route.axleMotion(station.stop);if(!motion)throw new Error('Actual upstream prefix has not reached axle; never synthesize arrival');const connector=this.plan.connectors.find(l=>l.from===station.stop)!,next=this.plan.stations.find(s=>s.stop===station.stop-1)!,tracks=[connector.points,'points'in next.mechanism?next.mechanism.points:[]]as const,built=(()=>{motion.work.phase='native-spoke-construction';return axleParts(station as AxleStation,this.axleLand,tracks,motion.camTemplate,(n=1)=>motion.work.tick(n),motion.journalConstruction);})(),binding=new AxleDrawBinding(station as AxleStation,built.parts,built.line,this.material,motion);this.axleDraw.set(station.stop,binding);this.groups[station.stop]!.add(binding.carrier,binding.rotor,binding.weight);const fixed=new THREE.Mesh(binding.fixed,this.material);this.axleFixedSource={mesh:fixed,binding};this.staticSolids[station.stop]!.add(fixed);return;}
+    if(station.mechanism.kind==='wheelbucket'&&station.mechanism.axleCarry){this.requireAxle().build(station);return;}
 
     const fixed = this.staticSolids[station.stop]!, mechanism = station.mechanism;
     const captiveCarrierParts=station.retention?.opening==='captive-leaf'?new Map<CarrierWeldId,CarrierWeldPart>():undefined;
@@ -619,7 +586,7 @@ export class VillageMachine {
       if (station.span === 'girder' && this.plan.profile === 'stoneware') {
         this.mesh(fixed,stonewareSpandrel(mechanism.points),0xbc9272).name='pottery-viaduct-arch';
       }
-      const trackMesh=this.mesh(fixed, villageChannelGeometry(mechanism.points, mechanism.kind === 'loop' ? 'twinrail' : this.plan.profile,undefined,mechanism.kind==='bowl'&&this.plan.profile==='terracotta'&&!!station.terminalCapture&&!!new VillageTerminalPath(station).pad,station.channelLip?{lip:station.channelLip,staticFloor:true,protectedOriginalFrames:station.terminalCapture?[mechanism.points.length-2,mechanism.points.length-1]:[]}:undefined,this.staticConstruction!==undefined), station.color);trackMesh.name=`village-track-${mechanism.kind}-${station.stop}`;this.staticConstruction?.track({kind:'station',station},trackMesh);if(this.plan.stations.some(s=>s.mechanism.kind==='wheelbucket'&&s.mechanism.axleCarry&&station.stop===s.stop-1))this.axleNeighbours.set(station.stop,trackMesh);
+      const trackMesh=this.mesh(fixed, villageChannelGeometry(mechanism.points, mechanism.kind === 'loop' ? 'twinrail' : this.plan.profile,undefined,mechanism.kind==='bowl'&&this.plan.profile==='terracotta'&&!!station.terminalCapture&&!!new VillageTerminalPath(station).pad,station.channelLip?{lip:station.channelLip,staticFloor:true,protectedOriginalFrames:station.terminalCapture?[mechanism.points.length-2,mechanism.points.length-1]:[]}:undefined,this.staticConstruction!==undefined), station.color);trackMesh.name=`village-track-${mechanism.kind}-${station.stop}`;this.staticConstruction?.track({kind:'station',station},trackMesh);if(this.plan.stations.some(s=>s.mechanism.kind==='wheelbucket'&&s.mechanism.axleCarry&&station.stop===s.stop-1))this.axle?.neighbour(station.stop,trackMesh);
       const supportFrames=station.supportIndices?.map(i=>mechanism.points[i]!)??(mechanism.kind==='loop'?[.03,.97]:mechanism.kind==='bowl'?[.35,.65]:[.15,.85])
         .map(fraction=>mechanism.points[Math.round(fraction*(mechanism.points.length-1))]!);
       for(const frame of supportFrames)this.support(station,frame.position,false,frame,mechanism.points,mechanism.kind==='loop'?'twinrail':this.plan.profile,undefined,this.staticConstruction?{kind:'frame',owner:{kind:'station',station},index:mechanism.points.indexOf(frame)}:undefined);
@@ -711,7 +678,7 @@ export class VillageMachine {
         this.box(group,[contact[0],contact[1]-.13,contact[2]+side*.64],[1.43,.07,.12],0xf2d59b);
       }
     }
-    const carrierFloor=this.mesh(group,villageChannelGeometry(points,this.plan.profile,{start:localTravel,end:localTravel},false,undefined,!!this.staticConstruction&&!moving&&(station.stop===0||station.stop===1)),station.color);carrierFloor.name=`village-track-carrier-${station.stop}`;remember('deck',group);if(!moving&&this.plan.stations.some(s=>s.mechanism.kind==='wheelbucket'&&s.mechanism.axleCarry&&station.stop===s.stop+1))this.axleNeighbours.set(station.stop,carrierFloor);
+    const carrierFloor=this.mesh(group,villageChannelGeometry(points,this.plan.profile,{start:localTravel,end:localTravel},false,undefined,!!this.staticConstruction&&!moving&&(station.stop===0||station.stop===1)),station.color);carrierFloor.name=`village-track-carrier-${station.stop}`;remember('deck',group);if(!moving&&this.plan.stations.some(s=>s.mechanism.kind==='wheelbucket'&&s.mechanism.axleCarry&&station.stop===s.stop+1))this.axle?.neighbour(station.stop,carrierFloor);
     if(this.staticConstruction&&!moving&&(station.stop===0||station.stop===1))this.staticConstruction.fixedFloor(station,carrierFloor);
     if (mechanism.kind === 'receiver') {
       const wall = new THREE.BoxGeometry(0.1, 0.64, 1.04), vertices = wall.getAttribute('position');
@@ -1018,16 +985,9 @@ export class VillageMachine {
    * not from a height callback or a names-only success flag. Call at actual home. */
   rockerInspection(stop:number){const b=this.rockerBindings.get(stop);if(!b)throw new Error('No native rocker parts');return b;}
   invalidateRockers():void{for(const stop of this.rockerBindings.keys())this.program?.invalidateGravityHinge(stop);}
-  certifyRockers(ground:readonly NativeGroundFace[]):void{
-    this.invalidateRockers();this.root.updateWorldMatrix(true,true);
-    for(const[stop,b]of this.rockerBindings){const station=this.plan.stations.find(s=>s.stop===stop)!,rest=mechanismMatrix(station.mechanism,station.anchor,0,new THREE.Matrix4()),inverseRest=rest.clone().invert(),frame=(owner:THREE.Group,mesh:THREE.Object3D)=>{owner.updateWorldMatrix(true,true);if(mesh.matrixAutoUpdate)mesh.updateMatrix();return inverseRest.clone().multiply(relativeSceneMatrix(owner,this.root)).multiply(mesh.matrix);};
-      const merged=(g:THREE.Group,body:'carrier'|'fixed'):NativeHingePart=>{const meshes=g.children.filter((o):o is THREE.Mesh=>o instanceof THREE.Mesh);if(meshes.length!==1)throw new Error('Expected final single merged rigid mesh');const mesh=meshes[0]!;return{id:'beam-boss',body,geometry:mesh.geometry,toStation:frame(g,mesh),owner:g};};
-      const parts=b.parts.map(p=>({...p,toStation:frame(p.body==='carrier'?b.carrier:b.fixed,p.sourceMesh)}));
-      this.program!.certifyGravityHinge(stop,{rootOwner:this.root,carrierOwner:b.carrier,fixedOwner:b.fixed,parts,mergedCarrier:merged(b.carrier,'carrier'),mergedFixed:merged(b.fixed,'fixed'),ground,groundHeight:this.groundHeightAt});
-    }
-  }
+  certifyRockers(ground:readonly NativeGroundFace[]):void{this.invalidateRockers();villageResearch().certifyRockerBindings(this,this.rockerBindings,this.program!,this.groundHeightAt,ground);}
   /** Seals native supports at their final home (staged) and returns their scene-lifetime proof owner. */
-  *sealStaticProof(backend:StaticProofBackend,eligible:()=>boolean,scheduler:TaskScheduler,sliceMs?:number):Generator<unknown,StaticProofOwner|undefined,void>{if(!this.staticConstruction)return undefined;if(this.staticProof)throw Error('Repeated static support enrollment');const sealed=yield* this.staticConstruction.seal();this.staticProof=new StaticProofOwner(sealed,backend,eligible,scheduler,sliceMs);return this.staticProof;}
+  *sealStaticProof(backend:StaticProofBackend,eligible:()=>boolean,scheduler:TaskScheduler,sliceMs?:number):Generator<unknown,StaticProofOwner|undefined,void>{if(!this.staticConstruction)return undefined;if(this.staticProof)throw Error('Repeated static support enrollment');const sealed=yield* this.staticConstruction.seal();this.staticProof=new(villageResearch().StaticProofOwner)(sealed,backend,eligible,scheduler,sliceMs);return this.staticProof;}
   staticSupportInspection(){const s=this.staticProof?.status;return this.staticConstruction?{posts:this.staticConstruction.inspectSources(),native:this.staticConstruction.inspectNative(),seats:this.staticConstruction.inspectSeats(),certificate:s?.state==='ready'?s.certificate:undefined,proof:s}:undefined;}
   private merge(group: THREE.Group): void {
     group.updateWorldMatrix(true, true);
@@ -1035,23 +995,20 @@ export class VillageMachine {
     const meshes: THREE.Mesh[] = [];
     group.traverse(child => { if (child instanceof THREE.Mesh) meshes.push(child); });
     if (meshes.length < 1) return;
-    let first=0;let axleBase:number|undefined;const feet: {first:number;count:number;descriptor:NonNullable<ReturnType<typeof terrainFootDescriptor>>}[]=[];
+    let first=0;const axle=this.axle?.merge(group);const feet: {first:number;count:number;descriptor:NonNullable<ReturnType<typeof terrainFootDescriptor>>}[]=[];
     const supportOps=this.staticConstruction?[]as THREE.Matrix4[]:undefined;
-    const axleTracks:{source:THREE.Mesh;first:number;piece:THREE.BufferGeometry;operator:THREE.Matrix4}[]=[];
     let hammerOffset: number | undefined;
     const pieces = meshes.map(mesh => {
       if (mesh===this.pierHammer?.mesh) hammerOffset=first;
-      if(mesh===this.axleFixedSource?.mesh)axleBase=first;
       const geometry = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
       const count=geometry.getAttribute('position').count,descriptor=terrainFootDescriptor(mesh.geometry);if(descriptor)feet.push({first,count,descriptor});first+=count;
-      const applied=inverse.clone().multiply(mesh.matrixWorld);supportOps?.push(applied);geometry.applyMatrix4(applied);if([...this.axleNeighbours.values()].includes(mesh)||[...this.axleSplices.values()].some(s=>s.source===mesh))axleTracks.push({source:mesh,first:first-count,piece:geometry,operator:applied});return geometry;
+      const applied=inverse.clone().multiply(mesh.matrixWorld);supportOps?.push(applied);geometry.applyMatrix4(applied);axle?.piece(mesh,first-count,geometry,applied);return geometry;
     });
     const merged = mergeGeometries(pieces);if(!this.staticConstruction)pieces.forEach(piece=>piece.dispose());
     if(!merged){if(this.staticConstruction)pieces.forEach(p=>p.dispose());throw new Error('Village geometry attributes do not match');}
     if(hammerOffset!==undefined)this.pierHammer!.motion.bind(merged,hammerOffset);
-    const actual=new THREE.Mesh(merged,this.material);
-    for(const t of axleTracks)this.axleTrackRanges.set(t.source,{mesh:actual,home:group,first:t.first,count:t.piece.getAttribute('position').count,position:new Float32Array(t.piece.getAttribute('position').array),normal:new Float32Array(t.piece.getAttribute('normal').array),color:new Float32Array(t.piece.getAttribute('color').array),geometry:merged,attributes:['position','normal','color'].map(n=>merged.getAttribute(n)as THREE.BufferAttribute),arrays:['position','normal','color'].map(n=>merged.getAttribute(n).array),versions:['position','normal','color'].map(n=>(merged.getAttribute(n)as THREE.BufferAttribute).version),counts:['position','normal','color'].map(n=>merged.getAttribute(n).count),operator:t.operator.clone()});
+    const actual=new THREE.Mesh(merged,this.material);axle?.ranges(actual);
     if(this.staticConstruction){group.add(actual);actual.updateWorldMatrix(true,true);let offset=0;for(let i=0;i<meshes.length;i++){const piece=pieces[i]!,count=piece.getAttribute('position').count;this.staticConstruction.native.bind(meshes[i]!,actual,offset,count,piece,supportOps![i]!,group);offset+=count;}pieces.forEach(p=>p.dispose());}
-    meshes.forEach(mesh=>mesh.removeFromParent());this.geometries.add(merged);if(!this.staticConstruction){group.add(actual);actual.updateWorldMatrix(true,true);}if(axleBase!==undefined)this.axleFixedSource!.binding.rebindFixed(actual,axleBase);for(const f of feet)this.footBindings.push(bindTerrainFoot(f.descriptor.owner,actual,f.first,f.count,f.descriptor));
+    meshes.forEach(mesh=>mesh.removeFromParent());this.geometries.add(merged);if(!this.staticConstruction){group.add(actual);actual.updateWorldMatrix(true,true);}axle?.fixed(actual);for(const f of feet)this.footBindings.push(bindTerrainFoot(f.descriptor.owner,actual,f.first,f.count,f.descriptor));
   }
 }

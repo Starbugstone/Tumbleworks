@@ -17,7 +17,6 @@ function site(files: Record<string, number>, page = '<script src="/assets/index.
   writeFileSync(join(root, 'village-shell.js'), '');
   writeFileSync(join(root, 'village-themes.json'), '[{}]');
   writeFileSync(join(root, 'index.html'), page);
-  writeFileSync(join(root, 'assets/static-proof.worker-fixture.js'), 'self.onmessage=()=>{};');
   for (const [name, size] of Object.entries(files)) writeFileSync(join(root, 'assets', name), randomBytes(size));
   return root;
 }
@@ -64,21 +63,15 @@ describe('the first-download budget', () => {
     expect(run.status).toBe(1);
     expect(run.stderr).toContain('Audio over budget');
   });
-  it('counts the worker and rejects uncounted worker dependencies', () => {
+  it('counts every worker and rejects uncounted worker dependencies', () => {
     const large = site({ 'index.js': 60_000 });
-    writeFileSync(join(large, 'assets/static-proof.worker-fixture.js'), randomBytes(60_000));
+    writeFileSync(join(large, 'assets/audio-music.worker-fixture.js'), randomBytes(60_000));
     expect(check(large).status).toBe(1);
-    const dependency = site({ 'index.js': 10 });
-    writeFileSync(join(dependency, 'assets/static-proof.worker-fixture.js'), 'import "./uncounted.js";');
-    expect(check(dependency).stderr).toContain('self-contained');
-    for (const code of ['import dependency from "./uncounted.js";', 'import * as dependency from "./uncounted.js";', 'export { dependency } from "./uncounted.js";']) {
+    for (const code of ['import "./uncounted.js";', 'import dependency from "./uncounted.js";', 'import * as dependency from "./uncounted.js";', 'export { dependency } from "./uncounted.js";']) {
       const external = site({ 'index.js': 10 });
-      writeFileSync(join(external, 'assets/static-proof.worker-fixture.js'), code);
+      writeFileSync(join(external, 'assets/audio-music.worker-fixture.js'), code);
       expect(check(external).stderr).toContain('self-contained');
     }
-    const missing = site({ 'index.js': 10 });
-    rmSync(join(missing, 'assets/static-proof.worker-fixture.js'));
-    expect(check(missing).stderr).toContain('exactly one');
   });
   it('refuses a page it cannot read a script from, rather than passing it', () => {
     expect(check(site({ 'index.js': 10 }, '<p>nothing linked</p>')).status).not.toBe(0);

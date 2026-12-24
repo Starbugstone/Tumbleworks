@@ -5,7 +5,7 @@ import { workshopSite } from '../workshop-building';
 import { REST_ELEVATION, connect, groundOf, join, piece, schedule, shots, spiralBowl, station, straight, terminalRunout, track, turn } from './author';
 import { villagePort, type VillagePort, type VillageConnector, type VillageVec3 } from '../village-plan';
 import { villageChannelGeometry } from '../../view/machine-primitives';
-import { validateVillagePort } from '../village-program';
+import { validateVillagePort } from '../village-validation';
 
 /**
  * Glasshouse Gardens: three broad planted terraces stepping sideways, high on the
