@@ -55,7 +55,7 @@ an ad came. *Not now* ends offers until the page is loaded again, for testers to
 | `src/breaks/words.ts` | English and French |
 
 `App` only reports that a stop was won, that time passes on the map, and that the player leaves. The answers' storage
-format and the pretend windows come from [`playgama-consent`](https://github.com/Starbugstone/playgama-consent) v0.1.0,
+format and the pretend windows come from [`playgama-consent`](https://github.com/Starbugstone/playgama-consent) v0.2.0,
 pinned by release address and integrity hash. Shared fixes go there first.
 
 `tests/breaks/` checks the answers and the pace over failing storage, `tests/e2e/breaks-panel.spec.ts` the bar with timed
@@ -82,7 +82,8 @@ Nothing below exists yet, and the code holds no ad address or SDK. In this order
 
 On the preprod host only, `/ads.txt` already redirects to the account's
 [seller list](https://ads.playgama.com/ads-txt/p_ec3f24d8-b7b1-4f3d-940e-56b2b819d71d.txt). It is a public text file for
-ad buyers and loads nothing in the game. Production answers 404.
+ad buyers and loads nothing in the game. Production's own release has no such file; since 24 December 2026 the hosting
+account redirects production's `/ads.txt` to the same list, outside this repository.
 
 ## Turn it off
 

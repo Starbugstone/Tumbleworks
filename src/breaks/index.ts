@@ -38,30 +38,17 @@ function browserStorage(): KeyValueStore | null {
   try { return window.localStorage; } catch { return null; }
 }
 
-/** The package's stand-in reports an answer kept or cleared even when the browser did neither. This one checks. */
+/** The package's stand-in, with the game muted and held while its consent window is up. */
 export function pretendBreaks(storage: KeyValueStore | null, outcome: PreviewSettings['outcome'], yes: () => string | null, cover: Cover): Breaks {
   const breaks = new PretendBreaks({ yes, storage, key: CONSENT_KEY, outcome, words: words.pretend });
-  const granted = (): boolean => {
-    const mine = yes();
-    try { return mine !== null && storage?.getItem(CONSENT_KEY) === `${mine} granted`; } catch { return false; }
-  };
   return {
-    get consent() { return breaks.consent === 'granted' && !granted() ? 'none' : breaks.consent; },
+    get consent() { return breaks.consent; },
     confirm: async signal => {
       cover(true);
-      try {
-        const answer = await breaks.confirm(signal);
-        return answer !== 'granted' || granted() ? answer : 'none';
-      } finally { cover(false); }
+      try { return await breaks.confirm(signal); } finally { cover(false); }
     },
-    request: async options => {
-      const ad = await breaks.request(options);
-      return granted() ? ad : null;
-    },
-    forget: async () => {
-      await breaks.forget();
-      try { return !storage || storage.getItem(CONSENT_KEY) === null; } catch { return false; }
-    },
+    request: options => breaks.request(options),
+    forget: () => breaks.forget(),
   };
 }
 
