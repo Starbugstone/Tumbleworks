@@ -20,7 +20,7 @@ import { frameBoard } from '../engine/framing';
 import { focusOn } from '../engine/finish';
 import type { Stage } from '../engine/stage';
 import type { Machine, MachineEvent, MarbleDelivery, Pose } from '../machine/machine';
-import { BOX, CRATE, FUNNEL, funnelFaces, funnelHalfWidth, MARBLE_RADIUS, RACEWAY, Track, columnX, dockX } from '../machine/layout';
+import { BOX, CRATE, FUNNEL, funnelFaces, funnelHalfWidth, MARBLE_RADIUS, RACEWAY, STACK, columnX, dockX } from '../machine/layout';
 import { shelfMarks, type ShelfMarks } from '../sim/shelf-marks';
 import type { Color } from '../sim/types';
 import { COLORS, decal } from './art';
@@ -33,8 +33,6 @@ const CAMERA_DIRECTION = new THREE.Vector3(0, 0.82, 0.57).normalize();
 const HULL_MAX = 4.6;
 /** A well ends with the last box its queue shows. */
 const wellEnd = (boxes: number): number => boxes > 1 ? QUEUE.z + (Math.min(BOX.queueVisible, boxes - 1) - 1) * QUEUE.spacing + .5 : BOX.z + 1.06;
-const PLATFORM = ARCADE.deck;
-const PLATFORM_DARK = ARCADE.edge;
 const CHANNEL = ARCADE.track;
 
 const plastic = (color: number, roughness = 0.42): THREE.MeshStandardMaterial =>
@@ -66,28 +64,16 @@ function trayGeometry(halfWidth: number, halfDepth: number, floor: number, wallH
   return { tray: moulded(merged.rotateX(-Math.PI / 2)), walls: moulded(walls.rotateX(-Math.PI / 2)) };
 }
 
-function stadium(track: Track, radius: number): THREE.Shape {
-  const { straightHalf: s, centerZ: cz } = track;
-  // Drawn in x-y and laid flat, so shape y becomes world -z.
-  const shape = new THREE.Shape();
-  shape.moveTo(-s, -cz + radius);
-  shape.lineTo(s, -cz + radius);
-  shape.absarc(s, -cz, radius, Math.PI / 2, -Math.PI / 2, true);
-  shape.lineTo(-s, -cz - radius);
-  shape.absarc(-s, -cz, radius, -Math.PI / 2, Math.PI / 2, true);
-  return shape;
-}
-/** Only floors receive shadows: sampling them on every crate and box cost a tenth of a frame. */
-function rounded(width: number, height: number, depth: number, material: THREE.Material, radius = 0.1, floor = false): THREE.Mesh {
+/** It casts a shadow and takes none: sampling them on every crate and box cost a tenth of a frame. */
+function rounded(width: number, height: number, depth: number, material: THREE.Material, radius = 0.1): THREE.Mesh {
   const mesh = new THREE.Mesh(new RoundedBoxGeometry(width, height, depth, 3, Math.min(radius, width / 2, height / 2, depth / 2)), material);
   mesh.castShadow = true;
-  mesh.receiveShadow = floor;
   return mesh;
 }
 
 const BOX_FILL_ORDER: readonly number[] = [0, 2, 1];
 const BOX_SHAKE_SECONDS = 0.24;
-/** A box hops once as it rolls up to its dock; a crate swells once as it becomes the one to tap. */
+/** A box hops once as it rolls up to its dock. */
 const BOX_HOP_SECONDS = 0.3;
 /** A landing drives the box down on its spring: a little under a tenth of a unit, one overshoot, then rest. */
 const BOX_DIP_KICK = 5.6;
@@ -101,10 +87,9 @@ const BOX_JOSTLE_SECONDS = 0.2;
 const BOX_SEAT_Y = BOX.floorThickness + MARBLE_RADIUS;
 /** Distance in one tick above which a marble is flying or falling, not riding the belt. */
 const TRAIL_STEP = 0.115;
-const CRATE_SWELL_SECONDS = 0.32;
 /** An accepted tap answers on its own frame: the rim lights for a moment and the tray swells, outward only, round its load. */
 const CRATE_FLASH_SECONDS = 0.055;
-const CRATE_KICK_SECONDS = 0.13;
+const CRATE_KICK_SECONDS = 0.18;
 /** A crate that has fallen a row dips about a tenth of a unit and comes back once. */
 const CRATE_LAND_KICK = 5;
 const HOPPER_KICK = 3.6;
@@ -215,7 +200,6 @@ export class MachineScene {
   private readonly tempA = new THREE.Quaternion();
   private readonly tempB = new THREE.Quaternion();
   private readonly sparks: Sparks;
-  private readonly swells = new Map<number, number>();
   private readonly reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   private readonly delivery: MarbleDelivery = { dock: -1, box: -1, slot: 0, fraction: 0, landed: false, release: { x: 0, y: 0, z: 0 } };
   private chutes: FunnelChute[] = [];
@@ -250,28 +234,15 @@ export class MachineScene {
       : this.machine.slotPitch * 3;
     this.belt = new BeltSurface(track, RACEWAY.channelHalf - 0.03, DECK_TOP, plateLength);
     this.level.add(this.belt.mesh);
-    if (track instanceof RoundedCircuit) {
-      const { channelHalf, wallThickness } = RACEWAY;
-      const base = beltOutline(track, channelHalf + wallThickness);
-      const rim = ring(base.clone(), beltOutline(track, channelHalf));
-      const island = beltOutline(track, -channelHalf);
-      const side = plastic(ARCADE.shell);
-      this.level.add(slab(base, 0, DECK_TOP, side, plastic(CHANNEL, 0.55)),
-        slab(rim, DECK_TOP, RIM_TOP, side, enamel),
-        slab(island, DECK_TOP, RIM_TOP, plastic(PLATFORM_DARK), shiny(PLATFORM)));
+    const { channelHalf, wallThickness, wallHeight } = RACEWAY;
+    if (track instanceof FigureEightTrack) {
+      this.level.add(beltDeck(track, channelHalf, DECK_TOP, wallHeight, enamel));
       return;
     }
-    if (!(track instanceof Track)) {
-      this.level.add(beltDeck(track, RACEWAY.channelHalf, DECK_TOP, RACEWAY.wallHeight, enamel));
-      return;
-    }
-    const outer = track.radius + RACEWAY.channelHalf + RACEWAY.wallThickness;
-    const inner = track.radius - RACEWAY.channelHalf;
-    const side = plastic(ARCADE.shell);
-    const deck = slab(stadium(track, outer), 0, DECK_TOP, side, plastic(CHANNEL, 0.55));
-    const rim = slab(ring(stadium(track, outer), stadium(track, track.radius + RACEWAY.channelHalf)), DECK_TOP, RIM_TOP, side, enamel);
-    const island = slab(stadium(track, inner), DECK_TOP, RIM_TOP, plastic(PLATFORM_DARK), shiny(PLATFORM));
-    this.level.add(deck, rim, island);
+    const outer = beltOutline(track, channelHalf + wallThickness), side = plastic(ARCADE.shell);
+    this.level.add(slab(outer.clone(), 0, DECK_TOP, side, plastic(CHANNEL, 0.55)),
+      slab(ring(outer, beltOutline(track, channelHalf)), DECK_TOP, RIM_TOP, side, enamel),
+      slab(beltOutline(track, -channelHalf), DECK_TOP, RIM_TOP, plastic(ARCADE.edge), shiny(ARCADE.deck)));
   }
 
   /** A clear pipe from the neck to the belt entry: the one place marbles join the belt, on every track shape. */
@@ -315,8 +286,7 @@ export class MachineScene {
     ];
     if (!(track instanceof FigureEightTrack)) {
       // A bead round the island keeps the middle of the ring from reading as a blank lid.
-      const inlay = (inset: number): THREE.Shape => track instanceof Track ? stadium(track, track.radius - inset) : beltOutline(track, -inset);
-      const bead = new THREE.ExtrudeGeometry(ring(inlay(RACEWAY.channelHalf + .24), inlay(RACEWAY.channelHalf + .32)), { depth: .05, bevelEnabled: false });
+      const bead = new THREE.ExtrudeGeometry(ring(beltOutline(track, -RACEWAY.channelHalf - .24), beltOutline(track, -RACEWAY.channelHalf - .32)), { depth: .05, bevelEnabled: false });
       parts.push(tinted(bead.rotateX(-Math.PI / 2).translate(0, RIM_TOP - .01, 0), ARCADE.rim));
     }
     for (let dock = 0; dock < docks; dock++) {
@@ -423,6 +393,18 @@ export class MachineScene {
     return { group, shell, paint, kickAge: Infinity, settle: new Spring(4.5, 0.34), restY: 0, restZ: 0, loaded: true, y: 0, z: 0 };
   }
 
+  /** One draw for every copy of a moving part, however many stand on the board. `painted` copies each take a colour and cast a shadow. */
+  private instanced(geometry: THREE.BufferGeometry, material: THREE.Material, count: number, painted = false): THREE.InstancedMesh {
+    const mesh = new THREE.InstancedMesh(geometry, material, Math.max(1, count));
+    mesh.frustumCulled = false;
+    mesh.castShadow = painted;
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    if (painted) mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3).setUsage(THREE.DynamicDrawUsage);
+    mesh.count = 0;
+    this.level.add(mesh);
+    return mesh;
+  }
+
   /** All boxes have the same mould. Only their transform and paint vary between docks. */
   private buildBoxShells(count: number): THREE.InstancedMesh {
     const face = new THREE.Shape();
@@ -437,24 +419,12 @@ export class MachineScene {
     shell.rotateX(-Math.PI / 2).translate(0, .025, 0);
     const material = shiny(0xffffff);
     material.vertexColors = true;
-    const shells = new THREE.InstancedMesh(moulded(shell, .55, 1.12), material, count);
-    shells.castShadow = true;
-    shells.frustumCulled = false;
-    shells.count = 0;
-    shells.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    shells.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3).setUsage(THREE.DynamicDrawUsage);
-    this.level.add(shells);
+    const shells = this.instanced(moulded(shell, .55, 1.12), material, count, true);
     // A docked box grows a sloping face for its label: from the front wall alone the pattern was a sliver.
     const profile = new THREE.Shape([[APRON.back, .03], [APRON.front, .03], [APRON.front, APRON.foot], [BOX.halfDepth + .03, APRON.top], [APRON.back, APRON.top]].map(([z, y]) => new THREE.Vector2(-z!, y)));
     const width = BOX.halfWidth * 2 - .1;
     const apron = new THREE.ExtrudeGeometry(profile, { depth: width, bevelEnabled: true, bevelThickness: .03, bevelSize: .02, bevelSegments: 2 });
-    this.aprons = new THREE.InstancedMesh(moulded(apron.rotateY(Math.PI / 2).translate(-width / 2, 0, 0), .55, 1.12), material, count);
-    this.aprons.castShadow = true;
-    this.aprons.frustumCulled = false;
-    this.aprons.count = 0;
-    this.aprons.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    this.aprons.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3).setUsage(THREE.DynamicDrawUsage);
-    this.level.add(this.aprons);
+    this.aprons = this.instanced(moulded(apron.rotateY(Math.PI / 2).translate(-width / 2, 0, 0), .55, 1.12), material, count, true);
     return shells;
   }
 
@@ -470,20 +440,12 @@ export class MachineScene {
   private buildShelfLocks(machine: Machine): void {
     const crates = machine.rules.state.supplies.flat().length;
     const edges = Object.values(machine.board.predecessors ?? {}).reduce((sum, before) => sum + before.length, 0);
-    const instanced = (geometry: THREE.BufferGeometry, material: THREE.Material, count: number): THREE.InstancedMesh => {
-      const mesh = new THREE.InstancedMesh(geometry, material, Math.max(1, count));
-      mesh.frustumCulled = false;
-      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      mesh.count = 0;
-      this.level.add(mesh);
-      return mesh;
-    };
     // Each strap is a band plus a short hook down its blocker's front wall, both instances of one unit bar.
-    const straps = instanced(new RoundedBoxGeometry(1, 0.07, 0.2, 2, 0.03), shiny(0xffffff), edges * 2);
+    const straps = this.instanced(new RoundedBoxGeometry(1, 0.07, 0.2, 2, 0.03), shiny(0xffffff), edges * 2);
     // Colour is per instance from the start, so a flash needs no new shader.
     for (let index = 0; index < edges * 2; index++) straps.setColorAt(index, STRAP_COLOR);
-    const bodies = instanced(new RoundedBoxGeometry(0.66, 0.52, 0.18, 2, 0.07), shiny(0x273f48), crates);
-    const shackles = instanced(new THREE.TorusGeometry(0.19, 0.06, 8, 14, Math.PI), shiny(0xd9e2e4), crates);
+    const bodies = this.instanced(new RoundedBoxGeometry(0.66, 0.52, 0.18, 2, 0.07), shiny(0x273f48), crates);
+    const shackles = this.instanced(new THREE.TorusGeometry(0.19, 0.06, 8, 14, Math.PI), shiny(0xd9e2e4), crates);
     const marks = shelfMarks(machine.rules);
     this.shelf = { straps, bodies, shackles, released: machine.rules.state.released.length, locked: new Set(marks.locked), links: marks.straps,
       popping: new Map(), shaking: new Map(), flashing: new Map() };
@@ -550,16 +512,11 @@ export class MachineScene {
     }
     visual.y += visual.settle.step(seconds);
     // The swell is outward only: the crate's marbles are drawn where physics has them, so its walls must never close in on them.
-    let swell = this.reducedMotion || visual.kickAge > CRATE_KICK_SECONDS ? 0 : 0.11 * Math.sin(Math.PI * visual.kickAge / CRATE_KICK_SECONDS);
-    // The crate that has just become the one to tap swells once too, and then rests.
-    const age = this.swells.get(crate.key);
-    if (age !== undefined) {
-      swell += 0.09 * Math.sin(Math.PI * age / CRATE_SWELL_SECONDS);
-      if (age + seconds >= CRATE_SWELL_SECONDS) this.swells.delete(crate.key); else this.swells.set(crate.key, age + Math.max(0, seconds));
-    }
+    // A crate that has just become the one to tap swells the same way, without the light.
+    const swell = this.reducedMotion || visual.kickAge > CRATE_KICK_SECONDS ? 0 : 0.11 * Math.sin(Math.PI * visual.kickAge / CRATE_KICK_SECONDS);
     const { tray, walls } = this.crateShell!;
     shell.geometry = open > 0 ? walls : tray;
-    shell.material = visual.kickAge <= CRATE_FLASH_SECONDS && !this.reducedMotion ? this.flash : visual.paint;
+    shell.material = visual.kickAge < CRATE_FLASH_SECONDS && !this.reducedMotion ? this.flash : visual.paint;
     visual.kickAge += Math.max(0, seconds);
     const toss = crateToss(this.reducedMotion ? 0 : open, this.toss);
     group.position.set(crate.x, y + visual.y + toss.y, z + visual.z + toss.z);
@@ -666,14 +623,7 @@ export class MachineScene {
       }
     }
     const pocket = new THREE.CylinderGeometry(MARBLE_RADIUS * .99, MARBLE_RADIUS * .94, 0.05, 24);
-    const pockets = (material: THREE.Material): THREE.InstancedMesh => {
-      const mesh = new THREE.InstancedMesh(pocket, material, this.boxes.size * 3);
-      mesh.frustumCulled = false;
-      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      mesh.count = 0;
-      this.level.add(mesh);
-      return mesh;
-    };
+    const pockets = (material: THREE.Material): THREE.InstancedMesh => this.instanced(pocket, material, this.boxes.size * 3);
     this.pockets = { on: pockets(this.lightOn), off: pockets(this.lightOff) };
     const columns = machine.sourceColumns;
     const targets = machine.rules.crateActions ? machine.readCrates() : machine.readCrates().filter((crate) => crate.accessible);
@@ -891,7 +841,7 @@ export class MachineScene {
     this.previousCrates = this.currentCrates;
     this.currentCrates = machine.readCrates();
     if (!this.reducedMotion) for (const [index, crate] of this.currentCrates.entries()) {
-      if (crate.accessible && crate.visible && this.previousCrates[index]?.accessible === false) this.swells.set(crate.key, 0);
+      if (crate.accessible && crate.visible && this.previousCrates[index]?.accessible === false) this.crates.get(crate.key)!.kickAge = CRATE_FLASH_SECONDS;
     }
     for (const [dock, shutter] of this.shutters) shutter.lift = machine.rules.dockOpen(dock) ? (this.reducedMotion ? 1 : Math.min(1, shutter.lift + FIXED_SECONDS / SEAL_POP_SECONDS)) : 0;
     this.updateShelfLocks(false);
@@ -940,7 +890,6 @@ export class MachineScene {
     this.restingWin = false;
     if (this.dispatch) this.dispatch.visible = false;
     for (const stop of this.jamStops) stop.visible = false;
-    this.swells.clear();
     for (const box of this.boxes.values()) { box.shakeAge = BOX_SHAKE_SECONDS; box.hopAge = BOX_HOP_SECONDS; box.jostleAge = BOX_JOSTLE_SECONDS; box.dip.reset(); box.rock.reset(); box.leapAge = -1; box.offsetX = box.offsetY = box.offsetZ = box.roll = box.bounce = box.spin = 0; }
     this.jolt.reset(); this.sway.reset();
     for (const entry of this.tracked.values()) { entry.seatAge = SEAT_SECONDS; entry.flight = entry.flightBefore = 0; }
@@ -949,7 +898,10 @@ export class MachineScene {
     this.previousCrates = this.currentCrates = machine.readCrates();
     for (const at of this.currentCrates) {
       const crate = this.crates.get(at.key)!;
-      crate.kickAge = Infinity; crate.settle.reset(); crate.restY = at.y; crate.restZ = at.z;
+      crate.kickAge = Infinity; crate.settle.reset();
+      // Undo can return to the middle of a fall: the row above is where that crate last stood.
+      crate.restY = STACK.y + Math.ceil(at.y - STACK.y - 1e-6);
+      crate.restZ = at.z - STACK.stepZ * (at.y - crate.restY);
     }
     for (const pallet of this.pallets) pallet.completed = pallet.docks.every((dock) => machine.rules.boxFill(dock, pallet.index) === machine.board.boxSize);
     for (const [dock, shutter] of this.shutters) shutter.lift = machine.rules.dockOpen(dock) ? 1 : 0;
@@ -1008,8 +960,9 @@ export class MachineScene {
       if (!from || !to) continue;
       // Posts stand on each front wall beside its centred pattern, on the side facing the partner, never over it.
       const side = Math.sign(to.x - from.x) || 1, rim = CRATE.floorThickness + CRATE.wallHeight;
-      const a = this.linkA.set(from.x + side * LOCK_SIDE, from.y + rim + PAIR_RISE, from.z + CRATE.halfDepth - 0.05);
-      const b = this.linkB.set(to.x - side * LOCK_SIDE, to.y + rim + PAIR_RISE, to.z + CRATE.halfDepth - 0.05);
+      const a = this.linkA.copy(this.crates.get(from.key)!.group.position), b = this.linkB.copy(this.crates.get(to.key)!.group.position);
+      a.x += side * LOCK_SIDE; b.x -= side * LOCK_SIDE;
+      for (const end of [a, b]) { end.y += rim + PAIR_RISE; end.z += CRATE.halfDepth - 0.05; }
       const axis = this.linkAxis.subVectors(b, a);
       const length = axis.length();
       link.group.position.copy(a).addScaledVector(axis, 0.5);
@@ -1080,11 +1033,11 @@ export class MachineScene {
         group.rotation.set(leap.tilt, leap.spin, 0);
         visual.spin = leap.spin;
       } else {
-      if (box.departure !== null) visual.offsetY -= BOX.leaveDrop * (previous.departure ?? 0) ** 2 + visual.group.position.y;
-      visual.group.position.x += visual.offsetX;
-      if (box.retained) visual.offsetY += this.wave.pulse(box.dock) * .65;
-      visual.group.position.y += visual.offsetY;
-      visual.group.rotation.set(0, 0, visual.roll);
+        if (box.departure !== null) visual.offsetY -= BOX.leaveDrop * (previous.departure ?? 0) ** 2 + visual.group.position.y;
+        if (box.retained) visual.offsetY += this.wave.pulse(box.dock) * .65;
+        visual.group.position.x += visual.offsetX;
+        visual.group.position.y += visual.offsetY;
+        visual.group.rotation.set(0, 0, visual.roll);
       }
       visual.group.updateMatrix();
       if (shells) {
@@ -1162,8 +1115,7 @@ export class MachineScene {
       if (!this.reducedMotion && !entry.landed && speed > TRAIL_STEP) {
         const long = Math.min(1.35, 1 + 1.4 * speed) + 0.12 * entry.flight;
         this.crowd.setStretched(id, x, y, z, vx, vy, vz, long, 1.16 - 0.16 * long - 0.05 * entry.flight);
-      }
-      else if (wide !== 1 || tall !== 1) this.crowd.set(id, x, y, z, 0, 0, 0, 1, wide, tall);
+      } else if (wide !== 1 || tall !== 1) this.crowd.set(id, x, y, z, 0, 0, 0, 1, wide, tall);
       else this.crowd.set(id, x, y, z, this.tempA.x, this.tempA.y, this.tempA.z, this.tempA.w);
     }
     this.crowd.commit();
