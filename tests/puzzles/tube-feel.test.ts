@@ -96,3 +96,11 @@ it('plays the same moves without springs, rocking or a falling lid under reduced
   expect(again.runtime.status).toBe('won');
   expect([displaced(again.view), closed(again.view), again.view.still]).toEqual([0, 3, true]);
 });
+
+it('prints every rail pattern clear of the rail it stands on', () => {
+  const { view, runtime } = open('tube-1');
+  const badges = (view as unknown as { badges: { position: { z: number }; rotation: { x: number } }[][] }).badges.flat();
+  expect(badges.length).toBe(runtime.board.tubes.length * runtime.board.capacity);
+  // The rail's face is .05 in front of its middle; the printed plane is .44 long.
+  for (const { position, rotation } of badges) expect(position.z - .22 * Math.abs(Math.sin(rotation.x))).toBeGreaterThan(.06);
+});

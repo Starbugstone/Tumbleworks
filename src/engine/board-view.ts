@@ -4,7 +4,7 @@ import type { GameServices, ScreenPoint } from './contracts';
 import type { MarbleEntity } from './marbles';
 import { FIXED_SECONDS, type Point3 } from './physics';
 import { landingWeight, seat, SEAT_SECONDS } from './arrival';
-import { boxCorners, frameBoard } from './framing';
+import { frameBoard } from './framing';
 import { focusOn } from './finish';
 import { arcHeight, flightSeconds, rackFlightAcross, rackFlightY } from './rack-flight';
 import { Shake } from './shake';
@@ -14,7 +14,7 @@ import { Shake } from './shake';
  * flight is drawn up toward, to pass over what stands between. `bounce` scales its rebound once it lands: 0 for a
  * marble that another is about to land on.
  */
-interface Placement { readonly id: string; readonly color: Color; readonly radius: number; readonly at: Point3; readonly target?: string; readonly delay?: number; readonly duration?: number; readonly clear?: number; readonly bounce?: number }
+interface Placement { readonly id: string; readonly color: Color; readonly radius: number; readonly at: Point3; readonly delay?: number; readonly duration?: number; readonly clear?: number; readonly bounce?: number }
 interface Actor { readonly entity: MarbleEntity; radius: number; target: Point3; dx: number; dy: number }
 interface Motion { readonly from: Point3; readonly to: Point3; time: number; readonly delay: number; readonly duration: number; readonly clear: number; readonly arc: number; readonly bounce: number; landed: boolean }
 const UP = new THREE.Vector3(0, 1, 0);
@@ -32,8 +32,7 @@ export abstract class BoardView {
   private readonly raycaster = new THREE.Raycaster();
   private readonly hitObjects: THREE.Object3D[] = [];
   private readonly anchors = new Map<string, THREE.Vector3>();
-  private bursts: { entity: MarbleEntity; at: Point3; to?: Point3; radius: number; time: number }[] = [];
-  protected framing: Point3[] | null = null;
+  protected framing: Point3[] = [];
   /** Where each marble in the air is this tick, for a view that draws trails behind them. */
   protected readonly flying: Point3[] = [];
   /** Kept for the exceptional moment only; a view decides when that is. */
@@ -48,12 +47,12 @@ export abstract class BoardView {
     this.scene = services.stage.createScene('studio');
     this.scene.add(this.board, this.actors, this.marbleLayer);
   }
-  get busy(): boolean { return this.motions.size > 0 || this.bursts.length > 0; }
+  get busy(): boolean { return this.motions.size > 0; }
 
-  protected hit(object: THREE.Object3D, target: string, at: Point3, follow = false): void {
+  protected hit(object: THREE.Object3D, target: string, at: Point3): void {
     object.userData['target'] = target;
     this.hitObjects.push(object);
-    this.anchors.set(target, follow ? object.position : new THREE.Vector3(at.x, at.y, at.z));
+    this.anchors.set(target, new THREE.Vector3(at.x, at.y, at.z));
   }
 
   protected clearActors(): void {
@@ -99,7 +98,6 @@ export abstract class BoardView {
           duration: entry.duration ?? flightSeconds(distance), arc: arcHeight(distance),
           clear: entry.clear ?? Math.max(from.y, entry.at.y) + 1.5 });
       }
-      if (entry.target) this.hit(actor.entity.mesh, entry.target, entry.at, true);
     }
   }
 
@@ -128,15 +126,6 @@ export abstract class BoardView {
   }
   protected stop(id: string): void {
     this.motions.delete(id);
-  }
-
-  protected burst(entries: readonly { color: Color; at: Point3; to?: Point3 }[], radius: number): void {
-    this.bursts.push(...entries.map(({ color, at, to }) => {
-      const entity = this.services.stage.marbles.create(color, radius);
-      entity.mesh.position.set(at.x, at.y, at.z);
-      this.marbleLayer.add(entity.mesh);
-      return { entity, at, to, radius, time: 0 };
-    }));
   }
 
   step(): void {
@@ -184,26 +173,10 @@ export abstract class BoardView {
       mesh.scale.set(radius * this.seated.wide, radius * this.seated.tall, radius * this.seated.wide);
       mesh.position.set(to.x + actor.dx, to.y + actor.dy + this.seated.lift * motion.bounce * radius * 2.6 - radius * (1 - this.seated.tall), to.z);
     }
-    this.bursts = this.bursts.filter((entry) => {
-      entry.time += FIXED_SECONDS;
-      const transport = entry.to ? 0.14 : 0;
-      const t = Math.max(0, Math.min(1, (entry.time - transport) / 0.22));
-      if (entry.to) {
-        const travel = Math.min(1, entry.time / transport);
-        entry.entity.mesh.position.set(entry.at.x + (entry.to.x - entry.at.x) * travel,
-          entry.at.y + (entry.to.y - entry.at.y) * travel + Math.sin(travel * Math.PI) * 0.75 + t,
-          entry.at.z + (entry.to.z - entry.at.z) * travel);
-      } else entry.entity.mesh.position.y = entry.at.y + t * 1.2;
-      entry.entity.mesh.scale.setScalar(entry.radius * (1 - t));
-      if (t === 1) this.services.stage.marbles.release(entry.entity);
-      return t < 1;
-    });
   }
 
   cancelMotion(): void {
     for (const id of this.motions.keys()) this.stop(id);
-    for (const entry of this.bursts) this.services.stage.marbles.release(entry.entity);
-    this.bursts = [];
   }
 
   pick(x: number, y: number): string | null {
@@ -225,12 +198,6 @@ export abstract class BoardView {
     const width = canvas.clientWidth || window.innerWidth;
     const height = canvas.clientHeight || window.innerHeight;
     renderer.setSize(width, height, false);
-    if (!this.framing) {
-      this.board.updateMatrixWorld(true);
-      this.marbleLayer.updateMatrixWorld(true);
-      const bounds = new THREE.Box3().setFromObject(this.board).union(new THREE.Box3().setFromObject(this.marbleLayer));
-      this.framing = boxCorners(bounds);
-    }
     this.services.stage.fitShadows(this.scene, this.framing);
     frameBoard(this.camera, width, height, this.framing, new THREE.Vector3(0, this.elevation, 0.65));
     focusOn(this.scene, this.camera, this.framing);

@@ -3,7 +3,6 @@ import * as THREE from 'three';
 import { jamShutter } from './dispatch-plate';
 import { chainSeconds, flightSeconds, RIM_CLEARANCE } from '../engine/rack-flight';
 import { bakeOcclusion } from '../engine/candy';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Sparks } from '../engine/sparks';
 import { Spring } from '../engine/arrival';
 import { workshopGlass } from '../engine/glass';
@@ -118,8 +117,7 @@ export class TubeView extends BoardView {
       opacity: 0.2, roughness: 0.08, depthWrite: false, envMapIntensity: 1.5 }));
     const lidShape = new THREE.LatheGeometry([[.61, -.05], [.61, .05], [.54, .11], [.34, .14], [0, .15]].map(([r, y]) => new THREE.Vector2(r, y)), 32);
     const plaques = homePlaques(definition);
-    const plaqueSize = (index: number): number => plaques[index]?.length ?? 0;
-    const plaqueMaterials = definition.tubes.some((_, index) => plaqueSize(index) > 0) ? { frame: toyMaterial(0xfff7e5), plate: toyMaterial(0x3b4069) } : null;
+    const plaqueFrame = toyMaterial(0xfff7e5), plaquePlate = toyMaterial(0x3b4069);
     definition.tubes.forEach((_, index) => {
       const at = this.position(index, 0);
       const container = tubeContainer(definition, index);
@@ -137,6 +135,7 @@ export class TubeView extends BoardView {
       const cradle = new THREE.Mesh(fuse([
         tinted(new THREE.ExtrudeGeometry(half, { depth: height - 0.12, bevelEnabled: false, curveSegments: 14 }).rotateX(-Math.PI / 2), CRADLE),
         tinted(new RoundedBoxGeometry(0.46, height - 0.12, 0.1, 2, 0.04).translate(railX, (height - 0.12) / 2, 0), WELL),
+        ...(isCup ? [1, 2, 3].map((rib) => tinted(new THREE.TorusGeometry(0.9, 0.045, 6, 32).rotateX(Math.PI / 2).translate(0, rib / 4 * height, 0), 0xe1d9bd)) : []),
       ]), plastic);
       cradle.castShadow = true;
       const tube = glass.mesh((isCup
@@ -170,18 +169,19 @@ export class TubeView extends BoardView {
       this.jamStops.push(stop); this.board.add(stop);
       const badges = Array.from({ length: container.capacity }, (_, slot) => {
         const badge = new THREE.Mesh(new THREE.PlaneGeometry(0.44, 0.44), this.badgeMaterials.get('red')!);
-        badge.position.set(railX, this.position(index, slot).y - TUBE_SEAT, 0.16);
+        // Tilted toward the camera, and far enough forward that its upper edge stays clear of the rail's face.
+        badge.position.set(railX, this.position(index, slot).y - TUBE_SEAT, 0.28);
         badge.rotation.x = -Math.atan2(1.35, 0.65);
         cage.add(badge);
         return badge;
       });
       this.badges.push(badges);
       // A home sized for one colour carries that colour's pattern above its rail, so four reds in a short tube are not mistaken for done.
-      if (plaqueMaterials) plaques[index]?.forEach((color, stack) => {
+      plaques[index]!.forEach((color, stack) => {
         const group = new THREE.Group();
-        const frame = new THREE.Mesh(new RoundedBoxGeometry(0.74, 0.74, 0.08, 3, 0.08), plaqueMaterials.frame);
+        const frame = new THREE.Mesh(new RoundedBoxGeometry(0.74, 0.74, 0.08, 3, 0.08), plaqueFrame);
         frame.position.z = -0.03;
-        const plate = new THREE.Mesh(new RoundedBoxGeometry(0.62, 0.62, 0.12, 3, 0.06), plaqueMaterials.plate);
+        const plate = new THREE.Mesh(new RoundedBoxGeometry(0.62, 0.62, 0.12, 3, 0.06), plaquePlate);
         const mark = new THREE.Mesh(new THREE.PlaneGeometry(0.54, 0.54), this.badgeMaterials.get(color)!);
         // The mark lies on the plate's face and the whole plaque leans toward the camera; a tilted mark alone sank into the plate.
         mark.position.z = 0.07;
@@ -192,17 +192,6 @@ export class TubeView extends BoardView {
         this.plaques.push({ group, color, pulse: 0 });
       });
       if (isCup) {
-        const ribParts = [0.25, 0.5, 0.75].map((fraction) => {
-          const geometry = new THREE.TorusGeometry(0.9, 0.045, 6, 32);
-          geometry.rotateX(Math.PI / 2);
-          geometry.translate(0, fraction * height, 0);
-          return geometry;
-        });
-        const ribGeometry = mergeGeometries(ribParts);
-        ribParts.forEach((geometry) => geometry.dispose());
-        if (!ribGeometry) throw new Error('Cup rib geometries do not match');
-        const ribs = new THREE.Mesh(ribGeometry, toyMaterial(0xe1d9bd));
-        walls.add(ribs);
         const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.88, 0.88, 0.08, 32), toyMaterial(0xe1d9bd));
         lid.visible = false;
         cage.add(lid);
@@ -225,7 +214,7 @@ export class TubeView extends BoardView {
     // Fit the deck's edge and every tube with the group it can hold up; the hull's rolled lip may reach into the margin.
     this.framing = [-halfWidth, halfWidth].flatMap((x) => [{ x, y: RACK_DECK, z: back }, { x, y: RACK_DECK, z: front + 0.1 }]);
     this.rack.places.forEach(({ x, z }, index) => {
-      for (const side of [-0.8, 1.2]) this.framing!.push({ x: x + side, y: tubeTop(definition, index), z: z - 0.74 },
+      for (const side of [-0.8, 1.2]) this.framing.push({ x: x + side, y: tubeTop(definition, index), z: z - 0.74 },
         { x: x + side, y: rimHeight(definition, index) + 0.6, z });
     });
     this.rebuild(state);
@@ -266,15 +255,11 @@ export class TubeView extends BoardView {
     for (let tube = 0; tube < this.presses.length; tube++) this.poseTube(tube);
   }
 
-  /** A tube holding one colour and one marble short of full gets the steady glow: it is about to finish. */
+  /** A tube holding one colour and one marble short of full is about to finish: its mouth lights up and stays lit. */
   private glow(state: TubeState): void {
     state.tubes.forEach((tube, index) => {
-      if (index >= 8) return;
-      const capacity = tubeContainer(this.definition, index).capacity;
-      const near = tube.length > 0 && tube.length === capacity - 1 && tube.every((color) => color === tube[0]);
-      // Set back along the sightline until the whole column stands in front of it: light around the tube, never over a marble.
-      const { x, y, z } = this.position(index, (capacity - 1) / 2), behind = 0.6 + capacity * 0.44;
-      this.sparks.halo(index, near ? { x, y: y - behind * 0.87, z: z - behind * 0.49 } : null);
+      const near = tube.length > 0 && tube.length === tubeContainer(this.definition, index).capacity - 1 && tube.every((color) => color === tube[0]);
+      this.rims[index]!.material.emissive.setHex(near ? COLORS[tube[0]!].hex : 0).multiplyScalar(0.55);
     });
   }
 
