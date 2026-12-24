@@ -186,11 +186,11 @@ test('three actual games construct one stop and require a new map touch', async 
     });
     await solve(page, index);
     if (index < 2) {
-      const next = page.getByRole('button', { name: 'Play next level', exact: true });
+      const next = page.getByRole('button', { name: 'Play next', exact: true });
       await expect(next).toBeVisible();
       if (index === 0) await page.screenshot({ path: 'output/current/review-fixes/navigation/campaign-win.png' });
       await next.tap(); await expect(page.locator('#journey-transition')).toBeHidden();
-    }
+    } else await page.getByRole('button', { name: 'Build', exact: true }).tap();
   }
   await expect(page.locator('body')).toHaveAttribute('data-screen', 'map');
   await expect(page.locator('.map-stop[data-round="0"]')).toHaveAttribute('data-status', 'built');

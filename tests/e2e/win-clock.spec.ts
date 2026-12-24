@@ -28,15 +28,18 @@ test('the win sequence and footer keep time through three missed frame intervals
     app.manualClock = false;
   });
   let elapsed = 0;
-  for (const gap of [400, 440, 350]) {
+  // The sheet stays away until 0.6 s, then seats its marbles on the same clock and counts the stop only when the hold ends.
+  for (const [gap, marbles] of [[400, null], [440, 1], [350, 3]] as const) {
     elapsed += gap;
     // fastForward delivers at most one missed RAF, like a blocked UI thread.
     await page.clock.fastForward(gap);
     const age = await page.evaluate(() => (window as unknown as WinWindow).winAge);
     expect(Math.abs(age * 1000 - elapsed), `wave after ${elapsed} ms: ${age} s`).toBeLessThan(18);
-    await expect(page.locator('#card')).toBeHidden();
+    await expect(page.locator('#win')).toBeVisible({ visible: marbles !== null });
+    if (marbles !== null) await expect(page.locator('#win .socket.in')).toHaveCount(marbles);
+    await expect(page.locator('#win')).not.toHaveClass(/counted/);
   }
   await page.clock.fastForward(60);
-  await expect(page.locator('#card')).toBeVisible();
+  await expect(page.locator('#win')).toHaveClass(/counted/);
   expect(await page.evaluate(() => (window as unknown as WinWindow).ageAtFooter)).toBeCloseTo(1.25, 6);
 });

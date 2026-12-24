@@ -1,4 +1,3 @@
-import type { Color } from '../sim/types';
 import type { Replayable } from './replay';
 import type { PhysicsService } from './physics';
 import type { Stage } from './stage';
@@ -50,9 +49,13 @@ export interface GameRuntime {
    */
   readonly still?: boolean;
   readonly canUndo: boolean;
+  /** What gold marbles judge: the load on the belt or loop now (`loadOf`), or the moves made on this line. */
+  readonly measure: number;
+  /** The load at which a belt or loop is full; null where the measure is moves. */
+  readonly measureLimit: number | null;
+  /** Finishes this close together form a combo, in simulation seconds, or in moves when moves are the measure. */
+  readonly comboWindow: number;
   readonly counter: { label: string; value: string; full?: boolean };
-  readonly preview: readonly Color[];
-  readonly previewLabel: string;
   readonly jamSummary?: string;
   readonly jamReason: string;
   activate(target: string): readonly Feedback[];

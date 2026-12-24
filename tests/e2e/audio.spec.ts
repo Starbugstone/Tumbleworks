@@ -229,7 +229,8 @@ test('held fast forward silences Loop intake in every lane but keeps truck compl
     sound.finalLoad = () => { target.audioCounts.finalLoad++; finalLoad(); };
   });
   for (const speed of [1, 5]) {
-    await page.getByRole('button', { name: 'Restart', exact: true }).click();
+    // The first round ends in a win, whose sheet covers the button row.
+    await page.getByRole('button', { name: speed === 1 ? 'Restart' : 'Play this level again', exact: true }).click();
     await page.evaluate(() => { (window as unknown as AudioWindow).audioCounts = { intake: 0, complete: 0, fastIntake: 0, finalLoad: 0 }; });
     for (const lane of [0, 1]) {
       const at = await page.evaluate(id => (window as unknown as AudioWindow).tumbleworks.app.debugTargets()[`lane${id}`]!, lane);

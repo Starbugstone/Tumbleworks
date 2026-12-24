@@ -56,6 +56,7 @@ test('the next map stop resumes its first unfinished game', async ({ page }) => 
   }
   expect((await state(page))['status']).toBe('won');
   await page.evaluate(() => { const app = (window as unknown as GameWindow).tumbleworks.app; for (let tick = 0; tick < 60; tick++) app.advance(1 / 60); });
+  await page.getByRole('button', { name: 'Build', exact: true }).tap();
   await expect(page.locator('body')).toHaveAttribute('data-screen', 'map');
   await page.locator('.map-stop[data-round="1"]').click();
   await settle(page);

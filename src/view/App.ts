@@ -10,9 +10,12 @@ import { frameDue } from '../engine/pacing';
 import { replayLog, type ReplayLog } from '../engine/replay';
 import { Stage } from '../engine/stage';
 import { BoardPointer } from '../engine/pointer';
-import { completedLevels, currentLevel, isCompleted, markCompleted, selectLevel } from '../progress';
+import { completedLevels, currentLevel, goldFor, isCompleted, markCompleted, selectLevel } from '../progress';
+import { Combo } from '../rewards/combo';
+import { Attempt, parFor, type Gold } from '../rewards/gold';
+import { goldLabel, WinSheet } from '../rewards/win-sheet';
 import { COLORS, cargoInk, drawSymbol } from './art';
-import { COLORS as PALETTE, type Color } from '../sim/types';
+import { COLORS as PALETTE } from '../sim/types';
 import { colorName, difficultyName, patternName, t } from '../i18n';
 import { guideSeen, locale, onLocaleChange, setGuideSeen, setLocale } from '../preferences';
 import { enterStop, nextInStop, worldProgress, type WorldProgress } from '../world/progression';
@@ -64,12 +67,21 @@ export class App {
   private winTimer = 0;
   private winStarted = 0;
   private winElapsed = 0;
+  private winSettled = false;
+  private gold: Gold = 1;
+  /** This win completed the level for the first time. */
+  private winFresh = false;
+  private attempt!: Attempt;
+  private combo!: Combo;
+  private comboLeft = 0;
+  /** Simulation ticks since the level opened. Undo does not wind them back. */
+  private ticks = 0;
+  /** A stop finished on this visit whose construction the map has not shown yet. */
+  private unbuilt: number | null = null;
   private hintTimer = 0;
   private instructionTimer = 0;
-  private previewKey = '';
   private targetKey = '';
   private focusTarget: string | null = null;
-  private chain = 0;
   /** An undo or a hint was used on this level: the send-off is a little smaller, never withheld. */
   private helped = false;
   private guiding = false;
@@ -84,6 +96,8 @@ export class App {
   /** Independent inputs held right now; the fastest wins, and releasing it falls back to the other. */
   private readonly heldSpeeds = new Map<string, number>();
   private readonly card = element('card');
+  private readonly win = new WinSheet();
+  private readonly load = element('load');
   private readonly chips = element('chips');
   private readonly ring = element('focus-ring');
   private readonly pointer: BoardPointer;
@@ -153,7 +167,7 @@ export class App {
       sfx.unlock();
       if (demoEntry) returnToDemoMenu();
       else if (this.source === 'workshop' && this.screen === 'game') this.showWorkshop();
-      else this.showMap(this.menuStop()?.chapter, false, true);
+      else this.showMap(this.menuStop()?.chapter, this.unbuilt !== null, true);
     });
     button('menu-close').addEventListener('click', () => this.showLevels(false));
     element('levels-backdrop').addEventListener('click', () => this.showLevels(false));
@@ -162,28 +176,12 @@ export class App {
     this.undoButton.addEventListener('click', () => this.undo());
     button('restart').addEventListener('click', () => { sfx.unlock(); this.loadBoard(this.boardIndex); });
     button('hint').addEventListener('click', () => { this.hint(); this.refresh(); });
-    button('card-action').addEventListener('click', () => {
-      sfx.unlock();
-      if (this.runtime.status === 'won') {
-        if (demoEntry) { returnToDemoMenu(); return; }
-        if (this.source === 'workshop') this.showWorkshop();
-        else {
-          const next = this.nextRoundLevel();
-          if (next === null) this.showMap(); else this.loadBoard(next);
-        }
-      }
-      else {
-        if (demoEntry && history.state?.overlay === 'result') history.back();
-        this.undo();
-      }
-    });
-    button('card-restart').addEventListener('click', () => {
-      sfx.unlock();
-      if (demoEntry && history.state?.overlay === 'result') history.back();
-      this.loadBoard(this.boardIndex);
-    });
-    canvas.addEventListener('pointerup', () => {
-      if (this.ending !== 'won' || !this.card.hidden || this.screen !== 'game') return;
+    button('card-action').addEventListener('click', () => { sfx.unlock(); this.leaveResult(); this.undo(); });
+    for (const id of ['card-restart', 'win-replay']) button(id).addEventListener('click', () => { sfx.unlock(); this.leaveResult(); this.loadBoard(this.boardIndex); });
+    button('win-next').addEventListener('click', () => { sfx.unlock(); this.continue(); });
+    for (const surface of [canvas, this.win.element]) surface.addEventListener('pointerup', (event) => {
+      if (this.ending !== 'won' || (this.winSettled && this.win.shown) || this.screen !== 'game') return;
+      if ((event.target as Element).closest('button')) return;
       window.clearTimeout(this.winTimer);
       this.finishWin('skip');
     });
@@ -234,10 +232,10 @@ export class App {
     onLocaleChange(() => {
       this.pointer.cancel();
       this.setMessage('');
-      this.previewKey = '';
       this.redraw = true;
       this.localize();
-      if (!this.card.hidden) this.endingCard();
+      if (!this.card.hidden) this.jamCard();
+      if (this.win.shown) this.fillWin();
       if (this.screen === 'game') this.refresh();
       else if (this.screen === 'workshop') this.showWorkshop();
       else if (this.screen === 'map') this.showMap(this.world.currentChapter);
@@ -326,8 +324,10 @@ export class App {
   restoreDemoOverlay(overlay: unknown): void {
     this.restoringOverlay = true;
     this.showLevels(overlay === 'levels');
-    if (overlay === 'result' && this.ending !== 'none') this.endingCard();
-    else this.card.hidden = true;
+    this.card.hidden = true;
+    this.win.close();
+    if (overlay === 'result' && this.ending === 'won') this.finishWin('skip');
+    else if (overlay === 'result' && this.ending === 'jammed') this.jamCard();
     this.restoringOverlay = false;
   }
 
@@ -377,6 +377,9 @@ export class App {
     this.runtime = level.create(this.services);
     this.runtime.pace?.(this.speed);
     this.helped = false;
+    this.attempt = new Attempt(this.runtime.game.actions, this.runtime.measure);
+    this.combo = new Combo(this.runtime.comboWindow);
+    this.ticks = 0;
     this.stage.resized();
     this.redraw = true;
     this.guiding = Boolean(this.runtime.guideId && !guideSeen(this.runtime.guideId));
@@ -385,14 +388,12 @@ export class App {
     this.lastFrame = performance.now();
     this.ending = 'none';
     this.quietWin = false;
-    this.chain = 0;
-    this.previewKey = '';
     this.targetKey = '';
     this.focusTarget = null;
     this.ring.hidden = true;
     this.card.hidden = true;
+    this.win.close();
     this.setMessage('');
-    element('confetti').replaceChildren();
     this.localize();
     // The written instruction belongs to onboarding: every other level lives behind the level pill.
     element('instruction').hidden = !this.guiding;
@@ -422,7 +423,7 @@ export class App {
       this.accumulator = 0; this.redraw = true;
       this.localize(); this.runtime.resize(); this.runtime.render(0, 0);
       this.lastFrame = performance.now();
-      if (this.runtime.status === 'jammed' && !this.runtime.busy) this.endingCard();
+      if (this.runtime.status === 'jammed' && !this.runtime.busy) this.jamCard();
       this.checkEnding(); this.refresh(); this.world.reveal();
       return;
     }
@@ -441,9 +442,9 @@ export class App {
     if (!preserveFinalLoad) sfx.cancel();
     sfx.boardAmbience(false);
     window.clearTimeout(this.winTimer); window.clearTimeout(this.hintTimer); window.clearTimeout(this.instructionTimer);
-    this.card.hidden = true; this.ring.hidden = true; this.setMessage('');
+    this.card.hidden = true; this.win.close(); this.ring.hidden = true; this.setMessage('');
     element('guide').hidden = element('guide-pointer').hidden = element('instruction').hidden = true;
-    element('confetti').replaceChildren(); this.showLevels(false);
+    this.showLevels(false);
     if (element('boot').hidden) {
       if (this.screen === 'game') this.runtime.render(0, 0);
       this.world.cover();
@@ -454,6 +455,7 @@ export class App {
   private showMap(chapter?: number, construct = false, earnedFilm = false, preserveFinalLoad = false): void {
     this.workshopRoute(null);
     this.leaveBoard(preserveFinalLoad);
+    this.unbuilt = null;
     const progress = this.worldProgress();
     const current = chapter ?? Math.floor(Math.min(progress.frontier, Math.max(0, progress.stops.length - 1)) / 10);
     this.world.show(progress, current, construct);
@@ -510,7 +512,7 @@ export class App {
   advance(seconds: number, draw = true, frameTime?: number): boolean {
     if (this.screen !== 'game') return draw && this.world.advance(this.screen === 'film' ? seconds : Math.min(seconds, 0.05));
     const wasStill = this.runtime.still === true;
-    if (this.ending === 'won' && this.card.hidden) {
+    if (this.ending === 'won' && !this.winSettled) {
       // RAF and the footer share a wall-clock deadline. Manual playback advances by supplied intervals.
       this.advanceWinTo(frameTime === undefined ? this.winElapsed + seconds : (frameTime - this.winStarted) / 1000);
     }
@@ -519,6 +521,7 @@ export class App {
     let steps = 0;
     while (this.accumulator >= FIXED_SECONDS && steps < limit) {
       this.accumulator -= FIXED_SECONDS;
+      this.ticks++;
       this.feedback(this.runtime.step());
       steps++;
     }
@@ -563,10 +566,37 @@ export class App {
     this.focusTarget = null;
     this.setMessage('');
     this.helped = true;
-    this.feedback(this.runtime.hint());
+    const events = this.runtime.hint();
+    // "Wait for the belt" is not a hint: only a move shown to the player counts.
+    if (events.some((event) => event.target)) this.attempt.hinted = true;
+    this.feedback(events);
+  }
+
+  /** A crate, lorry or tube is finished: the combo grows in the counter pill. Returns the links before this one. */
+  private finished(): number {
+    const links = this.combo.finish(this.comboClock);
+    if (links && !matchMedia('(prefers-reduced-motion: reduce)').matches) this.load.animate([{ scale: '1' }, { scale: '1.14' }, { scale: '1' }], { duration: 260, easing: 'ease-out' });
+    return links;
+  }
+  private get comboClock(): number { return this.runtime.measureLimit === null ? this.runtime.measure : this.ticks * FIXED_SECONDS; }
+
+  /** Written only when the picture changes: the line moves in steps of a pixel or so. */
+  private refreshCombo(): void {
+    const now = this.comboClock, playing = this.runtime.status === 'playing';
+    const left = playing ? Math.ceil(this.combo.left(now) * 80) / 80 : 0;
+    if (left !== this.comboLeft) { this.comboLeft = left; this.load.style.setProperty('--combo-left', String(left)); }
+    const count = playing && this.combo.alive(now) && this.combo.count > 1 ? String(this.combo.count) : undefined;
+    if (count === this.load.dataset['combo']) return;
+    delete this.load.dataset['combo'];
+    delete this.load.dataset['more'];
+    if (!count) return;
+    this.load.dataset['combo'] = count;
+    if (Number(count) > 5) this.load.dataset['more'] = `x${count}`;
+    this.load.style.setProperty('--combo', count);
   }
 
   private feedback(events: readonly Feedback[]): void {
+    this.attempt.observe(this.runtime.measure);
     // Fast forward triples the event rate, so the small per-marble sounds rest and only the payoffs play.
     const quiet = this.speed > 1;
     if (events.length) this.redraw = true;
@@ -574,11 +604,11 @@ export class App {
       switch (event.type) {
         case 'tap': if (!quiet) { sfx.tap(); } break;
         case 'move': sfx.release(); break;
-        case 'match': sfx.boxFilled(this.chain++); break;
+        case 'match': sfx.boxFilled(this.finished()); break;
         case 'blocked': sfx.blocked(); break;
         case 'impact': if (!quiet) sfx.impact(event.strength ?? 0.2); break;
         case 'deliver': if (!quiet) sfx.deliver(event.slot ?? 0); break;
-        case 'landing': if (!quiet || event.arrival === 3) sfx.landing(event.arrival); break;
+        case 'landing': if (event.arrival === 3) sfx.landing(3, this.finished()); else if (!quiet) sfx.landing(event.arrival); break;
         case 'message': break;
       }
       if (event.text) this.setMessage(event.text, 5500, event.type === 'blocked');
@@ -597,14 +627,16 @@ export class App {
     sfx.unlock();
     if (!this.runtime.undo()) return;
     this.helped = true;
+    this.attempt.observe(this.runtime.measure);
+    this.combo.clear();
     sfx.cancel();
     this.redraw = true;
     window.clearTimeout(this.winTimer);
     sfx.undo();
     this.ending = 'none';
     this.quietWin = false;
-    this.chain = 0;
     this.card.hidden = true;
+    this.win.close();
     this.ring.hidden = true;
     this.focusTarget = null;
     this.setMessage('');
@@ -618,17 +650,23 @@ export class App {
     if (this.ending === 'won') {
       const level = this.levels[this.boardIndex];
       if (!level) return;
-      markCompleted(level.id);
+      this.winFresh = !isCompleted(level.id);
+      this.gold = this.attempt.gold(parFor(level.id));
+      markCompleted(level.id, this.gold);
+      const stop = this.campaignStop();
+      if (this.winFresh && stop?.status === 'built') this.unbuilt = stop.index;
       sfx.finalLoad();
       this.renderChips();
       element('guide').hidden = element('instruction').hidden = true;
       this.runtime.celebrate?.(this.quietWin || this.speed > 1 ? .45 : this.helped ? .65 : 1);
       this.winStarted = performance.now();
       this.winElapsed = 0;
+      this.winSettled = false;
+      this.fillWin();
       this.winTimer = window.setTimeout(() => this.finishWin('timeout'), WIN_HOLD_SECONDS * 1000);
     } else {
       sfx.jam();
-      this.endingCard();
+      this.jamCard();
     }
   }
 
@@ -637,19 +675,29 @@ export class App {
     if (elapsed <= this.winElapsed) return;
     this.runtime.advanceCelebration?.(elapsed - this.winElapsed);
     this.winElapsed = elapsed;
+    this.win.advance(elapsed);
+    if (this.win.shown) this.noteResult();
   }
 
   private finishWin(reason: 'timeout' | 'skip'): void {
     if (this.screen !== 'game' || this.runtime.status !== 'won') return;
     if (reason === 'timeout') this.advanceWinTo(WIN_HOLD_SECONDS);
+    this.winSettled = true;
     this.runtime.finishCelebration?.();
-    if (!demoEntry && this.source === 'campaign' && this.nextRoundLevel() === null) {
-      this.showMap(Math.floor(this.boardIndex / CHAPTER_LEVELS), true, true, reason === 'timeout');
-    } else {
-      if (reason === 'skip') sfx.cancel();
-      this.redraw = document.hidden;
-      if (!document.hidden) this.runtime.render(this.accumulator / FIXED_SECONDS, 0);
-      this.endingCard();
+    if (reason === 'skip') sfx.cancel();
+    this.redraw = document.hidden;
+    if (!document.hidden) this.runtime.render(this.accumulator / FIXED_SECONDS, 0);
+    this.win.finish(reason === 'skip' || document.hidden);
+    this.noteResult();
+  }
+
+  /** The map builds a finished stop; every other win goes on inside its stop, or back to where the level came from. */
+  private continue(): void {
+    if (demoEntry) returnToDemoMenu();
+    else if (this.source === 'workshop') this.showWorkshop();
+    else {
+      const next = this.nextRoundLevel();
+      if (next === null) this.showMap(Math.floor(this.boardIndex / CHAPTER_LEVELS), true, true, true); else this.loadBoard(next);
     }
   }
 
@@ -658,26 +706,18 @@ export class App {
     if (!level) return;
     const counter = this.runtime.counter;
     const loadText = `${counter.label} ${counter.value}`;
-    if (element('load').textContent !== loadText) element('load').textContent = loadText;
-    element('load').classList.toggle('full', Boolean(counter.full) && this.runtime.status === 'playing');
-    element('load').classList.toggle('jammed', this.runtime.status === 'jammed');
+    if (this.load.textContent !== loadText) this.load.textContent = loadText;
+    this.load.classList.toggle('full', Boolean(counter.full) && this.runtime.status === 'playing');
+    this.load.classList.toggle('jammed', this.runtime.status === 'jammed');
+    this.refreshCombo();
     this.undoButton.disabled = !this.runtime.canUndo;
     this.undoButton.classList.toggle('attention', this.runtime.status === 'jammed');
     button('hint').disabled = this.runtime.status !== 'playing';
     const ended = this.runtime.status !== 'playing';
-    for (const { element: fast } of this.fastButtons) fast.disabled = ended;
+    // Writing an unchanged value still dirties the page's layout, so only real changes are written.
+    for (const { element: fast } of this.fastButtons) if (fast.disabled !== ended) fast.disabled = ended;
     if (this.runtime.status === 'won' && this.speed > 1) this.quietWin = true;
     if (ended) this.setFast(false);
-    const key = this.runtime.preview.join(',');
-    if (key !== this.previewKey) {
-      this.previewKey = key;
-      element('next-boxes').replaceChildren(...this.runtime.preview.map((color) => this.boxChip(color)));
-    }
-    // Writing an unchanged value still dirties the page's layout, so only real changes are written.
-    const next = element('next');
-    if (next.hidden !== (this.runtime.preview.length === 0)) next.hidden = this.runtime.preview.length === 0;
-    const nextLabel = element('next-label');
-    if (nextLabel.textContent !== this.runtime.previewLabel) nextLabel.textContent = this.runtime.previewLabel;
     const targets = this.runtime.targets();
     const targetKey = Object.keys(targets).join(',');
     if (targetKey !== this.targetKey) {
@@ -721,7 +761,7 @@ export class App {
       return;
     }
     if (step.done) { element('guide-text').textContent = step.text; this.finishGuide(); return; }
-    panel.hidden = !element('levels').hidden || !this.card.hidden;
+    panel.hidden = !element('levels').hidden || this.ending !== 'none';
     const copy = element('guide-text');
     if (copy.textContent !== step.text) copy.textContent = step.text;
     const at = step.target ? targets[step.target] : undefined;
@@ -734,23 +774,15 @@ export class App {
     for (const [id, label] of Object.entries({
       undo: t('Undo', 'Annuler'), restart: t('Restart', 'Recommencer'), hint: t('Hint', 'Indice'), fast: t('Fast forward ×3 (hold)', 'Avance rapide ×3 (maintenir)'), faster: t('Fast forward ×5 (hold)', 'Avance rapide ×5 (maintenir)'), mute: t('Sound', 'Son'),
       scene: t('Puzzle board', 'Plateau de jeu'), chips: t('Round levels', 'Niveaux de l’étape'), 'board-controls': t('Board pieces', 'Pièces du plateau'), patterns: t('Container patterns', 'Motifs des contenants'),
+      'guide-skip': t('Skip guide', 'Passer le guide'), levels: t('Levels', 'Niveaux'), 'levels-toggle': t('Levels', 'Niveaux'), 'menu-close': t('Close menu', 'Fermer le menu'), 'menu-settings': t('Settings and help', 'Réglages et aide'), 'menu-back': t('Back to levels', 'Retour aux niveaux'),
     })) element(id).setAttribute('aria-label', label);
-    element('language-label').textContent = t('Language', 'Langue');
+    for (const [id, text] of Object.entries({
+      'language-label': t('Language', 'Langue'), 'skip-label': t('Skip guide', 'Passer le guide'), 'menu-heading': t('Settings and help', 'Réglages et aide'), 'help-label': t('How to play', 'Comment jouer'),
+      'guide-replay': t('Restart with guide', 'Recommencer avec le guide'), 'copy-replay': t('Copy this game for a bug report', 'Copier cette partie pour signaler un bug'), 'guide-pointer-label': t('Tap here', 'Touchez ici'),
+    })) element(id).textContent = text;
     for (const language of ['en', 'fr'] as const) button(`language-${language}`).setAttribute('aria-pressed', String(locale() === language));
-    button('guide-skip').setAttribute('aria-label', t('Skip guide', 'Passer le guide'));
-    element('skip-label').textContent = t('Skip guide', 'Passer le guide');
-    element('levels').setAttribute('aria-label', t('Levels', 'Niveaux'));
-    button('levels-toggle').setAttribute('aria-label', t('Levels', 'Niveaux'));
-    button('menu-close').setAttribute('aria-label', t('Close menu', 'Fermer le menu'));
-    button('menu-settings').setAttribute('aria-label', t('Settings and help', 'Réglages et aide'));
-    button('menu-back').setAttribute('aria-label', t('Back to levels', 'Retour aux niveaux'));
-    element('menu-heading').textContent = t('Settings and help', 'Réglages et aide');
-    element('help-label').textContent = t('How to play', 'Comment jouer');
-    button('guide-replay').textContent = t('Restart with guide', 'Recommencer avec le guide');
     button('guide-replay').hidden = !this.runtime.guideId;
     button('copy-replay').hidden = !new URLSearchParams(location.search).has('diagnostics');
-    button('copy-replay').textContent = t('Copy this game for a bug report', 'Copier cette partie pour signaler un bug');
-    element('guide-pointer-label').textContent = t('Tap here', 'Touchez ici');
     element('patterns').replaceChildren(...PALETTE.map((color) => {
       const item = document.createElement('span');
       const icon = document.createElement('canvas');
@@ -779,30 +811,40 @@ export class App {
     this.renderChips();
   }
 
-  private endingCard(): void {
-    if (this.runtime.status === 'jammed') {
-      this.showCard(this.runtime.jamSummary ?? t('No moves left', 'Aucun coup possible'), this.runtime.jamReason, t('Undo', 'Annuler'), 'jam');
-      return;
-    }
-    const project = this.source === 'workshop' ? workshopProject(this.levels[this.boardIndex]!.id) : undefined;
-    const stop = this.worldProgress().stops[Math.floor(this.boardIndex / 3)];
-    const island = worldLocation(project?.chapter ?? stop?.chapter ?? 0);
-    const progress = project ? island.name : t(`${island.name} · Stop ${(stop?.local ?? 0) + 1}`, `${island.name} · Étape ${(stop?.local ?? 0) + 1}`);
-    const action = demoEntry ? t('Back to demos', 'Retour aux démos') : project
-      ? t('Back to workshop', 'Retour à l’atelier') : t('Play next level', 'Jouer au niveau suivant');
-    this.showCard(t('Nicely sorted!', 'Bien trié !'), progress, action, 'win');
-    const pips = element('stop-progress');
-    pips.hidden = !!project;
-    if (!project && stop) {
-      pips.replaceChildren(...stop.levels.map(level => {
-        const pip = document.createElement('span');
-        pip.textContent = isCompleted(level.id) ? '✓' : '○';
-        return pip;
-      }));
-      pips.setAttribute('role', 'img');
-      pips.removeAttribute('aria-hidden');
-      pips.setAttribute('aria-label', t(`${stop.completed} of 3 puzzles complete`, `${stop.completed} jeux terminés sur 3`));
-    }
+  private jamCard(): void {
+    element('guide').hidden = element('instruction').hidden = true;
+    element('card-title').textContent = this.runtime.jamSummary ?? t('No moves left', 'Aucun coup possible');
+    element('card-body').textContent = this.runtime.jamReason;
+    button('card-restart').textContent = t('Restart', 'Recommencer');
+    button('card-action').textContent = t('Undo', 'Annuler');
+    this.card.hidden = false;
+    this.noteResult();
+  }
+
+  /** In a demo the browser's Back button closes a result, so showing one adds a history entry. */
+  private noteResult(): void {
+    if (demoEntry && !this.restoringOverlay && !history.state?.overlay) history.pushState({ ...history.state, overlay: 'result' }, '');
+  }
+  private leaveResult(): void {
+    if (demoEntry && history.state?.overlay === 'result') history.back();
+  }
+
+  private campaignStop() { return this.source === 'campaign' ? this.worldProgress().stops[Math.floor(this.boardIndex / 3)] : undefined; }
+
+  private fillWin(): void {
+    const level = this.levels[this.boardIndex]!;
+    const project = this.source === 'workshop' ? workshopProject(level.id) : undefined;
+    const stop = this.campaignStop();
+    const island = worldLocation(project?.chapter ?? stop?.chapter ?? 0).name;
+    const build = !demoEntry && !!stop && this.unbuilt === stop.index;
+    this.win.fill({
+      gold: this.gold, hinted: this.attempt.hinted, measure: this.attempt.peak, par: parFor(level.id), limit: this.runtime.measureLimit,
+      place: project ? island : stop ? t(`${island} · Stop ${stop.local + 1}`, `${island} · Étape ${stop.local + 1}`) : level.title,
+      pips: stop?.levels.map((entry) => ({ kind: entry.kind, done: isCompleted(entry.id), fresh: this.winFresh && entry.id === level.id })) ?? [],
+      build,
+      action: demoEntry ? t('Back to demos', 'Retour aux démos') : this.source === 'workshop' ? t('Back to workshop', 'Retour à l’atelier')
+        : build ? t('Build', 'Construire') : this.nextRoundLevel() === null ? t('Back to village', 'Retour au village') : t('Play next', 'Niveau suivant'),
+    });
   }
 
   replay(): ReplayLog {
@@ -895,12 +937,14 @@ export class App {
     const name = document.createElement('span');
     name.className = 'level-game';
     name.textContent = level.name;
+    const gold = goldFor(level.id);
     const number = document.createElement('span');
-    number.className = 'level-number';
+    number.className = gold ? 'level-gold' : 'level-number';
     number.setAttribute('aria-hidden', 'true');
-    number.textContent = completed && !active ? '✓' : String(index + 1);
+    if (gold) for (let marble = 1; marble <= 3; marble++) number.append(Object.assign(document.createElement('i'), { className: marble <= gold ? 'on' : '' }));
+    else number.textContent = String(index + 1);
     chip.append(levelIcon(level.kind), name, number);
-    chip.setAttribute('aria-label', t(`Level ${index + 1}: ${level.name}${completed ? ', completed' : ''}`, `Niveau ${index + 1} : ${level.name}${completed ? ', terminé' : ''}`));
+    chip.setAttribute('aria-label', t(`Level ${index + 1}: ${level.name}${gold ? `, completed, ${goldLabel(gold)}` : ''}`, `Niveau ${index + 1} : ${level.name}${gold ? `, terminé, ${goldLabel(gold)}` : ''}`));
     chip.setAttribute('aria-current', active ? 'step' : 'false');
     chip.setAttribute('aria-disabled', String(locked));
     chip.addEventListener('click', () => {
@@ -916,35 +960,12 @@ export class App {
     return chip;
   }
 
-  private boxChip(color: Color): HTMLCanvasElement {
-    const chip = document.createElement('canvas');
-    chip.width = 64;
-    chip.height = 64;
-    chip.className = 'box-chip';
-    chip.style.backgroundColor = COLORS[color].base;
-    chip.setAttribute('aria-label', colorName(color));
-    const context = chip.getContext('2d');
-    if (context) { context.fillStyle = cargoInk(color); drawSymbol(context, color, 32, 33, 18); }
-    return chip;
-  }
   private setMessage(text: string, hold = 0, alarm = false): void {
     window.clearTimeout(this.messageTimer);
     this.message.textContent = text;
     this.message.hidden = !text;
     this.message.classList.toggle('alarm', alarm);
     if (hold) this.messageTimer = window.setTimeout(() => this.setMessage(''), hold);
-  }
-  private showCard(title: string, text: string, action: string, kind: 'win' | 'jam'): void {
-    element('guide').hidden = element('instruction').hidden = true;
-    element('stop-progress').hidden = true;
-    button('card-restart').hidden = kind !== 'jam';
-    button('card-restart').textContent = t('Restart', 'Recommencer');
-    element('card-title').textContent = title;
-    element('card-body').textContent = text;
-    button('card-action').textContent = action;
-    this.card.dataset['kind'] = kind;
-    if (this.card.hidden && demoEntry && !this.restoringOverlay && !history.state?.overlay) history.pushState({ ...history.state, overlay: 'result' }, '');
-    this.card.hidden = false;
   }
   private key(event: KeyboardEvent): void {
     if (!element('levels').hidden) {
@@ -980,9 +1001,10 @@ export class App {
   }
   debugTargets(): Record<string, ScreenPoint> {
     const targets = this.runtime.targets();
-    for (const id of ['undo', 'restart', 'hint', 'fast', 'faster', 'card-action']) {
+    const result = this.win.shown ? 'win-next' : 'card-action';
+    for (const id of ['undo', 'restart', 'hint', 'fast', 'faster', result]) {
       const rect = element(id).getBoundingClientRect();
-      targets[id === 'card-action' ? 'card' : id] = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+      targets[id === result ? 'card' : id] = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
     }
     return targets;
   }

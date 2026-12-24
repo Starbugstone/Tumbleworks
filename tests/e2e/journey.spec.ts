@@ -122,6 +122,7 @@ test('a completed forty-round save continues into the new campaign', async ({ pa
   await select(page, 119);
   expect((await state(page)).levelIndex).toBe(119);
   await solve(page, 119);
+  await page.getByRole('button', { name: 'Build', exact: true }).click();
   await expect(page.locator('body')).toHaveAttribute('data-screen', 'map');
   await page.getByRole('button', { name: 'Next location', exact: true }).click();
   await page.locator('.map-stop[data-round="40"]').click();
@@ -200,14 +201,13 @@ test.describe('the whole campaign completes through real touch input', () => {
         expect(saved, `${levelId} saved after settling the win`).toBe(true);
         // Give the real win callback its browser time, as settle does for simulation ticks.
         await page.clock.fastForward(1_250);
+        await expect(page.locator('#win')).toBeVisible();
         if ((index + 1) % 3 === 0) {
+          await page.getByRole('button', { name: 'Build', exact: true }).click();
           await expect.poll(async () => (await state(page)).screen).not.toBe('game');
           if ((await state(page)).screen === 'film') await page.locator('#film-skip').click();
           if (index + 1 < last) await enterNextStop(page);
-        } else {
-          await expect(page.locator('#card')).toBeVisible();
-          if (index + 1 < last) await page.getByRole('button', { name: 'Play next level', exact: true }).click();
-        }
+        } else if (index + 1 < last) await page.getByRole('button', { name: 'Play next', exact: true }).click();
       }
       if (last === CAMPAIGN.length) await expect(page.locator('body')).toHaveAttribute('data-screen', 'map');
       await page.reload();
@@ -316,7 +316,7 @@ test('storage write failure still records completion and keeps round boundaries 
   await solve(page, tube);
   await expect(page.locator(`.chip[data-level="${tube}"]`)).toHaveClass(/completed/);
   // The earlier two games are unfinished, so completing this Tube Sort resumes the first missing game of its own stop.
-  await page.getByRole('button', { name: 'Play next level', exact: true }).click();
+  await page.getByRole('button', { name: 'Play next', exact: true }).click();
   expect((await state(page)).levelId).toBe(CAMPAIGN[tube - 2]?.id);
   await expect(page.locator(`.chip[data-level="${tube}"]`)).toHaveClass(/completed/);
 });

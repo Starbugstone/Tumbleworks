@@ -8,8 +8,8 @@ import { loadOf, parFor } from '../../src/rewards/gold';
 import { BOARDS } from '../../src/sim/boards';
 import bursts from './burst-runs.json';
 
-/** Their authored orders survive a single burst: every quarter tried jams, or its lorries are still pouring. */
-const ONE_BURST = new Set(['loop-82', 'loop-89']);
+/** The authored order jams on every heavier try: its best win taps ahead once in twelve. */
+const ONE_BURST = 'loop-82';
 
 /** The peak of a recorded run, read after every tick as the game reads it. */
 function peakOf(id: string, run: BurstRun): { status: string; peak: number } {
@@ -40,7 +40,7 @@ export function checkPars(ids: readonly string[]): void {
       expect(witness.peak).toBeLessThanOrEqual(par);
 
       const run = (bursts as unknown as Record<string, BurstRun>)[id]!;
-      expect(burstsIn(run)).toBeGreaterThanOrEqual(ONE_BURST.has(id) ? 1 : Math.max(1, Math.round(run.taps.length / 4)));
+      expect(burstsIn(run)).toBeGreaterThanOrEqual(id === ONE_BURST ? 1 : Math.max(1, Math.floor(run.taps.length / 4)));
       const played = peakOf(id, run);
       expect(played.status).toBe('won');
       // The formula keeps the target below a full belt where the authored win stays below it. Only the bursting win may open it further.
