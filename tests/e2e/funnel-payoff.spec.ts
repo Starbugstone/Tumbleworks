@@ -139,3 +139,98 @@ for (const reduced of [false, true]) {
     })).toBe(true);
   });
 }
+
+interface FeltRuntime extends GameRuntime {
+  machine: Machine;
+  view: {
+    crowd: MarbleCrowd; warmth: number; hopper: Group;
+    boxes: Map<string, { group: Group; leapAge: number }>;
+    crates: Map<number, { group: Group }>;
+  };
+}
+
+for (const reduced of [false, true]) {
+  test(`the tapped crate answers before the machine moves, loads ride their crate and box, and Undo settles it all (reduced motion ${reduced})`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' });
+    await page.goto('/');
+    await page.waitForFunction(() => Boolean((window as Partial<GameWindow>).tumbleworks?.app));
+    await page.evaluate(() => { (window as unknown as GameWindow).tumbleworks.app.manualClock = true; });
+    await chooseLevel(page, CAMPAIGN.findIndex(level => level.id === 'board-31'));
+    await page.getByRole('button', { name: 'Restart', exact: true }).click();
+    const at = await page.evaluate(() => (window as unknown as GameWindow).tumbleworks.app.debugTargets()['supply0']!);
+    await page.touchscreen.tap(at.x, at.y);
+    const felt = await page.evaluate(() => {
+      const { app } = (window as unknown as GameWindow).tumbleworks;
+      const runtime = app.runtime as FeltRuntime, { machine, view } = runtime;
+      // Only the drawing calls are skipped: every pose is still worked out as it is for the screen.
+      app.stage.draw = () => {};
+      const drawn = new Map<number, { x: number; y: number; z: number }>();
+      const set = view.crowd.set.bind(view.crowd);
+      view.crowd.set = (id, x, y, z, ...rest) => { drawn.set(id, { x, y, z }); set(id, x, y, z, ...rest); };
+      const [front, behind] = machine.readCrates().filter(crate => crate.supply === 0);
+      const tick = machine.tick;
+      runtime.render(1, 0);
+      const answer = view.crates.get(front!.key)!.group.scale.x, answeredAt = machine.tick - tick;
+      const rider = behind!.key, home = view.crates.get(rider)!.group;
+      const gap = drawn.get(rider)!.y - home.position.y;
+      let loose = 0, held = 0, fell = 0, jolt = 0;
+      for (let i = 0; i < 40; i++) {
+        drawn.clear();
+        app.advance(1 / 60);
+        const now = machine.readCrates().find(crate => crate.key === rider)!;
+        loose = Math.max(loose, Math.abs(drawn.get(rider)!.y - home.position.y - gap * home.scale.y - gap * (1 - home.scale.y)));
+        held = Math.max(held, home.position.y - now.y);
+        fell = Math.max(fell, now.y - home.position.y);
+        jolt = Math.max(jolt, -view.hopper.position.y);
+      }
+      const settled = Math.abs(home.position.y - machine.readCrates().find(crate => crate.key === rider)!.y);
+      // The authored win: the remaining column fronts in order.
+      app['activate']('supply0'); app['activate']('supply1');
+      let leapt = 0, afterGone = false, astray = 0, warm = 0;
+      for (let i = 0; i < 1500 && leapt < 30; i++) {
+        drawn.clear();
+        app.advance(1 / 60);
+        warm = Math.max(warm, view.warmth);
+        for (const box of machine.readBoxes()) {
+          const visual = view.boxes.get(`${box.dock}:${box.index}`)!;
+          if (visual.leapAge < 0 || !visual.group.visible) continue;
+          leapt++;
+          afterGone ||= !box.visible;
+          const { x, y, z } = visual.group.position;
+          const load = [...drawn].filter(([id]) => machine.marbleColor(id) === box.color).filter(([, p]) => Math.hypot(p.x - x, p.y - y, p.z - z) < 1.2);
+          if (load.length < 3) astray++;
+        }
+      }
+      const midLeap = [...view.boxes.values()].some(({ leapAge, group }) => leapAge >= 0 && group.visible);
+      view.crowd.set = set;
+      return { answer, answeredAt, loose, held, fell, jolt, settled, leapt, afterGone, astray, warm, midLeap };
+    });
+    expect(felt.answeredAt, 'the machine has not stepped yet').toBe(0);
+    expect(felt.loose, 'a waiting load never leaves its crate').toBeLessThan(0.001);
+    expect(felt.settled).toBeLessThan(0.02);
+    if (reduced) {
+      expect(felt).toMatchObject({ answer: 1, leapt: 0 });
+      expect(Math.abs(felt.jolt)).toBe(0);
+      expect(felt.held).toBeLessThan(1e-6);
+    } else {
+      expect(felt.answer).toBeGreaterThan(1.02);
+      expect(felt.held, 'it waits for the emptied crate to clear').toBeGreaterThan(0.1);
+      expect(felt.fell, 'and dips as it lands').toBeGreaterThan(0.03);
+      expect(felt.jolt, 'the hopper gives under the load').toBeGreaterThan(0.02);
+      expect(felt).toMatchObject({ afterGone: true, astray: 0, midLeap: true });
+    }
+    await page.getByRole('button', { name: 'Undo', exact: true }).click();
+    expect(await page.evaluate(() => {
+      const { machine, view } = (window as unknown as GameWindow).tumbleworks.app.runtime as FeltRuntime;
+      const boxes = machine.readBoxes().filter(box => box.docked).every(box => {
+        const { group, leapAge } = view.boxes.get(`${box.dock}:${box.index}`)!;
+        return leapAge < 0 && group.position.x === box.x && group.position.y === box.y && Math.abs(group.position.z - box.z) < 1e-9 && group.rotation.y === 0;
+      });
+      const crates = machine.readCrates().filter(crate => crate.visible).every(crate => {
+        const { group } = view.crates.get(crate.key)!;
+        return group.position.y === crate.y && group.position.z === crate.z && group.scale.x === 1;
+      });
+      return { boxes, crates, hopper: view.hopper.position.y };
+    })).toEqual({ boxes: true, crates: true, hopper: 0 });
+  });
+}
