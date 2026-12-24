@@ -15,6 +15,10 @@ export function stored(storage: KeyValueStore | null, key: string, value: string
   } catch { return false; }
 }
 
+function remove(storage: KeyValueStore | null, key: string): void {
+  try { storage?.removeItem(key); } catch { /* Blocked: nothing can be read back either. */ }
+}
+
 const read = (storage: KeyValueStore | null, key: string): string | null => {
   try { return storage?.getItem(key) ?? null; } catch { return null; }
 };
@@ -49,9 +53,10 @@ export class BreakChoice {
   /** Opens the consent window. A yes already in force stays as it is, with its first date. */
   async allow(signal?: AbortSignal): Promise<boolean> {
     if (this.on) return true;
-    if (!this.preference.choose('granted')) return this.refuse();
-    const yes = this.preference.yes();
-    if (yes === null) return this.refuse();
+    const before = this.yes();
+    const kept = this.preference.choose('granted'), yes = this.yes();
+    // A write the browser dropped leaves the old yes, or none.
+    if (!kept || yes === null || yes === before) return this.refuse();
     const window = new AbortController();
     const leave = (): void => window.abort();
     signal?.addEventListener('abort', leave, { once: true });
@@ -65,10 +70,15 @@ export class BreakChoice {
     return consent === 'granted' && !window.signal.aborted && stored(this.storage, GRANT_KEY, yes) ? true : this.refuse();
   }
 
-  /** Off at once, whatever storage does. */
+  /** Off at once, in a browser that takes no more writes too. */
   refuse(): false {
     this.preference.choose('denied');
-    try { this.storage?.removeItem(GRANT_KEY); } catch { /* It names a yes that no longer stands. */ }
+    remove(this.storage, GRANT_KEY);
+    if (this.yes() !== null) {
+      // The no was dropped, and with it the note that the platform still holds something.
+      remove(this.storage, CHOICE_KEY);
+      void this.breaks.forget();
+    }
     this.check();
     void this.settle();
     return false;

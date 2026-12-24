@@ -20,25 +20,28 @@ export class Pace {
 
   /** Counts a finished stop, and says whether it may carry an offer. */
   due(): boolean {
+    if (this.declined) return false;
     if (this.everyStop) return true;
     const rested = this.since++ >= STOPS_BETWEEN;
-    if (!rested || this.declined || this.elapsed() < GAP_MS) return false;
+    if (!rested || this.elapsed() < GAP_MS) return false;
     this.since = 0;
     return true;
   }
 
-  /** Starts the ten minutes. False when they cannot be kept: a break nobody can count never opens. */
-  begin(): boolean { return stored(this.storage, LAST_KEY, String(this.now())); }
+  /** Starts the ten minutes. False when another tab just did, or when they cannot be kept: such a break never opens. */
+  begin(): boolean { return (this.everyStop || this.elapsed() >= GAP_MS) && this.mark(); }
 
   /** "Not now" holds for the rest of the visit. */
   decline(): void { this.declined = true; }
+
+  private mark(): boolean { return stored(this.storage, LAST_KEY, String(this.now())); }
 
   /** A time from a clock set ahead starts again as now, so it always runs out. */
   private elapsed(): number {
     let last = 0;
     try { last = Number(this.storage?.getItem(LAST_KEY)) || 0; } catch { return 0; }
     const elapsed = this.now() - last;
-    if (elapsed < 0) this.begin();
+    if (elapsed < 0) this.mark();
     return Math.max(0, elapsed);
   }
 }

@@ -3,7 +3,7 @@ import { t } from '../i18n';
 /** Neutral on purpose: ad networks forbid asking a player to watch an ad. */
 export const words = {
   get title() { return t('Ads between stops', 'Publicités entre les étapes'); },
-  get question() { return t('Allow ads between stops?', 'Autoriser des pubs entre les étapes ?'); },
+  get question() { return t('Allow ads between stops?', 'Publicités entre les étapes ?'); },
   get keepOff() { return t('Keep off', 'Refuser'); },
   get allow() { return t('Allow', 'Autoriser'); },
   get nowOn() { return t('Ads are on. You can change this in Settings.', 'Publicités activées. Modifiable dans les réglages.'); },

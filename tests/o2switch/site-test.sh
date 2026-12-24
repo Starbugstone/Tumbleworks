@@ -97,15 +97,16 @@ for path in /.htaccess /.env /.git/config /.well-known/private /.well-known/acme
   expect_status 403 "$path"
 done
 
-sellers='301 https://ads.playgama.com/ads-txt/p_ec3f24d8-b7b1-4f3d-940e-56b2b819d71d.txt'
+sellers='302 https://ads.playgama.com/ads-txt/p_ec3f24d8-b7b1-4f3d-940e-56b2b819d71d.txt'
 for host in tumbleworks.starbugstone.com preprod.tumbleworks.starbugstone.com; do
   redirect() { curl --silent --output /dev/null --write-out '%{http_code} %{redirect_url}' --header "Host: $host" "$@"; }
   [[ "$(redirect "$base/level?x=1%20y")" == "301 https://$host/level?x=1%20y" ]] || fail "$host: HTTP must redirect to HTTPS, keeping the path and query"
   [[ "$(redirect --header 'X-Forwarded-Proto: https' "$base/")" == '200 ' ]] || fail "$host: a request already on HTTPS must not redirect, or the site loops"
   [[ "$(redirect "$base/.well-known/acme-challenge/$token")" == '200 ' ]] || fail "$host: HTTP-01 tokens must be served without a redirect"
-  # Buyers follow one redirect off the domain, so HTTP must not add a second.
-  [[ "$(redirect "$base/ads.txt")" == "$sellers" ]] || fail "$host: /ads.txt must go straight to the seller list"
 done
+# Buyers follow one redirect off the domain, so HTTP must not add a second. The loop left the preprod name in place.
+[[ "$(redirect "$base/ads.txt")" == "$sellers" ]] || fail "$host: /ads.txt must go straight to the seller list"
+[[ "$(curl --silent --output /dev/null --write-out '%{http_code}' --header 'Host: tumbleworks.starbugstone.com' --header 'X-Forwarded-Proto: https' "$base/ads.txt")" == 404 ]] || fail 'production must list no seller'
 
 php tests/o2switch/site-build.php ready "$source_dir" "$root" "$id" "$base" || { tail -n 10 "$root/logs/control.log"; exit 1; }
 tail -n 1 "$root/logs/control.log" | grep -q '"result":"ready"' || fail 'static readiness did not report ready'

@@ -1006,9 +1006,7 @@ export class App {
     }
     this.refresh();
   }
-  /** Tests read the game through these two. Development only, like `window.tumbleworks`: players do not download them. */
   debugTargets(): Record<string, ScreenPoint> {
-    if (!import.meta.env.DEV) return {};
     const targets = this.runtime.targets();
     for (const id of ['undo', 'restart', 'hint', 'fast', 'faster', 'card-action']) {
       const rect = element(id).getBoundingClientRect();
@@ -1017,7 +1015,6 @@ export class App {
     return targets;
   }
   debugState(): Record<string, unknown> {
-    if (!import.meta.env.DEV) return {};
     const level = this.levels[this.boardIndex];
     return { screen: this.screen, source: this.source, worldChapter: this.world.currentChapter, worldView: this.world.mode,
       levelIndex: this.boardIndex, levelId: level?.id, kind: level?.kind, difficulty: level?.difficulty,

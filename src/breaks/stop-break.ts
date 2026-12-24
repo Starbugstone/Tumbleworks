@@ -66,7 +66,7 @@ export class StopBreak {
   private question(): void {
     const visit = this.open('question');
     this.fill(words.question, [
-      [words.keepOff, () => this.note(words.nowOff)],
+      [words.keepOff, () => { this.choice.refuse(); this.note(words.nowOff); }],
       [words.allow, () => {
         this.panel!.inert = true;
         void this.choice.allow(visit.signal).then(on => { if (this.visit === visit) this.note(on ? words.nowOn : words.nowOff); });
@@ -111,6 +111,11 @@ export class StopBreak {
     this.kind = kind;
     this.panel = document.createElement('section');
     this.panel.className = 'stop-break';
+    this.panel.setAttribute('aria-labelledby', 'stop-break-title');
+    // One live region for the whole visit: screen readers announce changes to it, not a new one.
+    const title = document.createElement('p');
+    title.id = 'stop-break-title'; title.setAttribute('role', 'status');
+    this.panel.append(title, document.createElement('div'));
     this.panel.inert = true;
     this.parent.append(this.panel);
     this.timer = window.setTimeout(() => { if (this.panel) this.panel.inert = false; }, ARMING_MS);
@@ -121,17 +126,14 @@ export class StopBreak {
   private fill(title: string, buttons: readonly (readonly [label: string, action: () => void])[]): void {
     const panel = this.panel!;
     const held = panel.contains(document.activeElement);
-    const heading = document.createElement('p');
-    heading.textContent = title; heading.setAttribute('role', 'status');
-    const answers = document.createElement('div');
-    answers.append(...buttons.map(([label, action]) => {
+    const [heading, answers] = panel.children as unknown as [HTMLElement, HTMLElement];
+    heading.textContent = title;
+    answers.replaceChildren(...buttons.map(([label, action]) => {
       const button = document.createElement('button');
       button.type = 'button'; button.textContent = label; button.addEventListener('click', action);
       return button;
     }));
     answers.hidden = !buttons.length;
-    panel.setAttribute('aria-label', title);
-    panel.replaceChildren(heading, answers);
     if (held) (answers.querySelector('button') ?? panel).focus({ preventScroll: true });
   }
 

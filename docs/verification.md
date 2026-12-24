@@ -1,5 +1,17 @@
 # Verification
 
+## Preprod target and the ad preview — 24 December 2026
+
+The [ad preview](breaks.md) was played with real touches at 375×690 in Chromium, from the map through a stop's last
+puzzle to each answer, in English and French, and laid out at 1365×900. The bar ends at 160 px; the highest stop on
+the eight islands starts at 163. The production name never downloads the preview, checked on the Apache-served
+hosting build. The preprod controller's branch gate, rollback and installation were checked against local fixtures.
+
+Production builds no longer carry the authored Tube Sort solutions, which the game never read: the first download
+measures **2,123,236 of 2,125,000 bytes**, against 2,124,948 before.
+
+Not checked: a physical phone, a screen reader, and the live preprod host, which did not exist yet.
+
 ## Rounded triangle and bean belts — 22 November 2026
 
 Eight campaign boards on Saltmere Pans and Potters’ Reach now use flat, non-crossing

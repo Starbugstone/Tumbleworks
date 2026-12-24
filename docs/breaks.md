@@ -28,16 +28,17 @@ A development server accepts the same addresses. The production host ignores the
 
 Nothing appears during a puzzle, the first three stops, a film, a replay, the Workshop, a demo, or on just opening the
 map. An island's last stop leads to its film instead. Playing on, opening the menu, touching the map or hiding the tab
-removes an offer, and it is not kept for later. Levels, saves and rewards never depend on an ad.
+removes an offer, or stops one from coming, and it is not kept for later. Levels, saves and rewards never depend on an ad.
 
 Between two offers there is at least one stop without. After *Show ad* the next offer waits ten minutes, whether or not
-an ad came. *Not now* ends offers until the page is loaded again.
+an ad came. *Not now* ends offers until the page is loaded again, for testers too.
 
 ## Off unless everything says yes
 
 - The game's question is a **preference**. The consent platform's window is **consent**. Ads are on only while this
   browser holds both for the same yes. A yes lasts 180 days and is not extended by saying it again.
 - Every answer is written and read back. If the browser cannot keep one, ads are off and the game does not ask.
+- An offer checks the ten minutes again when *Show ad* is tapped, so two tabs cannot both open one.
 - A reload in the consent window, an answer in another tab, a late reply and a failed clean-up all mean off.
 - The keys start with `tumbleworks.breaks.preview.` and are separate from the save. `preview` keeps a tester's answers
   from ever counting for real ads, and each host has its own storage, so preprod and production share nothing.
@@ -56,6 +57,9 @@ an ad came. *Not now* ends offers until the page is loaded again.
 `App` only reports that a stop was won, that time passes on the map, and that the player leaves. The answers' storage
 format and the pretend windows come from [`playgama-consent`](https://github.com/Starbugstone/playgama-consent) v0.1.0,
 pinned by release address and integrity hash. Shared fixes go there first.
+
+`tests/breaks/` checks the answers and the pace over failing storage, `tests/e2e/breaks-panel.spec.ts` the bar with timed
+replies, and `tests/e2e/breaks.spec.ts` the whole path from a won puzzle.
 
 `npm run build` holds the chunk to its own ceiling, outside the first download.
 `tests/e2e/breaks-release.spec.ts` proves on the hosting build that the production name never fetches it.
@@ -76,9 +80,9 @@ Nothing below exists yet, and the code holds no ad address or SDK. In this order
 5. Replace `pretendBreaks` in `src/breaks/index.ts` with the package's `BreakFrame`, under new storage keys. Repeat every
    test, including that nothing is contacted before both answers.
 
-`/ads.txt` on the game host already redirects to the account's
+On the preprod host only, `/ads.txt` already redirects to the account's
 [seller list](https://ads.playgama.com/ads-txt/p_ec3f24d8-b7b1-4f3d-940e-56b2b819d71d.txt). It is a public text file for
-ad buyers and loads nothing in the game.
+ad buyers and loads nothing in the game. Production answers 404.
 
 ## Turn it off
 

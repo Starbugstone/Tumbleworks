@@ -11,7 +11,7 @@ describe('where the pretend break may run', () => {
     'https://preprod.tumbleworks.starbugstone.com.example.org/?ads=preview',
     'https://preprod.nightshift.starbugstone.com/?ads=preview',
     'http://localhost:4173/?ads=preview',
-    `${PREPROD}/`, `${PREPROD}/?ads=1`, `${PREPROD}/?ads=previews`, `${PREPROD}/?noads=preview`,
+    `${PREPROD}/`, `${PREPROD}/?ads=1`, `${PREPROD}/?ads=previews`, `${PREPROD}/?noads=preview`, `${PREPROD}/?next=?ads=preview`,
   ])('stays absent at %s', href => expect(previewAsked(at(href), false)).toBe(false));
 
   it.each([`${PREPROD}/?ads=preview`, `${PREPROD}/?ads=preview&ad=none&pace=every`, `${PREPROD}/?pace=every&ads=preview`])(

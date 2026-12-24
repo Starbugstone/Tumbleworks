@@ -159,6 +159,28 @@ describe('storage that fails', () => {
       expect(page().choice.on).toBe(false);
     });
 
+  it.each(['full', 'dropping'] as const)('asks the platform again after a withdrawal that could not be written: %s', async fault => {
+    const { choice, breaks } = page();
+    await choice.allow();
+    storage.fault = fault; storage.only = CHOICE_KEY;
+    choice.refuse();
+    expect(breaks.forgets).toBe(1);
+    expect(await choice.allow(), 'nothing new can be kept').toBe(false);
+    storage.fault = null;
+    expect(page().choice.on).toBe(false);
+    expect(await choice.allow()).toBe(true);
+    expect(breaks.confirms).toBe(2);
+  });
+
+  it('never takes a yes from before for a new one', async () => {
+    const { choice, breaks } = page();
+    await choice.allow();
+    storage.items.delete(GRANT_KEY);
+    storage.fault = 'dropping'; storage.only = CHOICE_KEY;
+    expect(await choice.allow()).toBe(false);
+    expect(breaks.confirms).toBe(1);
+  });
+
   it('withdraws in a browser that has become full', async () => {
     const { choice } = page();
     await choice.allow();

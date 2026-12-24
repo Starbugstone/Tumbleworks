@@ -1,7 +1,5 @@
-import { readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { minify } from 'vite';
 import { defineConfig } from 'vitest/config';
+import { dropTubeSolutions } from './scripts/drop-tube-solutions';
 import { rapierInlineGzip } from './scripts/rapier-inline-gzip';
 
 // Films ship with authored motion. The earlier mechanical certificates remain
@@ -20,18 +18,7 @@ const shippingWorldTests = [
 const research = process.env.TW_VILLAGE_RESEARCH === '1';
 
 export default defineConfig({
-  plugins: [rapierInlineGzip(), {
-    // Vite copies public files as they are. These two reach every player before the game does.
-    name: 'minify-launcher',
-    apply: 'build',
-    async writeBundle({ dir }) {
-      const shell = join(dir!, 'village-shell.js'), themes = join(dir!, 'village-themes.json');
-      const { code, errors } = await minify(shell, readFileSync(shell, 'utf8'));
-      if (errors.length) throw new Error(`Cannot minify ${shell}: ${errors[0]!.message}`);
-      writeFileSync(shell, code);
-      writeFileSync(themes, JSON.stringify(JSON.parse(readFileSync(themes, 'utf8'))));
-    },
-  }, {
+  plugins: [rapierInlineGzip(), dropTubeSolutions(), {
     name: 'demo-landing-page',
     enforce: 'post',
     configureServer(server) {
@@ -65,6 +52,8 @@ export default defineConfig({
       'three/examples/jsm/utils/BufferGeometryUtils.js',
       'three/examples/jsm/geometries/RoundedBoxGeometry.js',
       '@dimforge/rapier3d-compat',
+      'playgama-consent',
+      'playgama-consent/pretend',
     ],
   },
   test: {

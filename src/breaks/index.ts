@@ -38,19 +38,23 @@ function browserStorage(): KeyValueStore | null {
   try { return window.localStorage; } catch { return null; }
 }
 
-/** The package's stand-in reports a cleared answer even when the browser kept it. This one checks. */
+/** The package's stand-in reports an answer kept or cleared even when the browser did neither. This one checks. */
 export function pretendBreaks(storage: KeyValueStore | null, outcome: PreviewSettings['outcome'], yes: () => string | null, cover: Cover): Breaks {
   const breaks = new PretendBreaks({ yes, storage, key: CONSENT_KEY, outcome, words: words.pretend });
+  const held = (): string | null => { try { return storage?.getItem(CONSENT_KEY) ?? null; } catch { return null; } };
   return {
     get consent() { return breaks.consent; },
     confirm: async signal => {
       cover(true);
-      try { return await breaks.confirm(signal); } finally { cover(false); }
+      try {
+        const answer = await breaks.confirm(signal), mine = yes();
+        return answer !== 'granted' || (mine !== null && held()?.startsWith(mine)) ? answer : 'none';
+      } finally { cover(false); }
     },
     request: options => breaks.request(options),
     forget: async () => {
       await breaks.forget();
-      try { return !storage || storage.getItem(CONSENT_KEY) === null; } catch { return false; }
+      return held() === null;
     },
   };
 }
@@ -69,7 +73,8 @@ export function createBreaks(cover: Cover, settings = previewSettings(location.s
     choice.check(); stop.check(); refresh();
   });
   document.addEventListener('visibilitychange', () => { if (document.hidden) { rising = null; stop.hidden(); } else { choice.check(); stop.check(); refresh(); } });
-  document.addEventListener('pointerdown', event => stop.touched(event.target), { capture: true, passive: true });
+  // A hand on the map is busy, before the building stands too.
+  document.addEventListener('pointerdown', event => { rising = null; stop.touched(event.target); }, { capture: true, passive: true });
   void choice.settle();
   return {
     built: index => { rising = { stop: index, look: LOOK_SECONDS }; },

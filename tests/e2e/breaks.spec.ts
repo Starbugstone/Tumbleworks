@@ -161,9 +161,11 @@ test('allow, offer, ad and close, then withdraw in Settings', async ({ page }) =
     return renderer.info.render.frame - before;
   });
   expect(covered, 'the game rests under the ad').toBe(0);
+  expect(await sound(page), 'and is silent').toEqual({ hushed: true, gain: 0 });
   await ad(page).getByRole('button', { name: 'Close' }).tap();
   await expect(panel(page)).toHaveCount(0);
   await expect(play(page)).toBeFocused();
+  expect(await sound(page), 'the player had sound on').toEqual({ hushed: false, gain: expect.closeTo(0.8) });
   expect((await saved(page)).progress.completed).toHaveLength(15);
 
   await openMenuSettings(page);
@@ -178,6 +180,12 @@ test('allow, offer, ad and close, then withdraw in Settings', async ({ page }) =
   await nextStop(page, 17);
   await rested(page);
   await expect(panel(page), 'off means nothing more').toHaveCount(0);
+});
+
+const sound = (page: Page) => page.evaluate(async () => {
+  const path = '/src/audio.ts';
+  const { sfx } = await import(/* @vite-ignore */ path) as { sfx: { hushed: boolean; master: GainNode | null } };
+  return { hushed: sfx.hushed, gain: sfx.master?.gain.value };
 });
 
 /** Skips the next stop's first two puzzles, reloads as a returning player would, and wins the third. */
@@ -245,7 +253,8 @@ test('no ad, a slow ad and moving on', async ({ page }) => {
   await expect.poll(async () => (await app(page)).screen).toBe('game');
   await expect(panel(page)).toHaveCount(0);
   await page.waitForTimeout(4500);
-  await expect(ad(page), 'a late answer reaches nobody').toHaveCount(0);
+  await expect(panel(page), 'and nothing follows into the puzzle').toHaveCount(0);
+  await expect(ad(page)).toHaveCount(0);
 });
 
 test('the offer leaves with the menu, a touch elsewhere or a hidden tab', async ({ page }) => {
@@ -264,6 +273,12 @@ test('the offer leaves with the menu, a touch elsewhere or a hidden tab', async 
   await expect(panel(page)).toHaveCount(0);
 
   await nextStop(page, 17);
+  await settled(page);
+  await page.touchscreen.tap(187, 540);
+  await rested(page);
+  await expect(panel(page), 'a hand on the map before the building stands').toHaveCount(0);
+
+  await nextStop(page, 20);
   await expect(panel(page)).toBeVisible({ timeout: 60_000 });
   await page.evaluate(() => {
     Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
@@ -338,7 +353,7 @@ test('storage that keeps nothing of ours is never asked about', async ({ page })
 test('French, and the desktop layout', async ({ page }) => {
   await open(page, '?ads=preview&pace=every', 11, 'fr');
   await finishStop(page);
-  await expect(panel(page)).toContainText('Autoriser des pubs entre les étapes ?', { timeout: 60_000 });
+  await expect(panel(page)).toContainText('Publicités entre les étapes ?', { timeout: 60_000 });
   await clear(page);
   await page.screenshot({ path: `${SHOTS}/question-fr.png` });
   await page.setViewportSize(DESKTOP);

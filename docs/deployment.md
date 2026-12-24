@@ -248,7 +248,7 @@ These files are specific to Tumbleworks:
 
 - `.github/workflows/ci.yml`
 - `scripts/preprod/`, `tests/o2switch/preprod-test.php`, `tests/o2switch/install-preprod-test.sh`
-- `public/.htaccess`, which Vite copies into each release so the controller keeps it. It rechecks the page on every visit and caches hashed bundles for good, so phones pick up a release straight away. It redirects HTTP to HTTPS on the two real hosts only, so the local test Apache stays on HTTP, and sends `/ads.txt` to the account's seller list. It has no fallback to `index.html`, because a removed bundle answered with HTML would leave a black page. Keep its certificate-renewal rule.
+- `public/.htaccess`, which Vite copies into each release so the controller keeps it. It rechecks the page on every visit and caches hashed bundles for good, so phones pick up a release straight away. It redirects HTTP to HTTPS on the two real hosts only, so the local test Apache stays on HTTP, and sends preprod's `/ads.txt` to the account's seller list. It has no fallback to `index.html`, because a removed bundle answered with HTML would leave a black page. Keep its certificate-renewal rule.
 - `tests/o2switch/site-build.php`, `tests/o2switch/site-test.sh`, `tests/e2e/smoke.spec.ts`
 
 The template repository is private, so its links need your GitHub login.

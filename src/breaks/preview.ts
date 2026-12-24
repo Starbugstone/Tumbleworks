@@ -4,4 +4,4 @@
  * blockers hide what says "ad".
  */
 export const previewAsked = (at: Pick<Location, 'hostname' | 'search'>, development: boolean): boolean =>
-  (development || at.hostname === 'preprod.tumbleworks.starbugstone.com') && /[?&]ads=preview(&|$)/.test(at.search);
+  (development || at.hostname === 'preprod.tumbleworks.starbugstone.com') && new URLSearchParams(at.search).get('ads') === 'preview';

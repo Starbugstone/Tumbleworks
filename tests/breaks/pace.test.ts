@@ -48,6 +48,17 @@ describe('how often a stop may offer a break', () => {
     expect([1, 2, 3, 4].map(() => pace.due())).toEqual([false, false, false, false]);
   });
 
+  it('holds "Not now" for testers too', () => {
+    const pace = new Pace(new FakeStorage(), true);
+    pace.decline();
+    expect(pace.due()).toBe(false);
+  });
+
+  it('lets only one of two waiting offers begin', () => {
+    const storage = new FakeStorage(), here = new Pace(storage, false), there = new Pace(storage, false);
+    expect([here.begin(), there.begin()]).toEqual([true, false]);
+  });
+
   it.each(['full', 'dropping', 'blocked'] as const)('never begins a break it cannot count: storage %s', fault => {
     const storage = new FakeStorage(); storage.fault = fault;
     expect(new Pace(storage, false).begin()).toBe(false);
