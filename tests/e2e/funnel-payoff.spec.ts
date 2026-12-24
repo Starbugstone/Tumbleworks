@@ -211,10 +211,11 @@ for (const reduced of [false, true]) {
     if (reduced) {
       expect(felt).toMatchObject({ answer: 1, leapt: 0 });
       expect(Math.abs(felt.jolt)).toBe(0);
-      expect(felt.held).toBeLessThan(1e-6);
+      // Drawing trails the machine by up to one tick of its even slide, and by nothing more.
+      expect(felt.held).toBeLessThan(1 / 60 / 0.22 + 1e-6);
     } else {
       expect(felt.answer).toBeGreaterThan(1.02);
-      expect(felt.held, 'it waits for the emptied crate to clear').toBeGreaterThan(0.1);
+      expect(felt.held, 'it waits for the emptied crate to clear').toBeGreaterThan(0.3);
       expect(felt.fell, 'and dips as it lands').toBeGreaterThan(0.03);
       expect(felt.jolt, 'the hopper gives under the load').toBeGreaterThan(0.02);
       expect(felt).toMatchObject({ afterGone: true, astray: 0, midLeap: true });

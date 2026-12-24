@@ -26,7 +26,7 @@ describe('a finished box', () => {
       // The next box starts one tick later and may only be under it once it is clear.
       const moved = ease((age - 1 / 60) / BOX.moveSeconds);
       const next = boxZ(BOX.queueZ + (BOX.z - BOX.queueZ) * moved) - BOX.z;
-      if (next - BOX.halfDepth * (1 - (1 - BOX.queueScale) * (1 - moved) * 0.34) < Math.max(...at.map(({ z }) => z)) && leap.size > 0.1) expect(low, `age ${age}`).toBeGreaterThan(BOX.height);
+      if (next - BOX.halfDepth * (1 - (1 - BOX.queueScale) * (1 - moved) * 0.34) < Math.max(...at.map(({ z }) => z)) && leap.size > 0.1) expect(low, `age ${age}`).toBeGreaterThan(BOX.height + 0.16 * Math.sin(Math.PI * docking(BOX.queueZ + (BOX.z - BOX.queueZ) * moved)));
     }
     expect(leapAt(LEAP_SECONDS, gain, away).size).toBeCloseTo(0, 6);
   });

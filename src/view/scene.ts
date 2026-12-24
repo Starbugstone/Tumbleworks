@@ -73,8 +73,6 @@ function rounded(width: number, height: number, depth: number, material: THREE.M
 
 const BOX_FILL_ORDER: readonly number[] = [0, 2, 1];
 const BOX_SHAKE_SECONDS = 0.24;
-/** A box hops once as it rolls up to its dock. */
-const BOX_HOP_SECONDS = 0.3;
 /** A landing drives the box down on its spring: a little under a tenth of a unit, one overshoot, then rest. */
 const BOX_DIP_KICK = 5.6;
 /** The deepest a box sinks, however many marbles land on it together. */
@@ -99,7 +97,7 @@ const APRON = { back: 0.34, top: 0.45, front: 0.98, foot: 0.05, lean: -0.85 } as
 /** `kickAge` counts from the accepted tap, `rest` is the row the crate last stood on, and `y` and `z` are how far it is drawn from where the machine has it: its load goes with it. */
 interface CrateVisual { readonly group: THREE.Group; readonly shell: THREE.Mesh; readonly paint: THREE.Material; kickAge: number; readonly settle: Spring; restY: number; restZ: number; loaded: boolean; y: number; z: number }
 /** `leapAge` counts game time from the moment a finished box leaves its dock until it is gone; -1 while it stands. */
-interface BoxVisual { group: THREE.Group; badge: THREE.Object3D; leapAge: number; gain: number; readonly trail: THREE.Vector3; machineScale: number; shakeAge: number; hopAge: number; jostleAge: number; readonly dip: Spring; readonly rock: Spring; bounce: number; spin: number; roll: number; seatY: number; offsetX: number; offsetY: number; offsetZ: number; shared?: true }
+interface BoxVisual { group: THREE.Group; badge: THREE.Object3D; leapAge: number; gain: number; readonly trail: THREE.Vector3; machineScale: number; shakeAge: number; jostleAge: number; readonly dip: Spring; readonly rock: Spring; bounce: number; roll: number; seatY: number; offsetX: number; offsetY: number; offsetZ: number; shared?: true }
 /** `pause` stands over a full box while its partner still fills: the same sign Loop Sort uses for a held pour. */
 interface PalletVisual { mesh: THREE.Mesh; pause: THREE.Group; first: BoxVisual; second: BoxVisual; docks: readonly [number, number]; index: number; completed: boolean }
 /** `flight` is how far through its throw to a box a marble is; `seatAge` is seconds since it touched down there. */
@@ -433,7 +431,7 @@ export class MachineScene {
     if (!this.boxTints.has(color)) this.boxTints.set(color, new THREE.Color(COLORS[color].hex));
     const badge = decal(color, 0.44, this.decals);
     group.add(badge);
-    return { group, badge, leapAge: -1, gain: 0, trail: new THREE.Vector3(), machineScale: 1, shakeAge: BOX_SHAKE_SECONDS, hopAge: BOX_HOP_SECONDS, jostleAge: BOX_JOSTLE_SECONDS, dip: new Spring(4.5, 0.38), rock: new Spring(4.5, 0.3), bounce: 0, spin: 0, roll: 0, seatY: 0, offsetX: 0, offsetY: 0, offsetZ: 0 };
+    return { group, badge, leapAge: -1, gain: 0, trail: new THREE.Vector3(), machineScale: 1, shakeAge: BOX_SHAKE_SECONDS, jostleAge: BOX_JOSTLE_SECONDS, dip: new Spring(4.5, 0.38), rock: new Spring(4.5, 0.3), bounce: 0, roll: 0, seatY: 0, offsetX: 0, offsetY: 0, offsetZ: 0 };
   }
 
   /** Three instanced draws for every padlock and strap on the board, whatever the number of crates. */
@@ -850,7 +848,6 @@ export class MachineScene {
     for (const [index, box] of this.currentBoxes.entries()) {
       const visual = this.boxes.get(`${box.dock}:${box.index}`)!;
       visual.machineScale = box.scale;
-      if (box.docked && this.previousBoxes[index]?.docked === false && !this.reducedMotion) visual.hopAge = 0;
       if (box.departure !== null && this.previousBoxes[index]?.departure === null && !this.reducedMotion) { visual.leapAge = 0; visual.trail.copy(visual.group.position); }
       else if (visual.leapAge >= 0) visual.leapAge += FIXED_SECONDS;
       if (visual.leapAge >= 0 && visual.leapAge < LEAP_SECONDS && this.weight === 1) {
@@ -890,7 +887,7 @@ export class MachineScene {
     this.restingWin = false;
     if (this.dispatch) this.dispatch.visible = false;
     for (const stop of this.jamStops) stop.visible = false;
-    for (const box of this.boxes.values()) { box.shakeAge = BOX_SHAKE_SECONDS; box.hopAge = BOX_HOP_SECONDS; box.jostleAge = BOX_JOSTLE_SECONDS; box.dip.reset(); box.rock.reset(); box.leapAge = -1; box.offsetX = box.offsetY = box.offsetZ = box.roll = box.bounce = box.spin = 0; }
+    for (const box of this.boxes.values()) { box.shakeAge = BOX_SHAKE_SECONDS; box.jostleAge = BOX_JOSTLE_SECONDS; box.dip.reset(); box.rock.reset(); box.leapAge = -1; box.offsetX = box.offsetY = box.offsetZ = box.roll = box.bounce = 0; }
     this.jolt.reset(); this.sway.reset();
     for (const entry of this.tracked.values()) { entry.seatAge = SEAT_SECONDS; entry.flight = entry.flightBefore = 0; }
     const machine = this.machine;
@@ -1022,16 +1019,14 @@ export class MachineScene {
       // The marbles already seated hop in their pockets a moment after the blow.
       visual.jostleAge = Math.min(BOX_JOSTLE_SECONDS, visual.jostleAge + Math.max(0, seconds));
       visual.bounce = visual.jostleAge > 0.03 && visual.jostleAge < BOX_JOSTLE_SECONDS ? 0.15 * Math.sin((visual.jostleAge - 0.03) / (BOX_JOSTLE_SECONDS - 0.03) * Math.PI) : 0;
-      visual.spin = 0;
-      visual.hopAge = Math.min(BOX_HOP_SECONDS, visual.hopAge + Math.max(0, seconds));
-      if (visual.hopAge < BOX_HOP_SECONDS) visual.offsetY += 0.2 * Math.abs(Math.sin(visual.hopAge / BOX_HOP_SECONDS * Math.PI * 2)) * (1 - visual.hopAge / BOX_HOP_SECONDS);
+      // A box hops once as it rolls up to its dock.
+      if (dock < 1 && !this.reducedMotion) visual.offsetY += 0.16 * Math.sin(Math.PI * dock);
       if (leaping) {
         const leap = boxLeap(visual.leapAge + alpha * FIXED_SECONDS, visual.gain, visual.shared ? 0 : Math.sign(box.x), Boolean(visual.shared), this.leap);
         const { group } = visual;
         group.position.set(box.x + leap.x, leap.y, BOX.z + leap.z);
         group.scale.set(leap.size * (1 + 0.1 * leap.squash), leap.size * (1 - 0.3 * leap.squash), leap.size * (1 + 0.1 * leap.squash));
         group.rotation.set(leap.tilt, leap.spin, 0);
-        visual.spin = leap.spin;
       } else {
         if (box.departure !== null) visual.offsetY -= BOX.leaveDrop * (previous.departure ?? 0) ** 2 + visual.group.position.y;
         if (box.retained) visual.offsetY += this.wave.pulse(box.dock) * .65;
