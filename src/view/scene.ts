@@ -191,9 +191,9 @@ export class MachineScene {
   private readonly lightOff = plastic(0x202636, 0.54);
   private readonly lightOn = new THREE.MeshStandardMaterial({ color: 0xfff1b0, emissive: 0xffd45e, emissiveIntensity: 1.6 });
   private readonly flash = Object.assign(shiny(0xfff4d6), { vertexColors: true });
-  private readonly glass = workshopGlass(new THREE.MeshStandardMaterial({ color: 0xd6ecff, transparent: true, opacity: 0.30, roughness: 0.10, metalness: 0, depthWrite: false, envMapIntensity: 1.6 }));
+  private readonly glass = workshopGlass(new THREE.MeshStandardMaterial({ color: 0xd6ecff, transparent: true, opacity: 0.30, roughness: 0.10, metalness: 0, depthWrite: false }));
   /** The chute is a pipe the eye should follow, so it is a little milkier than the dish. */
-  private readonly chuteGlass = workshopGlass(new THREE.MeshStandardMaterial({ color: 0xcfe9ff, transparent: true, opacity: 0.36, roughness: 0.12, metalness: 0, depthWrite: false, envMapIntensity: 1.8 }));
+  private readonly chuteGlass = workshopGlass(new THREE.MeshStandardMaterial({ color: 0xcfe9ff, transparent: true, opacity: 0.36, roughness: 0.12, metalness: 0, depthWrite: false }));
   /** Materials that outlive a level, shared by every level this scene draws. */
   private readonly kept = new Set<THREE.Material>([this.glass.back, this.glass.front, this.glass.flat, this.chuteGlass.back, this.chuteGlass.front, this.chuteGlass.flat, this.lightOff, this.lightOn, this.flash]);
   private readonly tempA = new THREE.Quaternion();

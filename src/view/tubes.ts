@@ -118,7 +118,7 @@ export class TubeView extends BoardView {
     // The scene owns the worktop and the landscape beyond it.
     this.yard = new ArcadeYard(this.scene, halfWidth, back, front, RACK_DECK - .61);
     const glass = workshopGlass(new THREE.MeshStandardMaterial({ color: 0xe4f5ff, transparent: true,
-      opacity: 0.2, roughness: 0.08, depthWrite: false, envMapIntensity: 1.5 }));
+      opacity: 0.2, roughness: 0.08, depthWrite: false }));
     const lidShape = new THREE.LatheGeometry([[.61, -.05], [.61, .05], [.54, .11], [.34, .14], [0, .15]].map(([r, y]) => new THREE.Vector2(r, y)), 32);
     const plaques = homePlaques(definition);
     const plaqueFrame = toyMaterial(0xfff7e5), plaquePlate = toyMaterial(0x3b4069);

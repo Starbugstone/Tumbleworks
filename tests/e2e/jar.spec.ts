@@ -106,6 +106,19 @@ test('a new finish glows until the jar is opened, which also puts the marbles st
   await expect(sheet).toContainText('20 / ');
   await page.touchscreen.tap(20, 200); // open water, away from the sheet
   await expect(sheet).toBeHidden();
-  await page.waitForTimeout(1500); // nothing left over lands or lights up
-  await expect(page.locator('.jar')).not.toHaveClass(/opened/);
+  // The jar itself opens and closes it: the tap that closes must not open it again.
+  await page.locator('.jar').tap();
+  await expect(sheet).toBeVisible();
+  await page.locator('.jar').tap();
+  await expect(sheet).toBeHidden();
+
+  // Another tab has earned, poured and looked at more since this map was drawn: nothing goes back, and nothing glows for a finish already seen.
+  const stale = await page.evaluate((key) => {
+    const button = document.querySelector<HTMLElement>('.jar')!;
+    localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)!), poured: 45, looked: 45 }));
+    button.click();
+    const { poured, looked } = JSON.parse(localStorage.getItem(key)!);
+    return { poured, looked, glow: button.classList.contains('opened') };
+  }, KEY);
+  expect(stale).toEqual({ poured: 45, looked: 45, glow: false });
 });

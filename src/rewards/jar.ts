@@ -103,8 +103,9 @@ export class MarbleJar {
     if (!open) return;
     // The sheet shows the whole count, so whatever is still in the air is in.
     this.cancel();
-    pourGold(this.gold);
-    lookAtGold(this.gold);
+    // Another tab may have saved more since this map was drawn: neither count goes back.
+    pourGold(Math.max(this.gold, pouredGold()));
+    lookAtGold(Math.max(this.gold, lookedGold()));
     this.write(this.gold);
     const next = nextTrim(this.gold), current = trimFor(this.gold);
     const title = document.createElement('h2');
