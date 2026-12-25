@@ -152,3 +152,22 @@ it.each([false, true])('a finger that catches marbles on their way into a tube n
   expect(finishes).toHaveLength(colors);
   expect(closed(view)).toBe(colors);
 });
+
+// Where the finger lets go, from the centre of the destination: over it, high above it and off to each side.
+const DROPS = [[0, -42], [0, 0], [0, 40], [-34, -20], [34, -20], [30, 30]] as const;
+for (const id of ['tube-1', 'tube-46', 'tube-69', 'tube-111', 'tube-211']) it(`${id}: a dragged group comes down without its marbles meeting, wherever it is let go`, () => {
+  for (const [dx, dy] of DROPS) {
+    const game = open(id), { runtime, view, run } = game, { worst, check } = watch(game);
+    for (const { from, to } of runtime.board.solution) {
+      const targets = runtime.targets(), start = targets[`tube${from}`]!, end = targets[`tube${to}`]!, point = { x: end.x + dx, y: end.y + dy };
+      expect(runtime.drag.start(`tube${from}`, start)).toBe(true);
+      for (let step = 1; step <= 6; step++) { runtime.drag.move({ x: start.x + (point.x - start.x) * step / 6, y: start.y + (point.y - start.y) * step / 6 }, step < 6 ? null : `tube${to}`); run(1); }
+      runtime.drag.end(`tube${to}`);
+      run(70, check);
+    }
+    expect(runtime.status).toBe('won');
+    expect(worst.marbles.gap, `let go at ${dx}, ${dy}: ${worst.marbles.where}`).toBeGreaterThan(-.03);
+    expect(displaced(view)).toBe(0);
+    runtime.dispose();
+  }
+});
