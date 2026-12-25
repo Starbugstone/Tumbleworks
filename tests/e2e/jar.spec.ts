@@ -27,6 +27,7 @@ test('the jar opens a finish by touch, refuses one that is not earned, and keeps
   await expect(sheet).toBeVisible();
   await expect(sheet.locator('[data-trim]')).toHaveCount(12);
   await expect(sheet.locator('[aria-disabled=false]')).toHaveCount(2);
+  await sheet.evaluate((element) => Promise.all(element.getAnimations().map((animation) => animation.finished))); // it slides up
   const inside = (await sheet.boundingBox())!, viewport = page.viewportSize()!;
   expect(inside.y).toBeGreaterThanOrEqual(0);
   expect(inside.y + inside.height).toBeLessThanOrEqual(viewport.height);
