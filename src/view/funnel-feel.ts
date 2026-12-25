@@ -41,16 +41,19 @@ export function boxLeap(age: number, gain: number, away: number, shared: boolean
 }
 
 /** A crate behind holds for a beat while the emptied one is thrown clear, then falls the rest of the way and lands with the machine. */
-export const crateFall = (progress: number): number => unit((progress - 0.45) / 0.55) ** 2;
+export const crateFall = (progress: number): number => unit((progress - 0.6) / 0.4) ** 2;
 
 export interface Toss { y: number; z: number; tilt: number; size: number }
-/** An emptied crate has let its floor go: the walls lift off the load, then fly forward over the funnel. `open` runs 0 to 1. */
+/**
+ * An emptied crate has let its floor go: the walls lift off the load, as high as the crate above allows, and wait for
+ * the marbles to drop from between them. Only then do they fly forward over the funnel. `open` runs 0 to 1.
+ */
 export function crateToss(open: number, out: Toss): Toss {
-  const lift = 1 - (1 - unit(open / 0.22)) ** 2, fly = unit((open - 0.24) / 0.44);
-  out.y = 0.4 * lift + 1.5 * Math.max(0, fly - 0.4);
-  out.z = 4 * fly;
+  const lift = 1 - (1 - unit(open / 0.22)) ** 2, fly = unit((open - 0.36) / 0.38);
+  out.y = 0.43 * lift + 1.5 * Math.max(0, fly - 0.4);
+  out.z = 0.45 * open + 4 * fly; // the load drifts forward as it drops, and the walls go with it
   out.tilt = -1.6 * Math.max(0, fly - 0.3);
-  out.size = 1 - smooth((open - 0.36) / 0.36);
+  out.size = 1 - smooth((open - 0.4) / 0.36);
   return out;
 }
 

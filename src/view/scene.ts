@@ -494,6 +494,8 @@ export class MachineScene {
     const open = previous.open + (crate.open - previous.open) * blend;
     const y = previous.y + (crate.y - previous.y) * blend, z = previous.z + (crate.z - previous.z) * blend;
     visual.loaded = open === 0;
+    // Walls standing still would cut through the load as it spreads, so without motion the crate goes as it lets go.
+    if (this.reducedMotion && open > 0) { group.visible = false; return; }
     visual.y = visual.z = 0;
     const fallen = visual.restY - y;
     if (fallen > 1 - 1e-6) {
@@ -515,11 +517,10 @@ export class MachineScene {
     shell.geometry = open > 0 ? walls : tray;
     shell.material = visual.kickAge < CRATE_FLASH_SECONDS && !this.reducedMotion ? this.flash : visual.paint;
     visual.kickAge += Math.max(0, seconds);
-    const toss = crateToss(this.reducedMotion ? 0 : open, this.toss);
+    const toss = crateToss(open, this.toss);
     group.position.set(crate.x, y + visual.y + toss.y, z + visual.z + toss.z);
     group.rotation.x = toss.tilt;
-    const size = this.reducedMotion ? 1 - open * 0.95 : toss.size;
-    group.scale.set(size * (1 + swell), size, size * (1 + swell));
+    group.scale.set(toss.size * (1 + swell), toss.size, toss.size * (1 + swell));
   }
 
   private renderShelfLocks(): void {
