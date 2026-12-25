@@ -99,6 +99,7 @@ export class LoopScene {
   private weight = 1;
   /** One printed pattern material per colour for every lorry on the level. */
   private readonly decals = new Map<Color, THREE.MeshBasicMaterial>();
+  private readonly slateDecals = new Map<Color, THREE.MeshBasicMaterial>();
   private perUnit = 3;
   private previous = new Map<number, UnitPose[]>();
   private current = new Map<number, UnitPose[]>();
@@ -208,7 +209,7 @@ export class LoopScene {
 
   private truckVisual(color: Color, bedLength: number, latchColor: Color | null, materials: LorryMaterials): TruckVisual {
     const group = new THREE.Group();
-    const shell = lorry(color, bedLength, materials, latchColor, this.decals);
+    const shell = lorry(color, bedLength, materials, latchColor, this.decals, this.slateDecals);
     group.add(shell.wheels, shell.sprung);
     const blocks: Block[] = [];
     for (let i = 0; i < MAX_BLOCKS; i++) {
@@ -288,6 +289,7 @@ export class LoopScene {
 
   private clearLevel(): void {
     this.decals.clear();
+    this.slateDecals.clear();
     this.jamStops.length = 0;
     this.yard?.dispose();
     this.yard = null;

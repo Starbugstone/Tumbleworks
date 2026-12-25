@@ -78,7 +78,7 @@ describe('the lorry model', () => {
 
   it.each([TRUCK.bedLength, TRUCK.bedLength / 2])('a bed %s long stays above the deck and out of the next lane at the furthest it can tip', async (length) => {
     const { lorry, lorryMaterials } = await import('../../src/view/lorry');
-    const shell = lorry('red', length, lorryMaterials(), 'blue', new Map());
+    const shell = lorry('red', length, lorryMaterials(), 'blue', new Map(), new Map());
     for (const lanes of [3, 6]) {
       const roomy = laneSpacing(lanes) > 1.3;
       for (const pitch of [-TIP.pitch, TIP.pitch]) for (const roll of [-1, 1]) for (const gate of [GATE.stop, 1.5]) {
