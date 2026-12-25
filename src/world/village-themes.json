@@ -100,7 +100,7 @@
     ],
     "counter": {
       "stock": "timber",
-      "stain": "#CFC97A",
+      "stain": "#CBD484",
       "land": "#74BE5E",
       "patch": "#A5D46A",
       "water": "#4FA9D8",
@@ -135,7 +135,7 @@
     ],
     "counter": {
       "stock": "slate",
-      "stain": "#A7B5E3",
+      "stain": "#93B0E6",
       "land": "#8CC070",
       "patch": "#B4D67C",
       "water": "#5FAFDB",
@@ -240,7 +240,7 @@
     ],
     "counter": {
       "stock": "tile",
-      "stain": "#ECB2A6",
+      "stain": "#F0BDB4",
       "land": "#F7EFE8",
       "patch": "#D9EEF2",
       "water": "#5FB7D6",
@@ -275,7 +275,7 @@
     ],
     "counter": {
       "stock": "tile",
-      "stain": "#D88B66",
+      "stain": "#D9937A",
       "land": "#D7B27A",
       "patch": "#C2A05F",
       "water": "#4FA3C8",
