@@ -143,7 +143,7 @@ export function boardCounter(halfWidth: number, back: number, front: number, top
         #endif
         diffuseColor.rgb = mix(bank, diffuseColor.rgb, smoothstep(.88, 1.02, strand));
         float under = shore - .22 * smoothstep(-.4, .4, p.x / tableBox.x);
-        diffuseColor.rgb *= mix(vec3(.50, .47, .58), vec3(1.), smoothstep(.05, .42, under));
+        diffuseColor.rgb *= mix(vec3(.50, .53, .57), vec3(1.), smoothstep(.05, .42, under));
       }`)
       .replace('#include <opaque_fragment>', 'if (onCounter < .5) outgoingLight = diffuseColor.rgb;\n#include <opaque_fragment>');
   };
