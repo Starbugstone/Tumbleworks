@@ -1,4 +1,5 @@
 import { defineConfig } from 'vitest/config';
+import { dropTubeSolutions } from './scripts/drop-tube-solutions';
 import { noShippedResearch } from './scripts/no-shipped-research';
 import { rapierInlineGzip } from './scripts/rapier-inline-gzip';
 import { registeredBoards } from './scripts/registered-boards';
@@ -19,7 +20,7 @@ const shippingWorldTests = [
 const research = process.env.TW_VILLAGE_RESEARCH === '1';
 
 export default defineConfig({
-  plugins: [rapierInlineGzip(), noShippedResearch(), registeredBoards(), {
+  plugins: [rapierInlineGzip(), noShippedResearch(), registeredBoards(), dropTubeSolutions(), {
     name: 'demo-landing-page',
     enforce: 'post',
     configureServer(server) {
@@ -53,12 +54,14 @@ export default defineConfig({
       'three/examples/jsm/utils/BufferGeometryUtils.js',
       'three/examples/jsm/geometries/RoundedBoxGeometry.js',
       '@dimforge/rapier3d-compat',
+      'playgama-consent',
+      'playgama-consent/pretend',
     ],
   },
   test: {
     include: research ? ['tests/world/**/*.test.ts'] : [
       'tests/rules/**/*.test.ts', 'tests/loop/**/*.test.ts', 'tests/machine/**/*.test.ts',
-      'tests/puzzles/**/*.test.ts', 'tests/engine/**/*.test.ts', 'tests/levelling/**/*.test.ts', 'tests/rewards/**/*.test.ts',
+      'tests/puzzles/**/*.test.ts', 'tests/breaks/**/*.test.ts', 'tests/engine/**/*.test.ts', 'tests/levelling/**/*.test.ts', 'tests/rewards/**/*.test.ts',
       ...shippingWorldTests,
     ],
     exclude: research ? shippingWorldTests : [],

@@ -24,6 +24,8 @@ import { filmSeen, initializeValley, markFilmSeen } from '../world/film-progress
 import { WorldView } from './world';
 import { showVillageTheme, worldLocation } from '../world/locations';
 import { levelIcon } from './level-icon';
+import { previewAsked } from '../breaks/preview';
+import type { StopBreaks } from '../breaks';
 import './level-menu.css';
 import './world.css';
 
@@ -116,6 +118,10 @@ export class App {
   private restoringOverlay = false;
   private source: 'campaign' | 'workshop' = 'campaign';
   private activeStop: { index: number; replay: boolean } | null = null;
+  /** The optional break after a finished stop. Undefined for every player: only a tester's preview loads it. */
+  private breaks?: StopBreaks;
+  /** A window of the break covers the game: no input, sound or drawing under it. */
+  private covered = false;
 
   private get levels(): readonly GameLevel[] { return this.source === 'workshop' ? this.workshopLevels : CAMPAIGN; }
   private worldProgress(): WorldProgress {
@@ -145,6 +151,7 @@ export class App {
     });
     this.world = new WorldView(this.stage, {
       screen: mode => {
+        this.breaks?.leave();
         sfx.boardAmbience(false);
         this.pointer.cancel(); this.setFast(false);
         this.screen = mode === 'overview' ? 'map' : mode;
@@ -306,6 +313,7 @@ export class App {
   static async start(canvas: HTMLCanvasElement, workshopLevels: readonly GameLevel[] = []): Promise<App> {
     await physics.init();
     const app = new App(canvas, workshopLevels);
+    void app.loadBreaks();
     const saved = currentLevel();
     const tried = CAMPAIGN.findIndex((level) => level.id === (demoEntry ?? TRY_LEVEL));
     const selected = CAMPAIGN.findIndex((level) => level.id === saved && !isCompleted(level.id));
@@ -329,6 +337,14 @@ export class App {
       requestAnimationFrame(app.frame);
     });
     return app;
+  }
+
+  private async loadBreaks(): Promise<void> {
+    if (document.documentElement.dataset.demoSession || TRY_LEVEL || !previewAsked(location, import.meta.env.DEV)) return;
+    try {
+      const { createBreaks } = await import('../breaks');
+      this.breaks = createBreaks(on => { this.covered = on; sfx.hush(on); this.redraw = true; });
+    } catch { /* Blocked or offline: the game has no breaks. */ }
   }
 
   restoreDemoOverlay(overlay: unknown): void {
@@ -369,6 +385,7 @@ export class App {
     const level = (source === 'workshop' ? this.workshopLevels : CAMPAIGN)[index];
     if (!level) throw new Error(`No campaign level ${index}`);
     if (source === 'workshop' && !canEnterProject(level.id, this.worldProgress(), new Set(completedLevels()))) { this.showWorkshop(level.id); return; }
+    this.breaks?.leave();
     sfx.cancel();
     window.clearTimeout(this.winTimer);
     window.clearTimeout(this.hintTimer);
@@ -431,6 +448,7 @@ export class App {
     if (!stop) return;
     const entry = enterStop(stop, new Set(completedLevels()));
     if (!entry) return;
+    this.breaks?.leave();
     sfx.unlock(); this.activeStop = { index, replay: entry.replay };
     if (!entry.replay && this.source === 'campaign' && entry.index === this.boardIndex && this.runtime.game.actions.length > 0) {
       this.world.cover(); this.world.hide();
@@ -502,7 +520,7 @@ export class App {
     if (!frameDue(now, this.lastFrame)) return;
     const seconds = Math.min(Math.max((now - this.lastFrame) / 1000, 0), 0.25);
     this.lastFrame = now;
-    if (!this.manualClock && !this.demoMenuOpen && !document.hidden) {
+    if (!this.manualClock && !this.demoMenuOpen && !this.covered && !document.hidden) {
       const drawn = this.advance(seconds, true, now);
       if (this.onFirstScreen && (this.screen === 'game' || this.screen === 'workshop' ||
           (this.screen === 'film' ? ['ready','unavailable'].includes(this.stage.canvas.dataset.worldFilm ?? '') :
@@ -527,7 +545,11 @@ export class App {
 
   /** Runs the ticks due and draws, unless the board was still before and after; true when it drew. */
   advance(seconds: number, draw = true, frameTime?: number): boolean {
-    if (this.screen !== 'game') return draw && this.world.advance(this.screen === 'film' ? seconds : Math.min(seconds, 0.05));
+    if (this.screen !== 'game') {
+      const drawn = draw && this.world.advance(this.screen === 'film' ? seconds : Math.min(seconds, 0.05));
+      this.breaks?.rest(seconds, this.world.settled);
+      return drawn;
+    }
     const wasStill = this.runtime.still === true;
     if (this.ending === 'won' && !this.winSettled) {
       // RAF and the footer share a wall-clock deadline. Manual playback advances by supplied intervals.
@@ -738,7 +760,11 @@ export class App {
     else if (this.source === 'workshop') this.showWorkshop();
     else {
       const next = this.nextRoundLevel();
-      if (next === null) this.showMap(Math.floor(this.boardIndex / CHAPTER_LEVELS), true, true, true); else { this.loadBoard(next); this.hintFrom = performance.now() + 400; }
+      if (next !== null) { this.loadBoard(next); this.hintFrom = performance.now() + 400; return; }
+      const built = this.unbuilt;
+      this.showMap(Math.floor(this.boardIndex / CHAPTER_LEVELS), true, true, true);
+      // An island's last stop leads to its film instead.
+      if (built !== null && this.world.mode === 'map') this.breaks?.built(built);
     }
   }
 
@@ -911,6 +937,7 @@ export class App {
     const wasOpen = !element('levels').hidden;
     if (!open && wasOpen && demoEntry && !this.restoringOverlay && history.state?.overlay === 'levels') history.back();
     if (open) {
+      this.breaks?.leave();
       this.pointer.cancel();
       this.setFast(false);
       this.renderChips(true);
@@ -1009,6 +1036,7 @@ export class App {
     if (hold) this.messageTimer = window.setTimeout(() => this.setMessage(''), hold);
   }
   private key(event: KeyboardEvent): void {
+    if (this.covered) return;
     if (!element('levels').hidden) {
       if (event.key === 'Escape') { event.preventDefault(); this.showLevels(false); }
       else if (event.key === 'Tab') {

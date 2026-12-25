@@ -122,7 +122,11 @@ Reference material: Voodoo's Marble Sort! (funnel, belt, box columns) and Loop S
 
 The project uses TypeScript, Three.js and Rapier. Use the versions pinned in `package.json`. The development server runs through Docker Compose on port 5180 and is reachable by phones on the same LAN.
 
-A push to `main` deploys to <https://tumbleworks.starbugstone.com> once `.github/workflows/ci.yml` passes on that commit; a cron job on o2switch pulls and builds it. See `docs/deployment.md`. `scripts/o2switch/` and the template's tests in `tests/o2switch/` are unchanged copies of `Starbugstone/test-auto-deploy`: fix them there first. `public/.htaccess` must keep its certificate-renewal rule and must not gain a fallback to `index.html`, because a removed bundle answered with HTML leaves a black page.
+A push to `main` deploys to <https://tumbleworks.starbugstone.com> once `.github/workflows/ci.yml` passes on that commit; a cron job on o2switch pulls and builds it. A push to `preprod` deploys to <https://preprod.tumbleworks.starbugstone.com> the same way, through its own controller. See `docs/deployment.md`.
+
+Players get no ads. `src/breaks/` is a preview with pretend ads after a finished construction stop, off unless the player allows it and reachable only on preprod with `?ads=preview`; read `docs/breaks.md` before changing it. It must contact nobody, never touch the save, fail to off, and stay out of the players' download. Never serve `playgama-consent/host` from the game's own host: its clean-up would erase saves.
+
+`scripts/o2switch/` and the template's tests in `tests/o2switch/` are unchanged copies of `Starbugstone/test-auto-deploy`: fix them there first. `public/.htaccess` must keep its certificate-renewal rule and must not gain a fallback to `index.html`, because a removed bundle answered with HTML leaves a black page.
 
 ```sh
 docker compose up --build

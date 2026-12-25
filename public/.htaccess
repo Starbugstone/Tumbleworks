@@ -8,11 +8,21 @@ RewriteEngine On
 RewriteRule ^\.well-known/acme-challenge/[A-Za-z0-9_-]+$ - [END]
 RewriteRule (^|/)\. - [F,L]
 
-# Limited to the real host so the local Apache in tests/o2switch/site-test.sh stays on HTTP.
+# Ad buyers read the seller list from Playgama's hosted copy. This comes before the HTTPS rules because
+# they follow a single redirect off the domain. Preprod only, and temporary until the account is settled:
+# production has no ads and lists no seller. It loads nothing in the game: docs/breaks.md.
+RewriteCond %{HTTP_HOST} ^preprod\.tumbleworks\.starbugstone\.com$ [NC]
+RewriteRule ^ads\.txt$ https://ads.playgama.com/ads-txt/p_ec3f24d8-b7b1-4f3d-940e-56b2b819d71d.txt [R=302,L]
+
+# Limited to the real hosts so the local Apache in tests/o2switch/site-test.sh stays on HTTP.
 RewriteCond %{HTTP_HOST} ^(www\.)?tumbleworks\.starbugstone\.com$ [NC]
 RewriteCond %{HTTPS} !=on
 RewriteCond %{HTTP:X-Forwarded-Proto} !https [NC]
 RewriteRule ^ https://tumbleworks.starbugstone.com%{REQUEST_URI} [R=301,L,NE]
+RewriteCond %{HTTP_HOST} ^preprod\.tumbleworks\.starbugstone\.com$ [NC]
+RewriteCond %{HTTPS} !=on
+RewriteCond %{HTTP:X-Forwarded-Proto} !https [NC]
+RewriteRule ^ https://preprod.tumbleworks.starbugstone.com%{REQUEST_URI} [R=301,L,NE]
 
 # The game has no client routes, so a missing file stays a 404. A fallback to
 # index.html would answer a removed bundle with HTML and leave a black page.
