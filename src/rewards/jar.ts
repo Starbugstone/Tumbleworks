@@ -18,6 +18,7 @@ export class MarbleJar {
   private readonly count = document.createElement('b');
   private gold = 0;
   private timers: number[] = [];
+  private held = false;
 
   constructor(private readonly reduced: () => boolean) {
     this.button.className = 'jar';
@@ -47,6 +48,9 @@ export class MarbleJar {
     }
     // Counted as poured only once the last marble is in: a film that takes over the map must not swallow them.
     this.write(before);
+    // Nothing pours behind the loading screen; `arrive` starts it when that goes.
+    this.held = !document.getElementById('boot')!.hidden;
+    if (this.held) return;
     const flying = Math.min(earned, MOST_FLYING);
     for (let index = 0; index < flying; index++) {
       const marble = document.createElement('i');
@@ -68,10 +72,14 @@ export class MarbleJar {
     }
   }
 
+  /** The loading screen is gone: what waited behind it pours in now. */
+  arrive(): void { if (this.held) this.show(this.gold); }
+
   /** Any other screen: marbles still in the air are already counted. */
   hide(): void { this.cancel(); this.open(false); this.button.hidden = true; }
 
   private cancel(): void {
+    this.held = false;
     for (const timer of this.timers) window.clearTimeout(timer);
     this.timers = [];
     for (const marble of this.button.querySelectorAll('.jar-marble')) marble.remove();

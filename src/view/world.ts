@@ -148,7 +148,8 @@ export class WorldView {
       const face = document.createElement('span'); face.className = 'wv-stop-face'; face.setAttribute('aria-hidden', 'true');
       if (stop.status === 'locked') face.append(lockIcon());
       else face.textContent = stop.status === 'built' ? '✓' : String(stop.local + 1);
-      button.setAttribute('aria-label', t(`Construction stop ${stop.index + 1}, ${stop.completed} of 3 puzzles completed${stop.status === 'locked' ? ', locked' : ''}`, `Étape de construction ${stop.index + 1}, ${stop.completed} puzzles sur 3 terminés${stop.status === 'locked' ? ', verrouillée' : ''}`));
+      const earned = goldTotal(stop.levels.map((level) => level.id)), gold = stop.status === 'built' ? t(`, ${earned} of 9 gold marbles`, `, ${earned} billes d’or sur 9`) : '';
+      button.setAttribute('aria-label', t(`Construction stop ${stop.index + 1}, ${stop.completed} of 3 puzzles completed${stop.status === 'locked' ? ', locked' : ''}${gold}`, `Étape de construction ${stop.index + 1}, ${stop.completed} puzzles sur 3 terminés${stop.status === 'locked' ? ', verrouillée' : ''}${gold}`));
       button.setAttribute('aria-current', stop.index === progress.frontier ? 'step' : 'false');
       const dots = document.createElement('span'); dots.className = 'map-dots'; dots.setAttribute('aria-hidden', 'true');
       for (let i = 0; i < 3; i++) { const dot = document.createElement('i'); dot.classList.toggle('done', stop.status === 'built' ? goldFor(stop.levels[i]!.id) === 3 : i < stop.completed); dots.append(dot); }
@@ -357,6 +358,9 @@ export class WorldView {
     if (focusId) this.panel.querySelector<HTMLButtonElement>(`[data-workshop="${focusId}"]`)?.focus({ preventScroll: false });
     else if (this.chapter > 0) this.panel.querySelector<HTMLElement>(`.wv-project-group[data-chapter="${this.chapter}"]`)?.scrollIntoView({ block: 'start' });
   }
+
+  /** The loading screen has gone. */
+  arrive(): void { this.jar.arrive(); }
 
   playFilm(chapter: number, earned = false): void {
     this.clearMapPointers();this.viewControls.hidden=true;this.cover();

@@ -63,8 +63,18 @@ test('the jar leaves with the map and covers none of its controls', async ({ pag
 });
 
 test('marbles the jar has not shown yet pour in once, also after another screen cut them off', async ({ page }) => {
+  // What the save says at the moment the loading screen goes: nothing may have poured behind it.
+  await page.addInitScript(() => addEventListener('DOMContentLoaded', () => {
+    const boot = document.getElementById('boot')!;
+    new MutationObserver((_, observer) => {
+      if (!boot.hidden) return;
+      observer.disconnect();
+      Object.assign(window, { pouredBehindBoot: JSON.parse(localStorage.getItem('tumbleworks.progress.v1')!).poured ?? 0 });
+    }).observe(boot, { attributes: true, attributeFilter: ['hidden'] });
+  }));
   await map(page);
   await expect.poll(async () => (await saved(page)).poured, { timeout: 30_000 }).toBe(16);
+  expect(await page.evaluate(() => (window as unknown as { pouredBehindBoot: number }).pouredBehindBoot)).toBe(0);
   const flight = await page.evaluate(() => {
     const { jar } = (window as unknown as { tumbleworks: { app: { world: { jar: { show(gold: number): void; hide(): void } } } } }).tumbleworks.app.world;
     const flying = () => document.querySelectorAll('.jar-marble').length;

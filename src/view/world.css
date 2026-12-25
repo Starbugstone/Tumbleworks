@@ -46,8 +46,8 @@
 .map-dots i.done { background: #234a4f; }
 .map-stop[data-status='locked'] .map-dots { display: none; }
 .map-stop[data-status='built'] .map-dots { bottom: -10px; left: -6px; right: -6px; gap: 2px; }
-.map-stop[data-status='built'] .map-dots i { width: 6px; height: 6px; background: #16282d; border: 1px solid #f6ebd4; box-sizing: border-box; }
-.map-stop[data-status='built'] .map-dots i.done { background: #ffd25c; border-color: #16282d; }
+.map-stop[data-status='built'] .map-dots i { width: 7px; height: 7px; background: #16282d; border: 2px solid #f6ebd4; box-sizing: border-box; }
+.map-stop[data-status='built'] .map-dots i.done { background: #ffd25c; border: 1px solid #16282d; }
 .map-stop[data-gold] .wv-stop-face { background: #ffd25c; }
 .wv-footer { position: absolute; bottom: max(13px, env(safe-area-inset-bottom)); left: 12px; right: 12px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .wv-primary { display: flex; justify-content: center; align-items: center; gap: 8px; width: min(100%, 340px); }

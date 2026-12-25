@@ -341,7 +341,7 @@ export class App {
     // A sheet closed while it was still filling stays closed.
     window.clearTimeout(this.winTimer);
     this.winSettled = true;
-    if (overlay !== 'result' && this.ending === 'won') this.runtime.finishCelebration?.();
+    if (overlay !== 'result' && this.ending === 'won') { this.runtime.finishCelebration?.(); this.redraw = true; }
     if (overlay === 'result' && this.ending === 'won') this.finishWin('skip');
     else if (overlay === 'result' && this.ending === 'jammed') this.jamCard();
     this.restoringOverlay = false;
@@ -511,6 +511,7 @@ export class App {
           (this.screen === 'film' ? ['ready','unavailable'].includes(this.stage.canvas.dataset.worldFilm ?? '') :
             ['ready','unavailable'].includes(this.stage.canvas.dataset.worldScene ?? '')))) {
         element('boot').hidden = true;
+        this.world.arrive();
         element('hud').removeAttribute('inert');
         this.onFirstScreen();
         this.onFirstScreen = undefined;
