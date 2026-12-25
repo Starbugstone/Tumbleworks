@@ -1,7 +1,7 @@
 import { WinWave } from './win-wave';
 import * as THREE from 'three';
 import { jamShutter } from './dispatch-plate';
-import { chainSeconds, flightSeconds, RIM_CLEARANCE } from '../engine/rack-flight';
+import { arcHeight, chainSeconds, flightSeconds, RIM_CLEARANCE } from '../engine/rack-flight';
 import { bakeOcclusion } from '../engine/candy';
 import { Sparks } from '../engine/sparks';
 import { Spring } from '../engine/arrival';
@@ -422,11 +422,11 @@ export class TubeView extends BoardView {
   }
 
   /** Raises or drops a tube's top group one marble after another: the top one leads out, the bottom one leads in. */
-  private stepLift(tube: number): void {
+  private stepLift(tube: number, room: number): void {
     const state = this.lifted[tube]!, slots = this.lifts[tube]!, top = this.identities[tube]!.length - 1, first = this.groupStart[tube]!;
     if (this.holds(tube) !== state.on) { state.on = !state.on; state.since = 0; }
     state.since += FIXED_SECONDS;
-    let ceiling = Infinity;
+    let ceiling = Math.max(0, room);
     for (let slot = slots.length - 1; slot >= 0; slot--) {
       const { spring } = slots[slot]!, up = state.on && slot >= first && slot <= top;
       if (slots[slot]!.up !== up && (this.reducedMotion || state.since > Math.max(0, up ? top - slot : slot - first) * LIFT_STAGGER)) {
@@ -494,10 +494,13 @@ export class TubeView extends BoardView {
   private poseTube(tube: number): void {
     const bow = this.wave.pulse(tube) * .55, hop = this.hops.find((entry) => entry.tube === tube);
     if (!this.posed[tube] && !bow && !hop && !this.restless(tube)) return;
-    this.stepLift(tube);
-    const lean = this.leans[tube]!.step(FIXED_SECONDS), slots = this.lifts[tube]!, ids = this.identities[tube]!;
-    // It springs back taller only when nothing more is about to land on it.
-    const tall = 1 + Math.max(-0.18, Math.min(this.arrivals.has(tube) ? 0 : 0.06, this.presses[tube]!.step(FIXED_SECONDS)));
+    const slots = this.lifts[tube]!, ids = this.identities[tube]!, { x, z } = this.rack.places[tube]!;
+    // Room under whatever is still leaving this tube or passes over it.
+    const room = this.headroom(x, z, ids) - FIRST_SLOT - (ids.length - 1) * STEP;
+    this.stepLift(tube, room);
+    const lean = this.leans[tube]!.step(FIXED_SECONDS);
+    // It springs back only into that room, and taller than it stands only when nothing more is about to land on it.
+    const tall = 1 + Math.max(-0.18, Math.min(this.arrivals.has(tube) ? 0 : 0.06, room / Math.max(0.5, ids.length - 0.5), this.presses[tube]!.step(FIXED_SECONDS)));
     const rise = bow + (hop ? Math.sin(hop.age / HOP_SECONDS * Math.PI) * 0.3 : 0);
     this.cages[tube]!.rotation.z = lean;
     // Marbles rest on one another: each one's foot stands on the top of the one below, however flat that is drawn.
@@ -506,7 +509,7 @@ export class TubeView extends BoardView {
       if (this.dragging.includes(ids[slot]!)) continue;
       const at = slots[slot]!, y = FIRST_SLOT + slot * STEP;
       carried = rise + (at.up ? LIFT : 0) + at.spring.value;
-      sunk = this.squeeze(ids[slot]!, sunk + carried, tall, -Math.sin(lean) * (y + sunk + carried - TUBE_SEAT)) - carried - y - RADIUS;
+      sunk = this.squeeze(ids[slot]!, sunk + carried, tall, -Math.sin(lean) * (y + sunk + carried - TUBE_SEAT), y + Math.max(0, room)) - carried - y - RADIUS;
     }
     this.stepLid(tube, carried + sunk);
     this.posed[tube] = bow > 0 || !!hop || this.restless(tube);
@@ -587,10 +590,11 @@ export class TubeView extends BoardView {
     const origins = starts?.slice(-result.count);
     moved.forEach((id, offset) => { const at = origins?.[offset]; if (at) this.placeMarble(id, at); });
     // A group is one colour, so which marble takes which place is free: the top one leaves first and lands deepest,
-    // and no marble has to pass through another on the way out or on the way in. Those still in the air already fly in order.
-    const airborne = origins?.length ? [] : moved.filter((id) => this.airborne(id));
-    moved.splice(0, moved.length, ...airborne, ...moved.filter((id) => !airborne.includes(id)).reverse());
-    this.identities[result.to]?.push(...moved);
+    // and no marble has to pass through another on the way out or on the way in.
+    moved.reverse();
+    const joined = this.identities[result.to]!, foot = joined.length;
+    this.settle(joined);
+    joined.push(...moved);
     const source = this.rack.places[result.from]!, destination = this.rack.places[result.to]!;
     const dx = destination.x - source.x, dz = destination.z - source.z, distance = Math.hypot(dx, dz);
     let clearance = 0;
@@ -604,13 +608,15 @@ export class TubeView extends BoardView {
     }
     const duration = origins?.length ? 0.185 : flightSeconds(distance), stagger = origins?.length ? 0.045 : chainSeconds(distance);
     // A group sent to a mouth that is still busy waits only as long as it needs to land behind the last marble there.
-    const wait = Math.max(0, this.clearAt[result.to]! + stagger - this.clock - duration), last = wait + (moved.length - 1) * stagger;
+    // Nor does it leave before its own marbles have landed, or while its way crosses that of one already sent.
+    const ends = moved.map((id, order) => ({ from: this.leaves(id), to: this.position(result.to, foot + order), duration, clear: clearance }));
+    const wait = this.berth(moved, Math.max(this.clearAt[result.to]! + stagger - this.clock - duration, ...moved.map((id) => this.landsIn(id))), (after) =>
+      ends.map((end, order) => ({ ...end, delay: after + order * stagger, arc: arcHeight(Math.hypot(end.to.x - end.from.x, end.to.z - end.from.z)) })));
+    const last = wait + (moved.length - 1) * stagger;
     this.clearAt[result.to] = this.clock + last + duration;
     this.clearAt[result.from] = Math.max(this.clearAt[result.from]!, this.clock + last + duration / 4);
     moved.forEach((id, order) => {
-      const delay = wait + order * stagger, flies = order < airborne.length;
-      this.flights.set(id, { delay: flies ? 0 : delay, duration: flies ? duration + delay : duration,
-        clear: clearance, bounce: order === moved.length - 1 ? 1 : 0 });
+      this.flights.set(id, { delay: wait + order * stagger, duration, clear: clearance, bounce: order === moved.length - 1 ? 1 : 0 });
     });
     // The marbles that leave take off from where they stand; any that found no room drop back.
     for (let slot = result.fromSlot; slot < result.fromSlot + result.count; slot++) this.settleSlot(this.lifts[result.from]![slot]!, false);

@@ -15,24 +15,56 @@ const closed = (view: TubeProbe) => view.lids.filter(({ group }) => group.visibl
 
 afterEach(() => vi.unstubAllGlobals());
 
+type Worst = Record<'marbles' | 'glass' | 'lid', { gap: number; where: string }>;
+const watch = (game: ReturnType<typeof open>) => {
+  const worst: Worst = { marbles: { gap: 9, where: '' }, glass: { gap: 9, where: '' }, lid: { gap: 9, where: '' } };
+  return { worst, check: () => clearances(game.runtime, game.view, (kind, gap, where) => { if (gap < worst[kind].gap) worst[kind] = { gap, where: where() }; }) };
+};
+function apart(worst: Worst): void {
+  // A hair of contact is what resting on one another looks like; anything more is one plastic inside another.
+  expect(worst.marbles.gap, worst.marbles.where).toBeGreaterThan(-.03);
+  expect(worst.glass.gap, worst.glass.where).toBeGreaterThan(-.005);
+  expect(worst.lid.gap, worst.lid.where).toBeGreaterThan(0);
+}
+
 // Four taps a second is quicker than a careful player; the wide, cupped, capped, dense and tall racks all take part.
-for (const id of ['tube-32', 'tube-90', 'tube-96', 'tube-111', 'tube-112', 'tube-200', 'tube-211']) {
-  it(`${id}: overlapping moves keep marbles, glass and lids apart to the last landing`, () => {
-    const { runtime, view, tap, run } = open(id);
-    const worst = { marbles: { gap: 9, where: '' }, glass: { gap: 9, where: '' }, lid: { gap: 9, where: '' } };
-    const check = () => clearances(runtime, view, (kind, gap, where) => { if (gap < worst[kind].gap) worst[kind] = { gap, where: where() }; });
-    for (const { from, to } of runtime.board.solution) { tap(from); run(15, check); tap(to); run(15, check); }
+// The rest are the boards whose marbles once met under faster taps, down to ten a second: two groups bound for one tube,
+// a group sent on before it had landed, a rebound under the next group and a lift, or a marble waiting to leave, under a passing flight.
+const FAST = [6, 9, 12];
+for (const [id, gaps] of Object.entries({ 'tube-32': [15], 'tube-90': [15], 'tube-96': [15], 'tube-111': [15], 'tube-112': [15], 'tube-200': [15], 'tube-211': [15],
+  'tube-46': FAST, 'tube-47': FAST, 'tube-58': FAST, 'tube-69': [...FAST, 15], 'tube-72': FAST, 'tube-84': FAST, 'tube-86': FAST, 'tube-55': [6], 'tube-87': [6], 'tube-104': [6, 9], 'tube-110': [6], 'tube-113': [6] })) for (const gap of gaps) {
+  it(`${id}: moves tapped ${gap} ticks apart keep marbles, glass and lids apart to the last landing`, () => {
+    const game = open(id), { runtime, view, tap, run } = game, { worst, check } = watch(game);
+    for (const { from, to } of runtime.board.solution) { tap(from); run(gap, check); tap(to); run(gap, check); }
     expect(runtime.status).toBe('won');
-    run(120, check);
-    // A hair of contact is what resting on one another looks like; anything more is one plastic inside another.
-    expect(worst.marbles.gap, worst.marbles.where).toBeGreaterThan(-.06);
-    expect(worst.glass.gap, worst.glass.where).toBeGreaterThan(-.005);
-    expect(worst.lid.gap, worst.lid.where).toBeGreaterThan(0);
+    run(180, check);
+    apart(worst);
     expect(displaced(view)).toBe(0);
     expect(closed(view)).toBe(new Set(runtime.board.tubes.flat()).size);
     runtime.dispose();
   });
 }
+
+it('undoes any move of a fast burst at once and plays on cleanly from there', () => {
+  const game = open('tube-69'), { runtime, view, tap, run } = game, { worst, check } = watch(game);
+  let busy = 0;
+  for (const { from, to } of runtime.board.solution) {
+    const before = JSON.stringify(runtime.rules.state.tubes);
+    for (const again of [true, false]) {
+      tap(from); run(6, check); tap(to); run(3, check);
+      if (!again) break;
+      busy = Math.max(busy, view.motions.size);
+      expect(runtime.undo()).toBe(true);
+      expect(JSON.stringify(runtime.rules.state.tubes)).toBe(before);
+      expect([view.motions.size, displaced(view)]).toEqual([0, 0]);
+    }
+  }
+  expect(busy).toBeGreaterThan(4);
+  expect(runtime.status).toBe('won');
+  run(180, check);
+  apart(worst);
+  expect(displaced(view)).toBe(0);
+});
 
 it('lifts a selected group on the first tick, a little too far, and holds it', () => {
   const { view, tap, run } = open('tube-1'), top = view.identities[0]!.at(-1)!, heights: number[] = [];
