@@ -78,6 +78,19 @@ test('Undo in the middle of a departure leaves one settled lorry in every bay', 
   expect(after[0]!.y).toBeCloseTo(parked.y, 5);
 });
 
+test('Undo puts every lorry card back at once, so a tap finds the lorry it shows', async ({ page }) => {
+  await open(page);
+  const lane = await untilDeparture(page);
+  // The next card rolls up into the empty place, in the browser's own time.
+  await page.locator(`.lr-card.now[data-lane="${lane}"]:not(.leaving)`).evaluate((card) => Promise.all(card.getAnimations().map((animation) => animation.finished)));
+  const astray = await page.evaluate(() => {
+    (window as unknown as GameWindow).tumbleworks.app['undo']();
+    const row = document.querySelector<HTMLElement>('.lr-card')!.offsetParent!.getBoundingClientRect().left;
+    return [...document.querySelectorAll<HTMLElement>('.lr-card')].filter((card) => Math.abs(card.getBoundingClientRect().left - row - parseFloat(card.style.left)) > 1).length;
+  });
+  expect(astray).toBe(0);
+});
+
 test.describe('with reduced motion', () => {
   test.use({ contextOptions: { reducedMotion: 'reduce' } });
   test('the bay changes hands without either lorry travelling', async ({ page }) => {
