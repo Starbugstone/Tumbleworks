@@ -5,10 +5,10 @@ A win raises an ivory sheet over the button row. One to three gold marbles drop 
 ## Sub-features
 
 - `gold` one marble for solving, a second without a hint that showed a move, a third for also meeting the level's target. The best result per level is kept in `best` of `tumbleworks.progress.v1`; a completed level without an entry counts one.
-- `target` the highest belt or loop load, or the number of moves in Tube Sort. On boards where the belt has to fill, the hourglass number counts the marbles left waiting beyond full. Undo takes the measure back exactly; it does not take back a hint. Restart starts a new attempt.
+- `target` Funnel Sort and Loop Sort ask for a chain of finishes, Tube Sort for a number of moves. The sheet shows the best chain against it beside the pill's three dots, or the moves beside two arrows. Undo clears the running chain and takes the best back to what it was before the undone tap; it does not take back a hint. Restart starts a new attempt.
 - `sheet` appears 0.60 s after the win, seats marbles at 0.76, 0.94 and 1.12 s and fills the pips when the hold ends at 1.25 s. Its button works from the first frame. A tap on the sheet or the toy shows the end state (`#win.settled`). With reduced motion the still sheet appears at 1.25 s.
 - `next` reads Play next inside a stop, Build when the win finished the stop, Back to village after replaying a built stop or a trial, Back to workshop or Back to demos for those sources. Only Build constructs on the map.
-- `combo` a second finish within 3 s (Funnel Sort), 4 s (Loop Sort) or two moves (Tube Sort) starts the dots; six or more read `x6`. The line under the pill runs out with the window. Undo clears it silently.
+- `combo` finishes within 0.7 s (Funnel Sort), 4 s (Loop Sort) or two moves (Tube Sort) of each other form a chain, counted in simulation ticks or moves, and each fills a gold dot; six or more read `x6`. In the conveyor games dim dots show the target from the first finish until it is reached or a hint is used. The line under the pill runs out with the window; a chain that ran out fades from its last count. Undo clears it silently.
 
 ## How to get to it (user POV)
 
@@ -19,10 +19,10 @@ A win raises an ivory sheet over the button row. One to three gold marbles drop 
 
 - **Win.** `tw win board-1 --run <id>` checks the sheet's announced gold, captures `win-sheet`, and follows its button. `tw map --run <id>` goes through Play next twice and then Build.
 - **Timing, skip, replay, reduced motion, hidden tab and combo.** [`win-sheet.spec.ts`](../../../../tests/e2e/win-sheet.spec.ts). [`win-clock.spec.ts`](../../../../tests/e2e/win-clock.spec.ts) covers missed frames.
-- **Targets.** `tests/rewards/` replays every authored win and a bursting win against `src/rewards/pars.ts`, which `scripts/gold-par.ts` writes. Run it again after changing a board, a witness or belt timing.
+- **Targets.** `tests/rewards/` replays, per conveyor level, the recorded wins with the longest and the shortest best chain (`chain-runs.json`) against `src/rewards/targets.ts`. `scripts/gold-targets.ts` writes both: play every shard, then `emit`, after changing a board, a witness, belt timing or a chain window.
 
 ## Gotchas
 
 - `#card` is only the jam card. The win sheet is `#win`, a region whose accessible name holds the whole result.
 - With `manualClock` the sheet moves with `app.advance`, but the 1.25 s deadline is still a browser timer.
-- The peak lives in the page's `Attempt`, outside the machine: it is in neither fingerprints nor replay logs.
+- The best chain lives in the page's `Attempt`, outside the machine: it is in neither fingerprints nor replay logs.

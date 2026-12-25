@@ -1,5 +1,7 @@
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { CAMPAIGN } from '../../src/campaign';
+import { targetFor } from '../../src/rewards/gold';
 import type { App } from '../../src/view/App';
 import { LOOP_WITNESSES } from '../witnesses';
 
@@ -77,7 +79,7 @@ test('a hint costs two marbles, a replay without it wins them back, and the best
   await page.locator('#hint').tap();
   await win(page, 'loop-1');
   await page.touchscreen.tap(187, 250);
-  await expect(page.getByRole('region', { name: /1 of 3 gold marbles\. Hint used\. Fullest load: \d+, target \d+/ })).toBeVisible();
+  await expect(page.getByRole('region', { name: /1 of 3 gold marbles\. Hint used\. Best chain: \d+, target \d+/ })).toBeVisible();
   await expect(page.locator('#win .strike')).toBeVisible();
   await expect(page.locator('#win .socket.in')).toHaveCount(1);
   expect((await saved(page)).best).toBeUndefined();
@@ -139,27 +141,66 @@ test('a win in a hidden tab is already at rest when the player comes back', asyn
   await expect(page.locator('#win .socket.in')).toHaveCount(3);
 });
 
+for (const id of ['board-46', 'loop-41'] as const) test(`${id}: one log earns the same chain at normal speed, held at ×5 and on a slow phone`, async ({ page }) => {
+  test.setTimeout(120_000);
+  await open(page, id);
+  const log = (JSON.parse(readFileSync('tests/rewards/chain-runs.json', 'utf8')) as Record<string, { steps: number; taps: [number, number][] }[]>)[id]![0]!;
+  /** Frames of up to `ticks` simulation ticks, each cut short only where the log taps. */
+  const play = (speed: number, ticks: number): Promise<{ best: number; status: string }> => page.evaluate(({ log, speed, ticks }) => {
+    const { app } = (window as unknown as GameWindow).tumbleworks;
+    app['loadBoard'](app['boardIndex']);
+    document.getElementById('guide-skip')?.click();
+    const game = app.runtime.game as unknown as { steps: number; tap(at: number): { ok: boolean } };
+    if (speed > 1) app['holdSpeed']('test', speed, true);
+    const until = (step: number): void => { while (game.steps < step) app.advance((Math.min(ticks, step - game.steps) + 1e-6) / 60 / app['speed'], false); };
+    for (const [step, at] of log.taps) { until(step); if (!game.tap(at).ok) throw new Error(`The tap at ${step} was refused`); }
+    until(log.steps);
+    clearTimeout(app['winTimer']);
+    return { best: app['attempt'].best, status: app.runtime.status };
+  }, { log, speed, ticks });
+  const normal = await play(1, 1);
+  expect(normal).toEqual({ best: expect.any(Number), status: 'won' });
+  expect(normal.best).toBeGreaterThanOrEqual(targetFor(id)!);
+  expect(await play(5, 5)).toEqual(normal);
+  expect(await play(1, 8)).toEqual(normal);
+});
+
 test('close finishes build a combo in the counter pill, which drains, and undo clears it', async ({ page }) => {
   await open(page, 'loop-1');
   const load = page.locator('#load');
   const finish = (): Promise<void> => page.evaluate(() => { const { app } = (window as unknown as GameWindow).tumbleworks; app['feedback']([{ type: 'match' }]); app['refresh'](); });
   const run = (ticks: number): Promise<void> => page.evaluate((ticks) => { const { app } = (window as unknown as GameWindow).tumbleworks; for (let i = 0; i < ticks; i++) app.advance(1 / 60, false); }, ticks);
   const text = await load.textContent();
-  await finish();
   await expect(load).not.toHaveAttribute('data-combo');
+  await page.evaluate(() => { Object.assign((window as unknown as GameWindow).tumbleworks.app['attempt'], { target: 3 }); });
+  await finish();
+  await expect(load).toHaveAttribute('data-combo', '1/3');
   await run(120); await finish();
-  await expect(load).toHaveAttribute('data-combo', '2');
+  await expect(load).toHaveAttribute('data-combo', '2/3');
   await run(60);
   expect(Number(await load.evaluate((element) => element.style.getPropertyValue('--combo-left')))).toBeCloseTo(0.75, 1);
-  for (let link = 0; link < 4; link++) await finish();
+  // A chain that runs out short of the target fades to the dim dots, and the pill keeps its width.
+  const width = (await load.boundingBox())!.width;
+  await run(200);
+  await expect(load).toHaveAttribute('data-ended', 'aim');
+  expect((await load.boundingBox())!.width).toBe(width);
+  await finish();
+  await expect(load).toHaveAttribute('data-combo', '1/3');
+  await expect(load).not.toHaveAttribute('data-ended');
+  for (let link = 0; link < 5; link++) await finish();
   await expect(load).toHaveAttribute('data-more', 'x6');
   expect(await load.textContent()).toBe(text);
   const pill = (await load.boundingBox())!, level = (await page.locator('#levels-toggle').boundingBox())!;
   expect(pill.x).toBeGreaterThan(level.x + level.width);
-  await run(250);
+  // Past the target the last count fades away with its place in the pill.
+  await run(245);
+  await expect(load).toHaveAttribute('data-ended', 'gone');
+  await finish();
+  await expect(load).toHaveAttribute('data-more', 'x6');
+  await run(50);
   await expect(load).not.toHaveAttribute('data-combo');
   await finish(); await finish();
-  await expect(load).toHaveAttribute('data-combo', '2');
+  await expect(load).toHaveAttribute('data-combo', '2/2');
   await page.evaluate(() => { const { app } = (window as unknown as GameWindow).tumbleworks; app['activate']('lane0'); app['undo'](); });
   await expect(load).not.toHaveAttribute('data-combo');
 });

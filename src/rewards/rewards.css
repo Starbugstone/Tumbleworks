@@ -1,4 +1,4 @@
-:root { --gold-marble:radial-gradient(ellipse 22% 13% at 36% 25%,#fff 58%,#fff0),radial-gradient(ellipse 34% 14% at 56% 90%,#ffdc8c,#ffc04a00),radial-gradient(circle at 42% 30%,#ffec9c,#ffc338 25%,#e59716 46%,#9f560a 65%,#743b05 74%); }
+:root { --dot:radial-gradient(circle 4px at 4px 4px,#fff2b4 0,#ffc23e 45%,#d58a16 92%,#0000); --gold-marble:radial-gradient(ellipse 22% 13% at 36% 25%,#fff 58%,#fff0),radial-gradient(ellipse 34% 14% at 56% 90%,#ffdc8c,#ffc04a00),radial-gradient(circle at 42% 30%,#ffec9c,#ffc338 25%,#e59716 46%,#9f560a 65%,#743b05 74%); }
 /* One gold marble for the sheet, a menu row and a jar: warm metal under the toy's softbox, lit from below by the ivory. */
 /* The win sheet: an ivory lacquer tray with a gold step and three plum sockets. */
 #win { position:absolute; left:12px; right:12px; bottom:max(12px,env(safe-area-inset-bottom)); max-width:460px; margin:auto; padding:16px; border-radius:24px; pointer-events:auto; color:#4b1f45; background:linear-gradient(168deg,#fffdf6 8%,#fdf1d9 58%,#f3dcb2); box-shadow:inset 0 2px 0 #fff,inset 0 -3px 0 #e2bf83,0 0 0 2px #d9a44a,0 5px 0 2px #8d5a1d,0 14px 30px 4px #1c0b2270; font:600 14px/1 Fredoka,system-ui,sans-serif; animation:win-rise .16s cubic-bezier(.2,.8,.3,1.25); }
@@ -12,7 +12,9 @@
 .socket.in::before { opacity:1; animation:win-drop .42s both; }
 .socket.in::after { animation:win-ring .45s .13s ease-out; }
 .win-target > span:last-child { display:flex; align-items:center; gap:4px; width:max-content; height:18px; font-variant-numeric:tabular-nums; }
-.strike,#win:not(.build) #win-next svg { display:none; }
+.strike,#win:not(.build) #win-next svg,#win:not(.moves) .win-target svg,.moves .dots { display:none; }
+/* The counter pill's dots on its enamel: what the player watched while playing. */
+.dots { width:33px; height:14px; border:3px solid #234149; border-radius:7px; background:var(--dot) 0 0/9px 8px #234149; }
 .hinted .strike { display:inline; }
 .hinted .win-hint svg { opacity:.6; }
 .win-stop { display:flex; justify-content:center; align-items:center; gap:10px; margin:12px 0 14px; font-size:13px; height:18px; }
@@ -39,8 +41,12 @@
 .level-gold i { width:18px; height:18px; border-radius:50%; background:#34122f; box-shadow:inset 0 2px 2px #12030f,0 0 0 1px #c89c55; }
 .level-gold .on { background:var(--gold-marble); box-shadow:0 1px 2px #34122f88; }
 
-/* The combo lives in the counter pill: gold dots, and a line under it that runs out with the window. */
+/* The combo lives in the counter pill: gold dots, dim ones up to the target, and a line under it that runs out with the window. */
 #load { position:relative; }
 #load::before { content:''; position:absolute; left:12px; right:12px; bottom:-6px; height:2px; border-radius:1px; background:#ffcf5c; box-shadow:0 0 0 1px #16282d; transform:scaleX(var(--combo-left,0)); transform-origin:left; }
-#load[data-combo]::after { content:attr(data-more) / ''; width:calc(var(--combo)*9px); height:8px; line-height:8px; color:#ffcf5c; background:radial-gradient(circle 4px at 4px 4px,#fff2b4 0,#ffc23e 45%,#d58a16 92%,#0000) 0 0/9px 8px; }
-#load[data-more]::after { width:auto; background:none; }
+@property --lit { syntax:'<number>'; inherits:false; initial-value:1; }
+#load[data-combo]::after { content:attr(data-more) / ''; width:calc(var(--combo-aim)*9px); height:8px; line-height:8px; color:#ffcf5c; background:linear-gradient(90deg,rgb(93 127 136/calc(1 - var(--lit))) calc(var(--combo)*9px),#5d7f88 0),var(--dot) 0 0/9px 8px; mask:radial-gradient(circle 4px at 4px 4px,#000 90%,#0000) 0 0/9px 8px; }
+/* A chain that ran out: its gold fades, to the dim dots of the target or to nothing. */
+#load[data-ended=aim]::after { --lit:0; transition:--lit .6s; }
+#load[data-ended=gone]::after { opacity:0; transition:opacity .6s; }
+#load[data-more]::after { width:auto; background:none; mask:none; }

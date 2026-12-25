@@ -1,50 +1,42 @@
 import type { ReplayAction } from '../engine/replay';
 import { numbered } from '../numbered';
-import { PARS } from './pars';
+import { TARGETS } from './targets';
 
 export type Gold = 1 | 2 | 3;
 
-/**
- * How hard a belt or a loop is being pushed: what rides on it, and once it is full, also what waits for room.
- * Many boards are cut so tight that every win fills them; counting on past full still tells a tidy win from a pile-up.
- */
-export const loadOf = (riding: number, capacity: number, waiting: number): number => riding < capacity ? riding : capacity + waiting;
-
-const pars = new Map(PARS.split('\n').flatMap((run) => {
+const targets = new Map(TARGETS.split('\n').flatMap((run) => {
   const [first = '', ...values] = run.split(' ');
   return numbered(first, values.map(Number));
 }));
-/** The third marble's target. Development boards outside the campaign have none, and nothing to beat. */
-export const parFor = (id: string): number | undefined => pars.get(id);
+/** The third marble's target: a chain of finishes to reach, or in Tube Sort the most moves. Development boards outside the campaign have none. */
+export const targetFor = (id: string): number | undefined => targets.get(id);
 
 /**
  * One attempt at a level, watched from outside the game: nothing here enters the machine, its fingerprint or a replay log.
- * The peak belongs to the line being played. Each accepted action stores the peak it started from and undo takes it back,
- * however far the earlier marbles have moved on since.
+ * `best` is the longest chain of finishes, or the moves made, on the line being played. Each accepted action stores the
+ * best it started from and undo takes it back, however far the earlier marbles have moved on since.
  */
 export class Attempt {
-  peak: number;
+  best = 0;
   /** A hint showed a move. Undo cannot make the player forget it, so only a restart clears it. */
   hinted = false;
   private read: number;
   private readonly before: number[] = [];
 
-  constructor(private readonly actions: readonly ReplayAction[], measure: number) {
-    this.peak = measure;
+  /** Conveyor games reach `target`; with `moves` it is a limit to stay within. */
+  constructor(private readonly actions: readonly ReplayAction[], readonly target: number | undefined, private readonly moves = false) {
     this.read = actions.length;
   }
 
-  /** Call after every tick and every action. */
+  /** Call after every tick and every action, with the current chain or the moves so far. */
   observe(measure: number): void {
     for (; this.read < this.actions.length; this.read++) {
-      if (this.actions[this.read]!.type === 'undo') this.peak = this.before.pop() ?? this.peak;
-      else this.before.push(this.peak);
+      if (this.actions[this.read]!.type === 'undo') this.best = this.before.pop() ?? this.best;
+      else this.before.push(this.best);
     }
-    if (measure > this.peak) this.peak = measure;
+    if (measure > this.best) this.best = measure;
   }
 
-  gold(par: number | undefined): Gold {
-    if (this.hinted) return 1;
-    return par === undefined || this.peak <= par ? 3 : 2;
-  }
+  get reached(): boolean { return this.target === undefined || (this.moves ? this.best <= this.target : this.best >= this.target); }
+  get gold(): Gold { return this.hinted ? 1 : this.reached ? 3 : 2; }
 }

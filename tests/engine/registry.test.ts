@@ -22,8 +22,7 @@ class SpinRuntime implements GameRuntime {
   constructor(readonly services: GameServices) {}
   get status(): 'playing' | 'won' { return this.turns === 2 ? 'won' : 'playing'; }
   get canUndo(): boolean { return this.turns > 0; }
-  get measure(): number { return this.turns; }
-  readonly measureLimit = null;
+  get moves(): number { return this.turns; }
   readonly comboWindow = 2;
   get counter() { return { label: 'Turns', value: String(this.turns) }; }
   activate(target: string): readonly Feedback[] {

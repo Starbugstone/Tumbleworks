@@ -12,7 +12,7 @@ import { Stage } from '../engine/stage';
 import { BoardPointer } from '../engine/pointer';
 import { completedLevels, currentLevel, goldFor, isCompleted, markCompleted, selectLevel } from '../progress';
 import { Combo } from '../rewards/combo';
-import { Attempt, parFor, type Gold } from '../rewards/gold';
+import { Attempt, targetFor, type Gold } from '../rewards/gold';
 import { goldLabel, WinSheet } from '../rewards/win-sheet';
 import { COLORS, cargoInk, drawSymbol } from './art';
 import { COLORS as PALETTE } from '../sim/types';
@@ -46,6 +46,8 @@ export class App {
   /** Held fast forward runs this many ticks per real tick: a lap of a full belt in a third or a fifth of the time. */
   static readonly FAST_SPEED = 3;
   static readonly FASTER_SPEED = 5;
+  /** A chain that ran out stays in the pill this long while it fades, as in rewards.css. */
+  private static readonly COMBO_FADE_TICKS = 42;
   /** Below about 40 fps, sustained over the sampling window, the stage steps down a pixel ratio. */
   static readonly SLOW_FRAME_SECONDS = 1 / 40;
   readonly stage: Stage;
@@ -74,6 +76,9 @@ export class App {
   private attempt!: Attempt;
   private combo!: Combo;
   private comboLeft = 0;
+  /** The tick on which the pill last showed a running chain, and that chain's count. */
+  private comboSeen = -Infinity;
+  private comboCount = 0;
   /** Simulation ticks since the level opened. Undo does not wind them back. */
   private ticks = 0;
   /** A stop finished on this visit whose construction the map has not shown yet. */
@@ -179,7 +184,8 @@ export class App {
     button('card-action').addEventListener('click', () => { sfx.unlock(); this.leaveResult(); this.undo(); });
     for (const id of ['card-restart', 'win-replay']) button(id).addEventListener('click', () => { sfx.unlock(); this.leaveResult(); this.loadBoard(this.boardIndex); });
     button('win-next').addEventListener('click', () => { sfx.unlock(); this.continue(); });
-    for (const surface of [canvas, this.win.element]) surface.addEventListener('pointerup', (event) => {
+    // `click`, not `pointerup`: the mouse event a tap still sends would take the focus off the button again.
+    for (const surface of [canvas, this.win.element]) surface.addEventListener('click', (event) => {
       if (this.ending !== 'won' || (this.winSettled && this.win.shown) || this.screen !== 'game') return;
       if ((event.target as Element).closest('button')) return;
       window.clearTimeout(this.winTimer);
@@ -377,9 +383,10 @@ export class App {
     this.runtime = level.create(this.services);
     this.runtime.pace?.(this.speed);
     this.helped = false;
-    this.attempt = new Attempt(this.runtime.game.actions, this.runtime.measure);
+    this.attempt = new Attempt(this.runtime.game.actions, targetFor(level.id), this.runtime.moves !== undefined);
     this.combo = new Combo(this.runtime.comboWindow);
     this.ticks = 0;
+    this.comboSeen = -Infinity;
     this.stage.resized();
     this.redraw = true;
     this.guiding = Boolean(this.runtime.guideId && !guideSeen(this.runtime.guideId));
@@ -532,7 +539,7 @@ export class App {
       this.runtime.render(this.accumulator / FIXED_SECONDS, seconds);
     }
     this.checkEnding();
-    if (drawn || !wasStill) this.refresh();
+    if (drawn || !wasStill || this.load.dataset['ended'] !== undefined) this.refresh();
     return drawn;
   }
 
@@ -575,28 +582,42 @@ export class App {
   /** A crate, lorry or tube is finished: the combo grows in the counter pill. Returns the links before this one. */
   private finished(): number {
     const links = this.combo.finish(this.comboClock);
+    this.observe();
     if (links && !matchMedia('(prefers-reduced-motion: reduce)').matches) this.load.animate([{ scale: '1' }, { scale: '1.14' }, { scale: '1' }], { duration: 260, easing: 'ease-out' });
     return links;
   }
-  private get comboClock(): number { return this.runtime.measureLimit === null ? this.runtime.measure : this.ticks * FIXED_SECONDS; }
+  private get comboClock(): number { return this.runtime.moves ?? this.ticks * FIXED_SECONDS; }
+  private observe(): void { this.attempt.observe(this.runtime.moves ?? this.combo.count); }
 
   /** Written only when the picture changes: the line moves in steps of a pixel or so. */
   private refreshCombo(): void {
-    const now = this.comboClock, playing = this.runtime.status === 'playing';
-    const left = playing ? Math.ceil(this.combo.left(now) * 80) / 80 : 0;
+    const now = this.comboClock, open = this.ending === 'none', live = open && this.combo.alive(now);
+    const left = live ? Math.ceil(this.combo.left(now) * 80) / 80 : 0;
     if (left !== this.comboLeft) { this.comboLeft = left; this.load.style.setProperty('--combo-left', String(left)); }
-    const count = playing && this.combo.alive(now) && this.combo.count > 1 ? String(this.combo.count) : undefined;
-    if (count === this.load.dataset['combo']) return;
-    delete this.load.dataset['combo'];
-    delete this.load.dataset['more'];
-    if (!count) return;
-    this.load.dataset['combo'] = count;
-    if (Number(count) > 5) this.load.dataset['more'] = `x${count}`;
-    this.load.style.setProperty('--combo', count);
+    // From the first finish the dots still to come show what the third marble asks for. They stay until it is reached, so the pill keeps its width.
+    const { attempt, runtime: { moves } } = this;
+    const aim = open && moves === undefined && attempt.best && !attempt.reached && !attempt.hinted ? attempt.target! : 0;
+    // A lone finish shows only against the dim dots.
+    const shown = live && (aim > 0 || this.combo.count > 1);
+    if (shown) { this.comboSeen = this.ticks; this.comboCount = this.combo.count; }
+    // A chain that ran out fades from its last count, also when the next one starts; an undone one is gone at once.
+    if (!this.combo.count) this.comboSeen = -Infinity;
+    const count = shown || aim ? this.combo.count : this.ticks - this.comboSeen < App.COMBO_FADE_TICKS * this.speed ? this.comboCount : 0;
+    const dots = aim || count > 1 ? `${count}/${Math.max(count, aim)}` : undefined;
+    const { dataset, style } = this.load;
+    if (dots !== undefined && !shown) dataset['ended'] = aim ? 'aim' : 'gone'; else delete dataset['ended'];
+    if (dots === dataset['combo']) return;
+    delete dataset['combo'];
+    delete dataset['more'];
+    if (!dots) return;
+    dataset['combo'] = dots;
+    if (count > 5) dataset['more'] = `x${count}`;
+    style.setProperty('--combo', String(count));
+    style.setProperty('--combo-aim', String(Math.max(count, aim)));
   }
 
   private feedback(events: readonly Feedback[]): void {
-    this.attempt.observe(this.runtime.measure);
+    this.observe();
     // Fast forward triples the event rate, so the small per-marble sounds rest and only the payoffs play.
     const quiet = this.speed > 1;
     if (events.length) this.redraw = true;
@@ -627,8 +648,8 @@ export class App {
     sfx.unlock();
     if (!this.runtime.undo()) return;
     this.helped = true;
-    this.attempt.observe(this.runtime.measure);
     this.combo.clear();
+    this.observe();
     sfx.cancel();
     this.redraw = true;
     window.clearTimeout(this.winTimer);
@@ -651,7 +672,7 @@ export class App {
       const level = this.levels[this.boardIndex];
       if (!level) return;
       this.winFresh = !isCompleted(level.id);
-      this.gold = this.attempt.gold(parFor(level.id));
+      this.gold = this.attempt.gold;
       markCompleted(level.id, this.gold);
       const stop = this.campaignStop();
       if (this.winFresh && stop?.status === 'built') this.unbuilt = stop.index;
@@ -838,7 +859,7 @@ export class App {
     const island = worldLocation(project?.chapter ?? stop?.chapter ?? 0).name;
     const build = !demoEntry && !!stop && this.unbuilt === stop.index;
     this.win.fill({
-      gold: this.gold, hinted: this.attempt.hinted, measure: this.attempt.peak, par: parFor(level.id), limit: this.runtime.measureLimit,
+      gold: this.gold, hinted: this.attempt.hinted, best: this.attempt.best, target: this.attempt.target, moves: this.runtime.moves !== undefined,
       place: project ? island : stop ? t(`${island} · Stop ${stop.local + 1}`, `${island} · Étape ${stop.local + 1}`) : level.title,
       pips: stop?.levels.map((entry) => ({ kind: entry.kind, done: isCompleted(entry.id), fresh: this.winFresh && entry.id === level.id })) ?? [],
       build,

@@ -1,3 +1,9 @@
+/**
+ * How long a chain waits for the next finish, in simulation seconds. Funnel Sort boxes finish a median 0.8 s apart, so a
+ * longer window would chain every calm win; lorries take several seconds each.
+ */
+export const CHAIN_SECONDS = { funnel: 0.7, loop: 4 } as const;
+
 /** Finishes that follow each other closely, for the counter pill and the pitch of the finish. Presentation only: rules never see it. */
 export class Combo {
   /** Finishes in the current streak. The first one only opens the window. */

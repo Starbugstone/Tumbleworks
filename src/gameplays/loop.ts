@@ -1,9 +1,9 @@
 import { t } from '../i18n';
 import type { Feedback, GameRuntime, GameServices } from '../engine/contracts';
+import { CHAIN_SECONDS } from '../rewards/combo';
 import { DECK_TOP, TRUCK } from '../loop/layout';
 import { LoopMachine, type TruckLoad } from '../loop/machine';
 import { hintLoop } from '../loop/solver';
-import { loadOf } from '../rewards/gold';
 import type { LoopBoardDef } from '../loop/types';
 import { marbleName } from '../view/art';
 import { LoopScene } from '../view/loop-scene';
@@ -27,9 +27,7 @@ export class LoopRuntime implements GameRuntime {
   get status() { return this.machine.rules.status; }
   get busy() { return this.machine.transferring; }
   get canUndo() { return this.machine.canUndo; }
-  get measure() { return loadOf(this.machine.rules.occupancy, this.board.loopCapacity, this.machine.rules.pending); }
-  get measureLimit() { return this.board.loopCapacity; }
-  readonly comboWindow = 4;
+  readonly comboWindow = CHAIN_SECONDS.loop;
   get counter() {
     return { label: t('Loop', 'Circuit'), value: `${this.machine.rules.occupancy}/${this.board.loopCapacity}`, full: this.machine.rules.free <= 0 };
   }
