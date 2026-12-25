@@ -79,8 +79,9 @@ interface Stretch { readonly color: Color | null; readonly units: number }
 interface Lorry { readonly chip: boolean; readonly capacity: number; readonly latchColor: Color | null; readonly latchLane: number | null; readonly linkLane: number | null; readonly truck: number; readonly finalColor: Color; readonly stretches: readonly Stretch[]; readonly state: 'pouring' | 'waiting' | null }
 interface CardView { readonly element: HTMLElement; readonly cab: HTMLElement; readonly rail: HTMLElement; readonly numbers: HTMLElement; signature: string; truckKey: string }
 export interface RosterPick { readonly lane: number; readonly kind: 'now' | 'waiting' | 'more' }
-const CHEVRONS = 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 12"><path fill="none" stroke="${INK}" stroke-width="2" d="M2 2l4 4-4 4M6.5 2l4 4-4 4"/></svg>`);
-const PAUSE = 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 12"><path fill="${INK}" d="M2.5 1.5h2.5v9H2.5zM7 1.5h2.5v9H7z"/></svg>`);
+/** Ivory with a dark edge, so both marks read on the dark free room and on a cargo colour alike. */
+const CHEVRONS = 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 12"><g fill="none" stroke="${INK}" stroke-width="4"><path d="M2 2l4 4-4 4M6.5 2l4 4-4 4"/></g><path fill="none" stroke="#fff4d9" stroke-width="2" d="M2 2l4 4-4 4M6.5 2l4 4-4 4"/></svg>`);
+const PAUSE = 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 12"><path fill="#fff4d9" stroke="${INK}" d="M2.5 1.5h2.5v9H2.5zM7 1.5h2.5v9H7z"/></svg>`);
 
 /** The lorry cards under the toy: one row per lane, each lorry a card heading left with the next one following it. */
 export class LoopRoster {
