@@ -2,25 +2,33 @@
 
 ## Drawing cost of the arcade boards — 25 December 2026
 
-Processor time the software renderer spends on one identical frozen frame at 375×690, ratio 1, finishing pass off. It is
-read from the GPU process, eight rounds of five frames in turn, because the clock was useless on a shared machine.
-Means in ms; a phone's GPU weighs these costs differently.
+The arcade update (08ef8af) was slower than `main` (51d5653) on the busiest Funnel Sort board. The toy's body fills 37% of
+that screen, 23% before, in the most expensive material on it; without the body both versions took the same time. Now:
 
-| Board | `main` 51d5653 | Arcade update 08ef8af | With the changes below |
-| --- | --- | --- | --- |
-| `board-89` | 1348 | 1593 | 1393 |
-| `tube-32` | 826 | 1416 | 1129 |
+- the fused bodies are lit the plain way (`GROUND_LIGHT` in `src/engine/candy.ts`): one lamp with its shadow and highlight,
+  the sky, and a formula fitted to the studio (`STUDIO_LIGHT`), in place of three's physical model;
+- clear plastic no longer reads the studio environment;
+- the body is drawn after the pieces standing on it and the island table last, so hidden parts are never painted.
 
-`loop-61`, measured over four rounds before the glass change: 1365, 1390 and 1342.
+`performance.spec.ts`, `board-89` ×1, typical tick and draw in ms. Both versions were served by Vite from their own checkout,
+run in turn behind the spec's idle wait; a run counts only if the host is still at least 70% idle in the six seconds after it.
 
-The wide plum deck took about 40% of a Tube Sort frame, half of that for two reads of the studio environment on every
-pixel. The fused bodies now light themselves from a formula fitted to that studio (`STUDIO_LIGHT`), clear plastic no
-longer reads the environment, and the island table is drawn after the toy, so hidden parts are never painted. Against
-the arcade update no pixel moves by more than 11 of 255 on `board-89`, `loop-61` and `tube-32`, and half do not change.
+| Version | Counted runs | Median |
+| --- | --- | --- |
+| `main` beside 42d4408 | 24.9, 22.4 | 23.7 |
+| 42d4408, before the plain light | 19.6, 28.2, 30.6, 31.9 | 29.4 |
+| `main` beside 400624c | 27.0, 28.9, 27.9, 17.7, 33.0 | 27.9 |
+| 400624c, with all of the above | 36.4, 19.3, 22.7, 28.9 | 25.8 |
 
-Not established: `performance.spec.ts` did not pass on this machine, whose load stayed near 20 on 8 cores. Its frame-count
-checks failed there, and `board-89` was over its tick-and-draw limit in one run and between 19.9 and 21.8 ms (limit 21)
-in three others, against 21.3 and 23.8 for `main` beside them. Physical-phone frame times are not measured.
+The spread is wide, so this shows no slowdown left, not a gain. `main` itself passed the recorded limit of 21 in only one of
+its seven counted runs: today's host is slower than the one the limit was recorded on. The limit is unchanged.
+
+Fastest of 28 identical moving frames in the software renderer at 412×839, ratio 1, `main` / 42d4408 / 400624c:
+`board-89` 271 / 263 / 263 ms, `loop-61` 219 / 224 / 225, `tube-32` 150 / 194 / 174. Tube Sort still costs about 15% more
+than `main`, because its rack is larger on screen; it remains the cheapest of the three and is not redrawn at rest.
+Against 42d4408, 99% of pixels move by at most 4 of 255 on `board-89` and `tube-32`.
+
+Tried and left out: a coarser sphere for marble shadows, which did not help. Physical-phone frame times are not measured.
 
 ## Preprod target and the ad preview — 24 December 2026
 
