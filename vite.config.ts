@@ -1,5 +1,6 @@
 import { defineConfig } from 'vitest/config';
 import { rapierInlineGzip } from './scripts/rapier-inline-gzip';
+import { registeredBoards } from './scripts/registered-boards';
 
 // Films ship with authored motion. The earlier mechanical certificates remain
 // runnable research, including fixtures that require local archived receipts.
@@ -17,7 +18,7 @@ const shippingWorldTests = [
 const research = process.env.TW_VILLAGE_RESEARCH === '1';
 
 export default defineConfig({
-  plugins: [rapierInlineGzip(), {
+  plugins: [rapierInlineGzip(), registeredBoards(), {
     name: 'demo-landing-page',
     enforce: 'post',
     configureServer(server) {
