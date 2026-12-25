@@ -8,6 +8,9 @@ const hex = (color: number): string => `#${color.toString(16).padStart(6, '0')}`
 /** Marbles flown in after one visit: a round earns nine at most, and more than that only blurs. */
 const MOST_FLYING = 9;
 
+/** How full the glass looks, from 0 to 1. */
+export const jarFill = (gold: number): number => gold <= 0 ? 0 : Math.min(1, 0.2 + 0.8 * Math.sqrt(gold / TRIMS.at(-1)!.at));
+
 /** The marble jar on the village map, and the sheet of machine trims it opens. */
 export class MarbleJar {
   readonly button = document.createElement('button');
@@ -67,11 +70,11 @@ export class MarbleJar {
     for (const marble of this.button.querySelectorAll('.jar-marble')) marble.remove();
   }
 
-  /** The glass fills from the last trim opened to the next. */
+  /** The glass only ever fills: quickly at first, to the brim at the last trim. The sheet shows the way to the next one. */
   private write(gold: number): void {
-    const next = nextTrim(gold), from = TRIMS.filter((entry) => entry.at <= gold).at(-1)!.at;
+    const next = nextTrim(gold);
     this.count.textContent = String(gold);
-    this.button.style.setProperty('--full', String(next ? Math.max(0.08, (gold - from) / (next.at - from)) : 1));
+    this.button.style.setProperty('--full', String(jarFill(gold)));
     this.button.setAttribute('aria-label', t(`Marble jar, ${gold} gold marbles`, `Bocal à billes, ${gold} billes d’or`)
       + (next ? t(`, next finish at ${next.at}`, `, prochaine finition à ${next.at}`) : ''));
   }

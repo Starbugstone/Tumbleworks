@@ -1,5 +1,6 @@
 import { afterEach, expect, it } from 'vitest';
 import { dressMachine, nextTrim, TRIMS, trimFor } from '../../src/rewards/trims';
+import { jarFill } from '../../src/rewards/jar';
 import { chooseTrim, chosenTrim, goldTotal, markCompleted } from '../../src/progress';
 import { PLAY_ORDER } from '../../src/campaign';
 import { ARCADE } from '../../src/view/arcade';
@@ -45,4 +46,10 @@ it('keeps every rim paler than any coloured marble, so a rim never reads as carg
   const cargo = Object.entries(COLORS).filter(([name]) => name !== 'white').map(([, { base }]) => luminance(parseInt(base.slice(1), 16)));
   const brightest = Math.max(...cargo);
   for (const trim of TRIMS) expect(luminance(trim.rim), trim.id).toBeGreaterThan(brightest + 0.05);
+});
+
+it('never empties the jar when a trim opens', () => {
+  expect(jarFill(0)).toBe(0);
+  for (let gold = 1; gold <= 720; gold++) expect(jarFill(gold), String(gold)).toBeGreaterThan(jarFill(gold - 1));
+  expect(jarFill(720)).toBe(1);
 });
