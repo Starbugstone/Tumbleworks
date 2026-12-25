@@ -52,7 +52,7 @@ export class ConveyorRuntime implements GameRuntime {
     const tapped = Number(target.slice(6));
     const action = columnTap(this.machine.rules, tapped);
     const result = this.machine.tap(action);
-    if (result.ok) return [{ type: 'move' }];
+    if (result.ok) { this.view.tapped(result.packets.map(({ id }) => id)); return [{ type: 'move' }]; }
     // A padlocked shelf crate answers with its own shake and strap flash; words stay out of the way.
     this.view.refuse(tapped);
     return [{ type: 'blocked' }];
