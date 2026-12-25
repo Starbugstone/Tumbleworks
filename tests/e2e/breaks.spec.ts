@@ -7,6 +7,8 @@ import { openMenuSettings } from '../fixtures/picker';
 import { DESKTOP } from '../fixtures/viewports';
 
 type GameWindow = Window & { tumbleworks: { app: App } };
+// Several whole stops are played by touch: over two minutes each on an ordinary runner, twice that on a slow one.
+test.describe.configure({ timeout: 480_000 });
 // Layout is in CSS pixels, so the software renderer need not draw 2.6 device pixels for each.
 test.use({ deviceScaleFactor: 1 });
 const PROGRESS = 'tumbleworks.progress.v1';

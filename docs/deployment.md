@@ -23,7 +23,7 @@ Every job in `ci.yml` gates deployment.
 | `game` | `npm ci`, typecheck, lint, shipping unit tests including puzzle physics/scripted witnesses and cinematic films, build with its first-download budget |
 | `browser` | Sixteen real-touch and rendering checks, using the Compose game server and pinned Playwright image with two workers |
 | `rewards` | The win sheet, finish chains, gold marbles, marble jar, piece payoffs and drags in the running game |
-| `breaks` | The [ad preview](breaks.md) in the running game: every answer, withdrawal, other tab, failure and moment |
+| `breaks` | The [ad preview](breaks.md) in the running game: every answer, withdrawal, other tab, failure and moment; three machines share its tests |
 | `hosting` | The controller's own tests, the preprod installation and branch gate, then `tests/o2switch/site-test.sh` |
 
 `site-test.sh` builds the commit with the real controller and the settings below, and serves the release with Apache. It checks the cache headers, the 404 and 403 rules, the HTTPS redirect and certificate renewal, then runs `tests/e2e/smoke.spec.ts` in Chromium: the page boots, the board draws and a real tap reaches the game. `tests/e2e/breaks-release.spec.ts` then finishes a construction stop under both host names: the [ad preview](breaks.md) appears on preprod only, and no request leaves the game.
