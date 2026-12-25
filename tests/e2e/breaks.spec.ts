@@ -399,7 +399,8 @@ test('a reload between the third win and Build keeps the win and the building, a
   await page.waitForTimeout(3000);
   expect([await offers(page), await panel(page).count()], 'restoring a stop is not finishing one').toEqual([0, 0]);
   await expect(page.locator('.map-stop[data-status="built"]')).toHaveCount(4);
-  expect((await saved(page)).progress).toEqual({ ...before, poured: expect.any(Number) });
+  // Only the bookmark moves on, to the first level still to play.
+  expect((await saved(page)).progress).toEqual({ ...before, current: CAMPAIGN[12]!.id, poured: expect.any(Number) });
   // The next stop offers as usual, once.
   await nextStop(page, 14);
   await expect(panel(page)).toBeVisible({ timeout: 60_000 });
@@ -416,9 +417,10 @@ test('an island’s last stop goes to its film without an offer after a double t
   const completed = CAMPAIGN.slice(0, 30).map(level => level.id);
   expect((await saved(page)).progress.completed).toEqual(completed);
   await page.reload();
-  await settled(page).catch(() => undefined); // the film may already be on
   await countOffers(page);
-  await expect.poll(async () => (await app(page)).screen, { timeout: 60_000 }).toBe('film');
+  // The film is the first screen; waiting for the map would only find it once the film is over.
+  await expect(page.locator('#boot')).toBeHidden({ timeout: 120_000 });
+  expect((await app(page)).screen).toBe('film');
   await page.waitForTimeout(4000);
   expect(await offers(page)).toBe(0);
   expect((await saved(page)).progress.completed).toEqual(completed);
