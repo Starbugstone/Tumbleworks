@@ -46,14 +46,17 @@ test('Funnel Sort accepts every crate before animation, keeps the overflow in th
       if (snapshot.status === 'won' && !snapshot.busy) break;
     }
     app.advance(0);
-    return { state: app.debugState(), backlog, most };
+    const state = app.debugState();
+    // The win card takes the footer's place 1.25 real seconds after the win, which a click from outside can miss on a busy machine.
+    document.querySelector<HTMLButtonElement>('#restart')!.click();
+    return { state, backlog, most };
   });
   expect(run.backlog).toBe(true);
   expect(run.most).toBeLessThanOrEqual(15);
   expect(run.state).toMatchObject({ status: 'won', funnel: 0, occupancy: 0, recoveries: { nudges: 0, teleports: 0, bounces: 0 } });
 
   // Green before red fills the belt with two colours no dock wants: a real jam, with the rest still in the funnel.
-  await page.getByRole('button', { name: 'Restart', exact: true }).click();
+  expect(await state()).toMatchObject({ levelId: 'board-1', tick: 0, status: 'playing' });
   await tap('supply0'); await tap('supply1');
   await advance(25 * 60);
   expect(await state()).toMatchObject({ status: 'jammed', busy: false, occupancy: 15, funnel: 3, recoveries: { nudges: 0, teleports: 0, bounces: 0 } });
