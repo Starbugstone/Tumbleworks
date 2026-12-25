@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { STUDIO_LIGHT } from './studio';
+import { BODY_ROUGHNESS, STUDIO_LIGHT } from './studio';
 
 /**
  * Moulded-toy shading, shared by every plastic on a board. Three things a flat lit colour lacks:
@@ -37,15 +37,40 @@ const RIM = /* glsl */`
   float candyRim = pow(1.0 - saturate(dot(normalize(vViewPosition), normal)), 3.0);
   outgoingLight = mix(outgoingLight, vec3(0.024, 0.031, 0.047), smoothstep(0.22, 0.62, candyRim) * 0.76);`;
 
-/** Three's own environment terms, with the studio's formula in place of its two texture reads. */
+/**
+ * The light on a fixed body. It fills more of the screen than anything else, so its matte, metal-free plastic is lit the
+ * plain way: the lamp with its shadow and one highlight, the sky, and the studio from its formula, in place of three's
+ * full physical model. It takes the place of everything from the roughness to the end of the lights.
+ */
 const GROUND_LIGHT = /* glsl */`
+  vec3 normal = normalize( vNormal );
+  vec3 candyEye = normalize( vViewPosition );
+  float candyGain = 0.04 + 0.35 * pow( 1.0 - saturate( dot( normal, candyEye ) ), 5.0 );
+  vec3 candySoft = vec3( 0.0 );
+  #if NUM_HEMI_LIGHTS > 0
+    candySoft += RECIPROCAL_PI * getHemisphereLightIrradiance( hemisphereLights[ 0 ], normal );
+  #endif
   #ifdef USE_ENVMAP
-    iblIrradiance += PI * envMapIntensity * studioSoft( transformNormalByInverseViewMatrix( geometryNormal, viewMatrix ) );
-    vec3 candyBack = normalize( mix( reflect( - geometryViewDir, geometryNormal ), geometryNormal, pow4( material.roughness ) ) );
-    radiance += envMapIntensity * studioGlow( transformDirectionByInverseViewMatrix( candyBack, viewMatrix ) );
+    candySoft += envMapIntensity * studioSoft( transformNormalByInverseViewMatrix( normal, viewMatrix ) );
+    reflectedLight.indirectSpecular = envMapIntensity * candyGain * studioGlow( transformDirectionByInverseViewMatrix( reflect( - candyEye, normal ), viewMatrix ) );
+  #endif
+  reflectedLight.indirectDiffuse = diffuseColor.rgb * 0.95 * candySoft;
+  #if NUM_DIR_LIGHTS > 0
+    vec3 candyLamp = directionalLights[ 0 ].direction;
+    vec3 candyLit = saturate( dot( normal, candyLamp ) ) * directionalLights[ 0 ].color;
+    #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+      DirectionalLightShadow candyShadow = directionalLightShadows[ 0 ];
+      if ( receiveShadow ) candyLit *= getShadow( directionalShadowMap[ 0 ], candyShadow.shadowMapSize, candyShadow.shadowIntensity, candyShadow.shadowBias, candyShadow.shadowRadius, vDirectionalShadowCoord[ 0 ] );
+    #endif
+    // The highlight of a surface of BODY_ROUGHNESS.
+    float candyNear = saturate( dot( normal, normalize( candyLamp + candyEye ) ) );
+    float candySpread = 1.0 - candyNear * candyNear * ${(1 - BODY_ROUGHNESS ** 4).toFixed(4)};
+    reflectedLight.directDiffuse = diffuseColor.rgb * 0.95 * RECIPROCAL_PI * candyLit;
+    reflectedLight.directSpecular = candyLit * ${(0.04 * 0.25 / Math.PI * BODY_ROUGHNESS ** 4).toFixed(6)} / ( candySpread * candySpread );
   #endif`;
+const LIT = /#include <roughnessmap_fragment>[\s\S]*#include <lights_fragment_end>/;
 
-/** Gives a standard material the toy shading. `ground` also takes the baked floor shading and the cheap studio light: fixed bodies only. */
+/** Gives a standard material the toy shading. `ground` also takes the baked floor shading and the plain light: fixed bodies of BODY_ROUGHNESS only. */
 export function candy<T extends THREE.MeshStandardMaterial>(material: T, ground = false): T {
   if (ground) material.defines = { ...material.defines, CANDY_GROUND: '' };
   material.onBeforeCompile = (shader) => {
@@ -59,7 +84,7 @@ export function candy<T extends THREE.MeshStandardMaterial>(material: T, ground 
       .replace('#include <color_fragment>', `#include <color_fragment>\n${SHADE}`)
       .replace('#include <opaque_fragment>', `${RIM}\n#include <opaque_fragment>`);
     if (ground) shader.fragmentShader = shader.fragmentShader
-      .replace('void main() {', `${STUDIO_LIGHT}\nvoid main() {`).replace('#include <lights_fragment_maps>', GROUND_LIGHT);
+      .replace('void main() {', `${STUDIO_LIGHT}\nvoid main() {`).replace(LIT, GROUND_LIGHT);
   };
   material.customProgramCacheKey = () => (ground ? 'candy-ground' : 'candy');
   return material;

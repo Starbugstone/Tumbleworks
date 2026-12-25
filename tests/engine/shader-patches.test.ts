@@ -12,14 +12,14 @@ function patched(material: THREE.Material): { vertex: string; fragment: string }
 const MAPS = '#include <lights_fragment_maps>';
 
 describe('shader patches still take hold in the installed three', () => {
-  it('a fixed body takes the studio formula instead of the environment reads', () => {
+  it('a fixed body takes the plain light instead of the physical model', () => {
     const { vertex, fragment } = patched(candy(new THREE.MeshStandardMaterial(), true));
     expect(THREE.ShaderLib.physical.fragmentShader).toContain(MAPS);
-    expect(fragment).not.toContain(MAPS);
-    for (const part of ['vec3 studioSoft(', 'vec3 studioGlow(', 'iblIrradiance += PI', 'radiance += envMapIntensity', 'candyFacing', 'candyRim']) expect(fragment).toContain(part);
+    for (const gone of [MAPS, '#include <lights_physical_fragment>', '#include <lights_fragment_begin>', '#include <normal_fragment_begin>']) expect(fragment).not.toContain(gone);
+    for (const part of ['vec3 studioSoft(', 'vec3 studioGlow(', 'getShadow(', '#include <aomap_fragment>', 'candyFacing', 'candyRim']) expect(fragment).toContain(part);
     // Declared before it is used, and only where there is an environment to stand in for.
     expect(fragment.indexOf('vec3 studioGlow(')).toBeLessThan(fragment.indexOf('void main() {'));
-    expect(fragment.slice(0, fragment.indexOf('iblIrradiance += PI')).trimEnd().endsWith('#ifdef USE_ENVMAP')).toBe(true);
+    expect(fragment.slice(0, fragment.indexOf('candySoft += envMapIntensity')).trimEnd().endsWith('#ifdef USE_ENVMAP')).toBe(true);
     expect(vertex).toContain('vCandyUp = normalize');
   });
   it('a moving piece keeps the real environment', () => {

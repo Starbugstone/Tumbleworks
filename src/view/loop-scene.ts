@@ -20,7 +20,7 @@ import type { LoopMachine, LoopMachineEvent, UnitPose } from '../loop/machine';
 import { CrownTrack, DECK_TOP, LOOP, MARBLE_RADIUS, RoundedTrack, trackBounds, TRUCK, TUB, TICK_SECONDS, STREAM, laneSpacing } from '../loop/layout';
 import type { Color } from '../sim/types';
 import { COLORS, decal } from './art';
-import { ARCADE, ArcadeYard, bodyPlastic, fuse, hull, tinted } from './arcade';
+import { ARCADE, ArcadeYard, toyBody, hull, tinted } from './arcade';
 
 const CAMERA_DIRECTION = new THREE.Vector3(0, 0.84, 0.54).normalize();
 const PLATFORM = ARCADE.deck;
@@ -189,9 +189,7 @@ export class LoopScene {
         color: truck.finalColor };
     }), DECK_TOP+.045, this.decals);
     this.level.add(this.dispatch);
-    const base = new THREE.Mesh(fuse(parts), bodyPlastic());
-    base.castShadow = true;
-    base.receiveShadow = true;
+    const base = toyBody(parts);
     this.level.add(base);
     bakeOcclusion(this.stage.renderer, [base], { minX: -halfWidth - 0.4, maxX: halfWidth + 0.4, minZ: back - 0.4, maxZ: edge + 0.4 });
   }

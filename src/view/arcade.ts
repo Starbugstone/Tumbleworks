@@ -45,6 +45,14 @@ export function fuse(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
 export const bodyPlastic = (): THREE.MeshStandardMaterial =>
   candy(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: BODY_ROUGHNESS, metalness: 0, envMapIntensity: 1.5 }), true);
 
+/** The toy's fixed body. It is drawn after every solid piece that stands on it and before the table, so what they hide is never painted. */
+export function toyBody(parts: THREE.BufferGeometry[]): THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial> {
+  const body = new THREE.Mesh(fuse(parts), bodyPlastic());
+  body.renderOrder = 2;
+  body.castShadow = body.receiveShadow = true;
+  return body;
+}
+
 /** A slab with round corners and a rolled edge, its top face at `top`. */
 export function plate(halfWidth: number, halfDepth: number, top: number, height: number, corner: number, bevel: number, hex: number, centerZ = 0): THREE.BufferGeometry {
   const outline = new THREE.Shape();

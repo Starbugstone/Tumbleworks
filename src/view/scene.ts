@@ -25,7 +25,7 @@ import { BOX, CRATE, FUNNEL, funnelFaces, funnelHalfWidth, MARBLE_RADIUS, RACEWA
 import { shelfMarks, type ShelfMarks } from '../sim/shelf-marks';
 import type { Color } from '../sim/types';
 import { COLORS, containerHex, decal } from './art';
-import { ARCADE, ArcadeYard, bodyPlastic, fuse, plate, roundRect, hull, tinted } from './arcade';
+import { ARCADE, ArcadeYard, toyBody, plate, roundRect, hull, tinted } from './arcade';
 
 const DECK_TOP = RACEWAY.floorY;
 const RIM_TOP = RACEWAY.floorY + RACEWAY.wallHeight;
@@ -301,9 +301,7 @@ export class MachineScene {
       parts.push(plate(BOX.halfWidth + .095, depth + .09, -.02, .3, .34, .03, ARCADE.shell, mid).translate(x, 0, 0));
       parts.push(plate(BOX.halfWidth + .03, depth + .025, .01, .12, .27, .02, CHANNEL, mid).translate(x, 0, 0));
     }
-    const body = new THREE.Mesh(fuse(parts), bodyPlastic());
-    body.castShadow = true;
-    body.receiveShadow = true;
+    const body = toyBody(parts);
     this.level.add(body);
     const halfWidth = Math.max(half + .5, width) + .4;
     bakeOcclusion(this.stage.renderer, [body], { minX: -halfWidth, maxX: halfWidth, minZ: line.top.z - .6, maxZ: frontZ + .4 });

@@ -7,7 +7,7 @@ import { Sparks } from '../engine/sparks';
 import { Spring } from '../engine/arrival';
 import { workshopGlass } from '../engine/glass';
 import { COLORS, containerSymbolTexture, decal } from './art';
-import { ARCADE, ArcadeYard, bodyPlastic, fuse, hull, plate, tinted } from './arcade';
+import { ARCADE, ArcadeYard, toyBody, fuse, hull, plate, tinted } from './arcade';
 import type { Color } from '../sim/types';
 import { FIXED_SECONDS } from '../engine/physics';
 import { BoardView } from '../engine/board-view';
@@ -108,11 +108,8 @@ export class TubeView extends BoardView {
       parts.push(tinted(new THREE.CylinderGeometry(foot, foot + 0.05, 0.34, 32).translate(at.x, 0.58, at.z), WELL),
         tinted(new THREE.TorusGeometry(foot + 0.05, 0.055, 6, 32).rotateX(Math.PI / 2).translate(at.x, RACK_DECK + 0.07, at.z), ARCADE.rim));
     });
-    const plastic = bodyPlastic();
-    const machine = new THREE.Mesh(fuse(parts), plastic);
+    const machine = toyBody(parts), plastic = machine.material;
     machine.name = 'tube-rack';
-    machine.castShadow = true;
-    machine.receiveShadow = true;
     this.board.add(machine);
     bakeOcclusion(services.stage.renderer, [machine], { minX: -halfWidth - .5, maxX: halfWidth + .5, minZ: back - .4, maxZ: front + .4 });
     // The scene owns the worktop and the landscape beyond it.
