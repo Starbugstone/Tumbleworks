@@ -1,4 +1,4 @@
-import {reflected} from './axle-solid';
+import {reflected} from './reflected';
 import { captiveFrameParts, captiveLeafParts, captiveLeadingSleeveGeometry } from './captive-leaf-parts';
 import * as THREE from 'three';
 import { openFollowerGeometry } from './open-lock-parts';

@@ -1,4 +1,5 @@
 import { defineConfig } from 'vitest/config';
+import { noShippedResearch } from './scripts/no-shipped-research';
 import { rapierInlineGzip } from './scripts/rapier-inline-gzip';
 
 // Films ship with authored motion. The earlier mechanical certificates remain
@@ -17,7 +18,7 @@ const shippingWorldTests = [
 const research = process.env.TW_VILLAGE_RESEARCH === '1';
 
 export default defineConfig({
-  plugins: [rapierInlineGzip(), {
+  plugins: [rapierInlineGzip(), noShippedResearch(), {
     name: 'demo-landing-page',
     enforce: 'post',
     configureServer(server) {
@@ -60,6 +61,7 @@ export default defineConfig({
       ...shippingWorldTests,
     ],
     exclude: research ? shippingWorldTests : [],
+    setupFiles: research ? ['src/view/village-research-kit.ts'] : [],
     maxWorkers: 2,
   },
 });
