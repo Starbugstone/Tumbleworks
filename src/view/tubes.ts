@@ -186,7 +186,7 @@ export class TubeView extends BoardView {
         const frame = new THREE.Mesh(new RoundedBoxGeometry(0.74, 0.74, 0.08, 3, 0.08), plaqueFrame);
         frame.position.z = -0.03;
         const plate = new THREE.Mesh(new RoundedBoxGeometry(0.62, 0.62, 0.12, 3, 0.06), plaquePlate);
-        const mark = new THREE.Mesh(new THREE.PlaneGeometry(0.54, 0.54), this.badgeMaterials.get(color)!);
+        const mark = new THREE.Mesh(new THREE.PlaneGeometry(0.54, 0.54), this.railMaterials.get(color)!);
         // The mark lies on the plate's face and the whole plaque leans toward the camera; a tilted mark alone sank into the plate.
         mark.position.z = 0.07;
         group.add(frame, plate, mark);
@@ -203,7 +203,7 @@ export class TubeView extends BoardView {
       }
       if (container.role === 'capped') {
         const color = container.opensOn;
-        const badge = new THREE.Mesh(new THREE.PlaneGeometry(0.94, 0.94), this.badgeMaterials.get(color)!);
+        const badge = new THREE.Mesh(new THREE.PlaneGeometry(0.94, 0.94), this.railMaterials.get(color)!);
         badge.rotation.x = -Math.PI / 2;
         const cap = new THREE.Group();
         const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.79, 0.79, 0.2, 32), toyMaterial(0x3b4069));

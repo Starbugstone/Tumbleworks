@@ -1,5 +1,27 @@
 # Verification
 
+## Drawing cost of the arcade boards — 25 December 2026
+
+Processor time the software renderer spends on one identical frozen frame at 375×690, ratio 1, finishing pass off. It is
+read from the GPU process, eight rounds of five frames in turn, because the clock was useless on a shared machine.
+Means in ms; a phone's GPU weighs these costs differently.
+
+| Board | `main` 51d5653 | Arcade update 08ef8af | With the changes below |
+| --- | --- | --- | --- |
+| `board-89` | 1348 | 1593 | 1393 |
+| `tube-32` | 826 | 1416 | 1129 |
+
+`loop-61`, measured over four rounds before the glass change: 1365, 1390 and 1342.
+
+The wide plum deck took about 40% of a Tube Sort frame, half of that for two reads of the studio environment on every
+pixel. The fused bodies now light themselves from a formula fitted to that studio (`STUDIO_LIGHT`), clear plastic no
+longer reads the environment, and the island table is drawn after the toy, so hidden parts are never painted. Against
+the arcade update no pixel moves by more than 11 of 255 on `board-89`, `loop-61` and `tube-32`, and half do not change.
+
+Not established: `performance.spec.ts` did not pass on this machine, whose load stayed near 20 on 8 cores. Its frame-count
+checks failed there, and `board-89` was over its tick-and-draw limit in one run and between 19.9 and 21.8 ms (limit 21)
+in three others, against 21.3 and 23.8 for `main` beside them. Physical-phone frame times are not measured.
+
 ## Preprod target and the ad preview — 24 December 2026
 
 The [ad preview](breaks.md) was played with real touches at 375×690 in Chromium, from the map through a stop's last

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { candy } from '../engine/candy';
+import { BODY_ROUGHNESS } from '../engine/studio';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Point3 } from '../engine/physics';
 import { boardBackdrop } from './yard-backdrop';
@@ -42,7 +43,7 @@ export function fuse(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
 }
 /** The one glossy plastic every fused toy body is moulded in; its colours come from the parts. */
 export const bodyPlastic = (): THREE.MeshStandardMaterial =>
-  candy(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.43, metalness: 0, envMapIntensity: 1.5 }), true);
+  candy(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: BODY_ROUGHNESS, metalness: 0, envMapIntensity: 1.5 }), true);
 
 /** A slab with round corners and a rolled edge, its top face at `top`. */
 export function plate(halfWidth: number, halfDepth: number, top: number, height: number, corner: number, bevel: number, hex: number, centerZ = 0): THREE.BufferGeometry {

@@ -133,3 +133,37 @@ test('a resting Tube Sort board is not redrawn until something moves', async ({ 
   expect(draws.selected, 'a tap is drawn on the next frame').toBe(1);
   expect(draws.settled, 'drawing stops again once the board settles').toBe(0);
 });
+
+test('the decks’ formula for the studio light still matches the studio', async ({ page }) => {
+  await open(page, last('tube'));
+  const worst = await page.evaluate(async () => {
+    const from = (path: string): Promise<unknown> => import(/* @vite-ignore */ path);
+    const THREE = await from('/node_modules/three/build/three.module.js') as typeof import('three');
+    const { STUDIO_LIGHT, BODY_ROUGHNESS: r } = await from('/src/engine/studio.ts') as typeof import('../../src/engine/studio');
+    const { app } = (window as never as { tumbleworks: { app: { stage: { renderer: import('three').WebGLRenderer }; runtime: { view: { scene: import('three').Scene } } } } }).tumbleworks;
+    const { renderer } = app.stage, env = app.runtime.view.scene.environment!, size = 32;
+    const target = new THREE.WebGLRenderTarget(size, size, { type: THREE.FloatType, depthBuffer: false });
+    // Left half: soft light by normal; right half: reflections by direction. Upper hemisphere; what is read is the difference.
+    const probe = new THREE.ShaderMaterial({
+      uniforms: { env: { value: env }, last: { value: env.mipmaps!.length - 1 } }, depthTest: false,
+      vertexShader: 'varying vec2 at; void main() { at = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: `uniform samplerCube env; uniform float last; varying vec2 at; ${STUDIO_LIGHT}
+        void main() {
+          float turn = fract(at.x * 2.0) * 6.2831853, flat = sqrt(1.0 - at.y * at.y);
+          vec3 to = vec3(flat * cos(turn), at.y, flat * sin(turn));
+          gl_FragColor = vec4(at.x < 0.5 ? textureLod(env, to, last).rgb - studioSoft(to) : textureLod(env, to, last * ${(r * (2 - r)).toFixed(4)}).rgb - studioGlow(to), 1.0);
+        }`.replaceAll('flat', 'side'),
+    });
+    const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), probe), scene = new THREE.Scene();
+    quad.frustumCulled = false; scene.add(quad);
+    renderer.setRenderTarget(target); renderer.render(scene, new THREE.Camera());
+    const pixels = new Float32Array(size * size * 4); renderer.readRenderTargetPixels(target, 0, 0, size, size, pixels); renderer.setRenderTarget(null);
+    const halves = [0, 0];
+    for (let i = 0; i < pixels.length; i++) if (i % 4 < 3) { const half = (i / 4 | 0) % size < size / 2 ? 0 : 1; halves[half] = Math.max(halves[half]!, Math.abs(pixels[i]!)); }
+    return halves;
+  });
+  // Of a soft light up to 1.6 and a reflection up to 4.5, before the scene's own quarter strength.
+  expect(worst[0], 'soft light').toBeLessThan(0.2);
+  expect(worst[1], 'reflections').toBeLessThan(0.55);
+  expect(Math.min(...worst), 'the probe drew something').toBeGreaterThan(0);
+});

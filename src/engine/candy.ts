@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { STUDIO_LIGHT } from './studio';
 
 /**
  * Moulded-toy shading, shared by every plastic on a board. Three things a flat lit colour lacks:
@@ -36,7 +37,15 @@ const RIM = /* glsl */`
   float candyRim = pow(1.0 - saturate(dot(normalize(vViewPosition), normal)), 3.0);
   outgoingLight = mix(outgoingLight, vec3(0.024, 0.031, 0.047), smoothstep(0.22, 0.62, candyRim) * 0.76);`;
 
-/** Gives a standard material the toy shading. `ground` also takes the baked floor shading: fixed bodies only. */
+/** Three's own environment terms, with the studio's formula in place of its two texture reads. */
+const GROUND_LIGHT = /* glsl */`
+  #ifdef USE_ENVMAP
+    iblIrradiance += PI * envMapIntensity * studioSoft( transformNormalByInverseViewMatrix( geometryNormal, viewMatrix ) );
+    vec3 candyBack = normalize( mix( reflect( - geometryViewDir, geometryNormal ), geometryNormal, pow4( material.roughness ) ) );
+    radiance += envMapIntensity * studioGlow( transformDirectionByInverseViewMatrix( candyBack, viewMatrix ) );
+  #endif`;
+
+/** Gives a standard material the toy shading. `ground` also takes the baked floor shading and the cheap studio light: fixed bodies only. */
 export function candy<T extends THREE.MeshStandardMaterial>(material: T, ground = false): T {
   if (ground) material.defines = { ...material.defines, CANDY_GROUND: '' };
   material.onBeforeCompile = (shader) => {
@@ -49,6 +58,8 @@ export function candy<T extends THREE.MeshStandardMaterial>(material: T, ground 
       .replace('#include <common>', '#include <common>\nvarying vec3 vCandyAt;\nvarying vec3 vCandyUp;\nuniform sampler2D uCandyOcclusion;\nuniform vec4 uCandyArea;')
       .replace('#include <color_fragment>', `#include <color_fragment>\n${SHADE}`)
       .replace('#include <opaque_fragment>', `${RIM}\n#include <opaque_fragment>`);
+    if (ground) shader.fragmentShader = shader.fragmentShader
+      .replace('void main() {', `${STUDIO_LIGHT}\nvoid main() {`).replace('#include <lights_fragment_maps>', GROUND_LIGHT);
   };
   material.customProgramCacheKey = () => (ground ? 'candy-ground' : 'candy');
   return material;

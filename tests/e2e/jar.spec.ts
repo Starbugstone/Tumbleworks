@@ -86,3 +86,26 @@ test('marbles the jar has not shown yet pour in once, also after another screen 
   expect(flight).toEqual({ first: 4, again: 4, none: 0 });
   expect((await saved(page)).poured).toBe(16);
 });
+
+test('a new finish glows until the jar is opened, which also puts the marbles still in the air inside', async ({ page }) => {
+  await map(page);
+  await expect.poll(async () => (await saved(page)).poured, { timeout: 30_000 }).toBe(16);
+  const seen = await page.evaluate(() => {
+    const { jar } = (window as unknown as { tumbleworks: { app: { world: { jar: { show(gold: number): void; hide(): void } } } } }).tumbleworks.app.world;
+    const button = document.querySelector<HTMLElement>('.jar')!, glow = () => button.classList.contains('opened');
+    const flying = () => document.querySelectorAll('.jar-marble').length;
+    const first = glow(); // copper, never looked at
+    jar.hide(); jar.show(16); const again = glow();
+    jar.show(20); const before = [flying(), button.textContent];
+    button.click();
+    return { first, again, before, after: [flying(), button.textContent, glow()] };
+  });
+  expect(seen).toEqual({ first: true, again: true, before: [4, '16'], after: [0, '20', false] });
+  expect((await saved(page)).poured).toBe(20);
+  const sheet = page.locator('.jar-sheet');
+  await expect(sheet).toContainText('20 / ');
+  await page.touchscreen.tap(20, 200); // open water, away from the sheet
+  await expect(sheet).toBeHidden();
+  await page.waitForTimeout(1500); // nothing left over lands or lights up
+  await expect(page.locator('.jar')).not.toHaveClass(/opened/);
+});

@@ -181,6 +181,7 @@ export class MachineScene {
   private warmth = 0;
   private readonly coolRim = new THREE.Color(ARCADE.rim);
   private readonly decals = new Map<Color, THREE.MeshBasicMaterial>();
+  private readonly slateDecals = new Map<Color, THREE.MeshBasicMaterial>();
   private previousCrates: ReturnType<Machine['readCrates']> = [];
   private currentCrates: ReturnType<Machine['readCrates']> = [];
   private previousBoxes: ReturnType<Machine['readBoxes']> = [];
@@ -659,7 +660,7 @@ export class MachineScene {
       const group = new THREE.Group();
       const lid = rounded(BOX.halfWidth * 2 - 0.24, 0.08, BOX.halfDepth * 2 - 0.24, slate!, 0.04);
       lid.position.y = BOX.height + 0.09;
-      const badge = decal(color, 0.62, this.decals);
+      const badge = decal(color, 0.62, this.slateDecals, true);
       badge.rotation.x = -Math.PI / 2;
       badge.position.y = BOX.height + 0.14;
       const lock = new THREE.Group();
@@ -674,7 +675,7 @@ export class MachineScene {
       this.boxes.get(`${seal.dock}:0`)?.group.add(group);
       const key = new THREE.Group();
       const tab = rounded(0.6, 0.04, 0.6, slate!, 0.03);
-      const mark = decal(color, 0.48, this.decals);
+      const mark = decal(color, 0.48, this.slateDecals, true);
       mark.rotation.x = -Math.PI / 2;
       mark.position.y = 0.04;
       key.add(tab, mark);
@@ -723,6 +724,7 @@ export class MachineScene {
     this.hopper = this.rim = null;
     this.boxTints.clear();
     this.decals.clear();
+    this.slateDecals.clear();
     for (const target of this.hitTargets) {
       this.scene.remove(target);
       target.geometry.dispose();

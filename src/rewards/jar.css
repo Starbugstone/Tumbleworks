@@ -12,7 +12,9 @@
 .jar-sheet { position:absolute; z-index:5; left:12px; right:12px; bottom:max(12px,env(safe-area-inset-bottom)); max-width:460px; margin:auto; padding:14px 14px 16px; border-radius:24px; pointer-events:auto; color:#4b1f45; background:linear-gradient(168deg,#fffdf6 8%,#fdf1d9 58%,#f3dcb2); box-shadow:inset 0 2px 0 #fff,inset 0 -3px 0 #e2bf83,0 0 0 2px #d9a44a,0 5px 0 2px #8d5a1d,0 14px 30px 4px #1c0b2270; animation:win-rise .16s cubic-bezier(.2,.8,.3,1.25); }
 .jar-sheet h2 { margin:0 44px 0 4px; font:600 20px/36px Fredoka,system-ui,sans-serif; }
 #world .jar-close { position:absolute; top:10px; right:10px; width:44px; height:44px; border:0; border-radius:50%; background:none; color:inherit; font:500 28px/1 Fredoka,system-ui,sans-serif; }
-.jar-sheet p { position:relative; height:22px; margin:6px 2px 12px; overflow:hidden; border-radius:11px; background:#34122f; color:#fff4d9; text-align:center; font:600 13px/22px Fredoka,system-ui,sans-serif; font-variant-numeric:tabular-nums; text-shadow:0 1px 2px #34122f,0 0 3px #34122f; z-index:0; }
+.jar-sheet p { position:relative; height:22px; margin:6px 2px 12px; overflow:hidden; border-radius:11px; background:#34122f; color:#fff4d9; text-align:center; font:600 13px/22px Fredoka,system-ui,sans-serif; font-variant-numeric:tabular-nums; z-index:0; }
+/* On its own dark plate: the count crosses the gold. */
+.jar-sheet p b { display:inline-block; padding:0 9px; border-radius:11px; background:#34122f; font:inherit; }
 .jar-sheet p::before { content:''; position:absolute; z-index:-1; inset:0; width:calc(var(--full)*100%); border-radius:11px; background:linear-gradient(#ffd873,#e59716 60%,#b56c0c); }
 .jar-trims { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
 #world .jar-trims button { display:grid; justify-items:center; gap:6px; min-width:0; padding:9px 2px 8px; border:0; border-radius:15px; color:inherit; background:#fffaf0; box-shadow:inset 0 0 0 1.5px #e5c890; font:600 12px/1.05 Fredoka,system-ui,sans-serif; }

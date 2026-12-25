@@ -132,7 +132,7 @@ export function drawSymbol(ctx: Ctx, color: Color, cx: number, cy: number, r: nu
   ctx.restore();
 }
 
-/** Printed on containers, with a backing for contrast on every plastic color. On a dark rail (`dark`) every mark is solid ivory, never a hollow outline. */
+/** Printed on containers, with a backing for contrast on every plastic color. On a dark rail or plaque (`dark`) every mark is solid ivory, never a hollow outline. */
 export function containerSymbolTexture(color: Color, dark = false): THREE.CanvasTexture {
   return texture(canvas(128, 128, (ctx) => {
     const ink = dark ? '#fff9ee' : cargoInk(color);
@@ -152,11 +152,12 @@ export function crowdMaterial(): THREE.MeshPhysicalMaterial {
 /**
  * A printed pattern badge for containers: readable on every plastic colour and in grayscale. Pass a map
  * to share one material and texture per colour across a scene, instead of one of each per badge.
+ * `dark` is for slate plaques and lids, and needs a map of its own.
  */
-export function decal(color: Color, size = 0.5, shared?: Map<Color, THREE.MeshBasicMaterial>): THREE.Mesh {
+export function decal(color: Color, size = 0.5, shared?: Map<Color, THREE.MeshBasicMaterial>, dark = false): THREE.Mesh {
   let material = shared?.get(color);
   if (!material) {
-    material = new THREE.MeshBasicMaterial({ map: containerSymbolTexture(color), transparent: true, depthWrite: false, toneMapped: false });
+    material = new THREE.MeshBasicMaterial({ map: containerSymbolTexture(color, dark), transparent: true, depthWrite: false, toneMapped: false });
     shared?.set(color, material);
   }
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(size, size), material);

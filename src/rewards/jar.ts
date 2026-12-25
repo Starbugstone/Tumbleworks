@@ -28,6 +28,8 @@ export class MarbleJar {
     this.button.addEventListener('click', () => { sfx.unlock(); sfx.tap(); this.open(this.sheet.hidden !== false); });
     this.sheet.className = 'jar-sheet';
     this.sheet.hidden = true;
+    // A tap anywhere else puts it away.
+    document.addEventListener('pointerdown', ({ target }) => { if (!this.sheet.hidden && !this.sheet.contains(target as Node) && !this.button.contains(target as Node)) this.open(false); });
     this.sheet.addEventListener('keydown', (event) => { if (event.key === 'Escape') { event.stopPropagation(); this.open(false); this.button.focus(); } });
   }
 
@@ -88,7 +90,8 @@ export class MarbleJar {
   private write(gold: number): void {
     const next = nextTrim(gold);
     this.count.textContent = String(gold);
-    this.button.classList.toggle('opened', nextTrim(lookedGold()) !== nextTrim(gold));
+    const unseen = nextTrim(lookedGold());
+    this.button.classList.toggle('opened', unseen !== undefined && unseen.at <= gold);
     this.button.style.setProperty('--full', String(jarFill(gold)));
     this.button.setAttribute('aria-label', t(`Marble jar, ${gold} gold marbles`, `Bocal à billes, ${gold} billes d’or`)
       + (next ? t(`, next finish at ${next.at}`, `, prochaine finition à ${next.at}`) : ''));
@@ -98,8 +101,11 @@ export class MarbleJar {
     this.sheet.hidden = !open;
     this.button.setAttribute('aria-expanded', String(open));
     if (!open) return;
+    // The sheet shows the whole count, so whatever is still in the air is in.
+    this.cancel();
+    pourGold(this.gold);
     lookAtGold(this.gold);
-    this.button.classList.remove('opened');
+    this.write(this.gold);
     const next = nextTrim(this.gold), current = trimFor(this.gold);
     const title = document.createElement('h2');
     title.textContent = t('Machine finish', 'Finition de la machine');
@@ -107,8 +113,9 @@ export class MarbleJar {
     close.type = 'button'; close.className = 'jar-close'; close.textContent = '×';
     close.setAttribute('aria-label', t('Close', 'Fermer'));
     close.addEventListener('click', () => { this.open(false); this.button.focus(); });
-    const goal = document.createElement('p');
-    goal.textContent = next ? `${this.gold} / ${next.at}` : String(this.gold);
+    const goal = document.createElement('p'), far = document.createElement('b');
+    far.textContent = next ? `${this.gold} / ${next.at}` : String(this.gold);
+    goal.append(far);
     goal.style.setProperty('--full', String(next ? this.gold / next.at : 1));
     const grid = document.createElement('div');
     grid.className = 'jar-trims';
