@@ -4,8 +4,6 @@ import type { Point3 } from './physics';
 const CAPACITY = 512;
 /** Steady glows kept behind pieces that are one step from done; they sit after the pool in the same draw. */
 const HALOS = 8;
-/** A second payoff inside this many seconds is a streak, and gets a bigger burst. */
-const STREAK_SECONDS = 2;
 const STREAK_GAIN = [1, 1.4, 1.8] as const;
 /** The bright metal in every burst; the machine's trim sets it. */
 export const dust = { gold: 0xffd76a };
@@ -100,7 +98,7 @@ export class Sparks {
   private readonly reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   /** `unit` is the width of the piece these are thrown from: every size follows it. */
-  constructor(parent: THREE.Object3D, private readonly unit = 2) {
+  constructor(parent: THREE.Object3D, private readonly unit = 2, /** Payoffs this many seconds apart are one streak: the same wait as the chain in the counter pill. */ private readonly streakSeconds = 2) {
     const quad = new THREE.PlaneGeometry(1, 1);
     this.geometry.setIndex(quad.getIndex());
     this.geometry.setAttribute('position', quad.getAttribute('position'));
@@ -186,12 +184,13 @@ export class Sparks {
     this.draw();
   }
 
-  /** The payoff for a finished box, lorry or tube: a glow behind it, small twinkles around it and a cloud of fine dust. */
+  /** The payoff for a finished box, lorry or tube: a glow behind it, small twinkles around it and a cloud of fine dust. Returns how many payoffs of its streak came before it. */
   payoff(at: Point3, color: number): number {
     if (this.reducedMotion) return 0;
-    this.streak = this.clock - this.lastPayoff < STREAK_SECONDS ? Math.min(STREAK_GAIN.length - 1, this.streak + 1) : 0;
+    this.streak = this.clock - this.lastPayoff <= this.streakSeconds + 1e-6 ? this.streak + 1 : 0;
+    const strength = Math.min(STREAK_GAIN.length - 1, this.streak);
     this.lastPayoff = this.clock;
-    const gain = STREAK_GAIN[this.streak]!;
+    const gain = STREAK_GAIN[strength]!;
     const unit = this.unit;
     if (this.streak > 0) {
       this.heat = 1;
@@ -215,7 +214,7 @@ export class Sparks {
       glint.spin = i % 2 ? 1.6 : -1.6;
       glint.vy = 0.5;
     }
-    this.glitter(at, color, Math.round(66 * gain), 5.6 * (1 + this.streak * .15), 3.8, 1.12, .075);
+    this.glitter(at, color, Math.round(66 * gain), 5.6 * (1 + strength * .15), 3.8, 1.12, .075);
     this.draw();
     return this.streak;
   }

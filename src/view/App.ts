@@ -15,6 +15,7 @@ import { completedLevels, currentLevel, goldFor, goldTotal, isCompleted, markCom
 import { Combo } from '../rewards/combo';
 import { Attempt, targetFor, type Gold } from '../rewards/gold';
 import { goldLabel, WinSheet } from '../rewards/win-sheet';
+import { ignoreSecondTap } from './second-tap';
 import { COLORS, cargoInk, drawSymbol } from './art';
 import { COLORS as PALETTE } from '../sim/types';
 import { colorName, difficultyName, patternName, t } from '../i18n';
@@ -77,8 +78,6 @@ export class App {
   /** This win completed the level for the first time. */
   private winFresh = false;
   private winSaved = false;
-  /** A second tap on Play next lands where the new board has its hint button, and would cost it a marble. */
-  private hintFrom = 0;
   private attempt!: Attempt;
   private combo!: Combo;
   private comboLeft = 0;
@@ -191,7 +190,7 @@ export class App {
     button('menu-back').addEventListener('click', () => this.showMenuSettings(false));
     this.undoButton.addEventListener('click', () => this.undo());
     button('restart').addEventListener('click', () => { sfx.unlock(); this.loadBoard(this.boardIndex); });
-    button('hint').addEventListener('click', () => { if (performance.now() >= this.hintFrom) this.hint(); this.refresh(); });
+    button('hint').addEventListener('click', () => { this.hint(); this.refresh(); });
     button('card-action').addEventListener('click', () => { sfx.unlock(); this.leaveResult(); this.undo(); });
     for (const id of ['card-restart', 'win-replay']) button(id).addEventListener('click', () => { sfx.unlock(); this.leaveResult(); this.loadBoard(this.boardIndex); });
     button('win-next').addEventListener('click', () => { sfx.unlock(); this.continue(); });
@@ -349,12 +348,16 @@ export class App {
 
   restoreDemoOverlay(overlay: unknown): void {
     this.restoringOverlay = true;
+    const closing = !element('levels').hidden && overlay !== 'result' && overlay !== 'levels';
     this.showLevels(overlay === 'levels');
+    // Only the menu closed: a win that arrived behind it still has its sheet to show.
+    if (closing) { this.restoringOverlay = false; return; }
     this.card.hidden = true;
     this.win.close();
     // A sheet closed while it was still filling stays closed.
     window.clearTimeout(this.winTimer);
     this.winSettled = true;
+    if (overlay !== 'result' && this.ending === 'won') this.runtime.finishCelebration?.();
     if (overlay === 'result' && this.ending === 'won') this.finishWin('skip');
     else if (overlay === 'result' && this.ending === 'jammed') this.jamCard();
     this.restoringOverlay = false;
@@ -623,12 +626,16 @@ export class App {
 
   /** Written only when the picture changes: the line moves in steps of a pixel or so. */
   private refreshCombo(): void {
-    const now = this.comboClock, open = this.ending === 'none', live = open && this.combo.alive(now);
+    const { attempt, runtime: { moves } } = this;
+    // Tube Sort is judged on moves, so its pill counts them instead of a chain.
+    const spent = moves === undefined || attempt.target === undefined ? undefined : `${moves}/${attempt.target}`;
+    if (this.load.dataset['moves'] !== spent) { if (spent) this.load.dataset['moves'] = spent; else delete this.load.dataset['moves']; }
+    this.load.classList.toggle('over', spent !== undefined && !attempt.reached);
+    const now = this.comboClock, open = this.ending === 'none' && moves === undefined, live = open && this.combo.alive(now);
     const left = live ? Math.ceil(this.combo.left(now) * 80) / 80 : 0;
     if (left !== this.comboLeft) { this.comboLeft = left; this.load.style.setProperty('--combo-left', String(left)); }
     // From the first finish the dots still to come show what the third marble asks for. They stay until it is reached, so the pill keeps its width.
-    const { attempt, runtime: { moves } } = this;
-    const aim = open && moves === undefined && attempt.best && !attempt.reached && !attempt.hinted ? attempt.target! : 0;
+    const aim = open && attempt.best && !attempt.reached ? attempt.target! : 0;
     // A lone finish shows only against the dim dots.
     const shown = live && (aim > 0 || this.combo.count > 1);
     if (shown) { this.comboSeen = this.ticks; this.comboCount = this.combo.count; }
@@ -701,10 +708,17 @@ export class App {
   /** The rules have a win before its last marbles land, so it is saved at once: closing the page then loses nothing. */
   private saveWin(): void {
     const level = this.levels[this.boardIndex];
-    if (this.winSaved || this.runtime.status !== 'won' || !level) return;
+    if (this.runtime.status !== 'won' || !level) return;
+    const { gold } = this.attempt;
+    if (this.winSaved) {
+      // The last lorry can still lengthen the chain while it leaves.
+      if (gold > this.gold && this.ending === 'none') { this.gold = gold; markCompleted(level.id, gold); }
+      return;
+    }
     this.winSaved = true;
+    this.gold = gold;
     this.winFresh = !isCompleted(level.id);
-    markCompleted(level.id, this.attempt.gold);
+    markCompleted(level.id, gold);
     const stop = this.campaignStop();
     if (this.winFresh && stop?.status === 'built') this.unbuilt = stop.index;
   }
@@ -716,8 +730,6 @@ export class App {
     if (this.ending === 'won') {
       const level = this.levels[this.boardIndex];
       if (!level) return;
-      this.gold = this.attempt.gold;
-      markCompleted(level.id, this.gold); // the last landings can still lengthen a chain
       sfx.finalLoad();
       this.renderChips();
       element('guide').hidden = element('instruction').hidden = true;
@@ -756,11 +768,12 @@ export class App {
 
   /** The map builds a finished stop; every other win goes on inside its stop, or back to where the level came from. */
   private continue(): void {
+    ignoreSecondTap(element('win-next'));
     if (demoEntry) returnToDemoMenu();
     else if (this.source === 'workshop') this.showWorkshop();
     else {
       const next = this.nextRoundLevel();
-      if (next !== null) { this.loadBoard(next); this.hintFrom = performance.now() + 400; return; }
+      if (next !== null) { this.loadBoard(next); return; }
       const built = this.unbuilt;
       this.showMap(Math.floor(this.boardIndex / CHAPTER_LEVELS), true, true, true);
       // An island's last stop leads to its film instead.
@@ -905,7 +918,7 @@ export class App {
     const island = worldLocation(project?.chapter ?? stop?.chapter ?? 0).name;
     const build = !demoEntry && !!stop && this.unbuilt === stop.index;
     this.win.fill({
-      gold: this.gold, hinted: this.attempt.hinted, best: this.attempt.best, target: this.attempt.target, moves: this.runtime.moves !== undefined,
+      gold: this.gold, seats: this.attempt.seats, hinted: this.attempt.hinted, best: this.attempt.best, target: this.attempt.target, moves: this.runtime.moves !== undefined,
       place: project ? island : stop ? t(`${island} · Stop ${stop.local + 1}`, `${island} · Étape ${stop.local + 1}`) : level.title,
       pips: stop?.levels.map((entry) => ({ kind: entry.kind, done: isCompleted(entry.id), fresh: this.winFresh && entry.id === level.id })) ?? [],
       build,

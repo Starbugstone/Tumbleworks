@@ -14,7 +14,7 @@ import { Shake } from './shake';
  * flight is drawn up toward, to pass over what stands between. `bounce` scales its rebound once it lands: 0 for a
  * marble that another is about to land on.
  */
-interface Placement { readonly id: string; readonly color: Color; readonly radius: number; readonly at: Point3; readonly delay?: number; readonly duration?: number; readonly clear?: number; readonly bounce?: number }
+interface Placement { readonly id: string; readonly color: Color; readonly radius: number; readonly at: Point3; readonly delay?: number; readonly duration?: number; readonly clear?: number; readonly arc?: number; readonly bounce?: number }
 interface Actor { readonly entity: MarbleEntity; radius: number; target: Point3; dx: number; dy: number }
 /** One marble's whole way as a function of time, so a later pour can see where it will be. */
 export interface Flight { readonly from: Point3; readonly to: Point3; readonly delay: number; readonly duration: number; readonly clear: number; readonly arc: number }
@@ -101,7 +101,7 @@ export abstract class BoardView {
         actor.dx = actor.dy = 0;
         this.motions.set(entry.id, { from, to: entry.at, time: 0, delay: entry.delay ?? 0, lead, landed: false,
           bounce: this.calm ? 0 : (entry.bounce ?? 1) * entry.radius * 2.6,
-          duration: entry.duration ?? flightSeconds(distance), arc: arcHeight(distance),
+          duration: entry.duration ?? flightSeconds(distance), arc: entry.arc ?? arcHeight(distance),
           clear: entry.clear ?? Math.max(from.y, entry.at.y) + 1.5 });
       }
     }

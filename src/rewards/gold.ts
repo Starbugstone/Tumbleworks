@@ -38,5 +38,7 @@ export class Attempt {
   }
 
   get reached(): boolean { return this.target === undefined || (this.moves ? this.best <= this.target : this.best >= this.target); }
-  get gold(): Gold { return this.hinted ? 1 : this.reached ? 3 : 2; }
+  /** Each marble answers for itself: the win, no hint, the target. A hint never takes the target's marble too. */
+  get seats(): readonly number[] { return [0, ...(this.hinted ? [] : [1]), ...(this.reached ? [2] : [])]; }
+  get gold(): Gold { return this.seats.length as Gold; }
 }

@@ -67,7 +67,7 @@ export class TubeView extends BoardView {
   /** Groups still in the air: how many of each have yet to touch down, and what the last one sets off. */
   private readonly arrivals = new Map<number, { left: number; first: boolean; readonly push: number; readonly completed: boolean; readonly color: Color }>();
   /** How each marble of the group now moving flies: when it leaves, what it has to clear and whether it rebounds. */
-  private readonly flights = new Map<string, { delay: number; duration?: number; clear: number; bounce: number }>();
+  private readonly flights = new Map<string, { delay: number; duration?: number; clear: number; arc: number; bounce: number }>();
   private landings: TubeLanding[] = [];
   /** Home plaques name the colour a taller or shorter home is for; each pulses when that colour fills the wrong tube. */
   private readonly plaques: { group: THREE.Group; color: Color; pulse: number }[] = [];
@@ -605,8 +605,9 @@ export class TubeView extends BoardView {
     const origins = starts?.slice(-result.count);
     moved.forEach((id, offset) => { const at = origins?.[offset]; if (at) this.placeMarble(id, at); });
     // A group is one colour, so which marble takes which place is free: the top one leaves first and lands deepest,
-    // and no marble has to pass through another on the way out or on the way in.
-    moved.reverse();
+    // and no marble has to pass through another on the way out or on the way in. A dragged group already hangs above
+    // the glass, so there its lowest marble goes first.
+    if (!origins?.length) moved.reverse();
     const joined = this.identities[result.to]!, foot = joined.length;
     this.settle(joined);
     joined.push(...moved);
@@ -625,13 +626,15 @@ export class TubeView extends BoardView {
     // A group sent to a mouth that is still busy waits only as long as it needs to land behind the last marble there.
     // Nor does it leave before its own marbles have landed, or while its way crosses that of one already sent.
     const ends = moved.map((id, order) => ({ from: this.leaves(id), to: this.position(result.to, foot + order), duration, clear: clearance }));
+    // A dragged group crosses level: an arc would lift the first marble into the one held above it.
+    const arc = (end: { from: Point3; to: Point3 }): number => origins?.length ? 0 : arcHeight(Math.hypot(end.to.x - end.from.x, end.to.z - end.from.z));
     const wait = this.berth(moved, Math.max(this.clearAt[result.to]! + stagger - this.clock - duration, ...moved.map((id) => this.landsIn(id))), (after) =>
-      ends.map((end, order) => ({ ...end, delay: after + order * stagger, arc: arcHeight(Math.hypot(end.to.x - end.from.x, end.to.z - end.from.z)) })));
+      ends.map((end, order) => ({ ...end, delay: after + order * stagger, arc: arc(end) })));
     const last = wait + (moved.length - 1) * stagger;
     this.clearAt[result.to] = this.clock + last + duration;
     this.clearAt[result.from] = Math.max(this.clearAt[result.from]!, this.clock + last + duration / 4);
     moved.forEach((id, order) => {
-      this.flights.set(id, { delay: wait + order * stagger, duration, clear: clearance, bounce: order === moved.length - 1 ? 1 : 0 });
+      this.flights.set(id, { delay: wait + order * stagger, duration, clear: clearance, arc: arc(ends[order]!), bounce: order === moved.length - 1 ? 1 : 0 });
     });
     // The marbles that leave take off from where they stand; any that found no room drop back.
     for (let slot = result.fromSlot; slot < result.fromSlot + result.count; slot++) this.settleSlot(this.lifts[result.from]![slot]!, false);

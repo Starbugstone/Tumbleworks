@@ -13,7 +13,7 @@ import { SceneBuild } from './scene-build';
 import { VillageOwnership } from './village-ownership';
 import { WorldKitAssets } from './world-kit';
 import { ValleyOverview } from './valley-overview';
-import { completedLevels, goldTotal } from '../progress';
+import { completedLevels, goldFor, goldTotal } from '../progress';
 import { MarbleJar } from '../rewards/jar';
 import { sfx } from '../audio';
 import { WORKSHOP_PROJECTS, projectState } from '../world/workshop-projects';
@@ -151,7 +151,9 @@ export class WorldView {
       button.setAttribute('aria-label', t(`Construction stop ${stop.index + 1}, ${stop.completed} of 3 puzzles completed${stop.status === 'locked' ? ', locked' : ''}`, `Étape de construction ${stop.index + 1}, ${stop.completed} puzzles sur 3 terminés${stop.status === 'locked' ? ', verrouillée' : ''}`));
       button.setAttribute('aria-current', stop.index === progress.frontier ? 'step' : 'false');
       const dots = document.createElement('span'); dots.className = 'map-dots'; dots.setAttribute('aria-hidden', 'true');
-      for (let i = 0; i < 3; i++) { const dot = document.createElement('i'); dot.classList.toggle('done', i < stop.completed); dots.append(dot); }
+      for (let i = 0; i < 3; i++) { const dot = document.createElement('i'); dot.classList.toggle('done', stop.status === 'built' ? goldFor(stop.levels[i]!.id) === 3 : i < stop.completed); dots.append(dot); }
+      // A finished stop shows which of its puzzles still have gold to give.
+      if (stop.status === 'built' && goldTotal(stop.levels.map((level) => level.id)) === 9) button.dataset['gold'] = 'all';
       face.append(dots); button.append(face); return button;
     }));
     this.jar.show(goldTotal(progress.stops.flatMap((stop) => stop.levels.map((level) => level.id))));

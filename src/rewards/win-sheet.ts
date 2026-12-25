@@ -13,6 +13,8 @@ const LATE = 0.1;
 
 export interface WinResult {
   readonly gold: Gold;
+  /** Which of the three sockets were earned, in order. */
+  readonly seats: readonly number[];
   readonly hinted: boolean;
   /** The longest chain, or the moves made, against the target. */
   readonly best: number;
@@ -31,14 +33,14 @@ export class WinSheet {
   private readonly sockets = [...this.element.querySelectorAll<HTMLElement>('.socket')];
   private readonly next = document.getElementById('win-next')!;
   private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  private gold: Gold = 1;
+  private seats: readonly number[] = [0];
   private landed = 0;
 
   get shown(): boolean { return !this.element.hidden; }
 
   /** Writes the result in the current language. `advance` or `finish` brings the sheet up. */
   fill(result: WinResult): void {
-    this.gold = result.gold;
+    this.seats = result.seats;
     const set = (name: string, text: string): void => { document.getElementById(`win-${name}`)!.textContent = text; };
     const { best, target, moves } = result;
     const { classList } = this.element;
@@ -77,9 +79,9 @@ export class WinSheet {
   advance(seconds: number): void {
     if (this.reduced.matches || seconds < RISE) return;
     this.rise();
-    while (this.landed < this.gold && seconds >= DROPS[this.landed]!) {
+    while (this.landed < this.seats.length && seconds >= DROPS[this.landed]!) {
       if (seconds - DROPS[this.landed]! < LATE) sfx.goldMarble(this.landed, FALL);
-      this.sockets[this.landed++]!.classList.add('in');
+      this.sockets[this.seats[this.landed++]!]!.classList.add('in');
     }
   }
 
@@ -87,7 +89,7 @@ export class WinSheet {
   finish(still: boolean): void {
     this.rise();
     if (still || this.reduced.matches) this.element.classList.add('settled');
-    for (; this.landed < this.gold; this.landed++) this.sockets[this.landed]!.classList.add('in');
+    for (; this.landed < this.seats.length; this.landed++) this.sockets[this.seats[this.landed]!]!.classList.add('in');
     this.element.classList.add('counted');
     if (document.getElementById('levels')!.hidden && !this.element.contains(document.activeElement)) this.next.focus({ preventScroll: true });
   }

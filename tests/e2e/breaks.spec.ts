@@ -308,9 +308,10 @@ test('a hidden tab ends an offer and never earns one', async ({ page }) => {
   await play(page).tap();
   await playTube(page);
   await hide(page, true);
-  await expect.poll(async () => (await app(page)).screen, { timeout: 30_000 }).toBe('map');
+  await page.waitForTimeout(3000);
   await hide(page, false);
-  await rested(page);
+  await expect(page.locator('#win-action')).toHaveText('Build', { timeout: 30_000 });
+  expect((await app(page)).screen, 'the finished stop waits for the player').toBe('game');
   await expect(panel(page), 'the win finished while nobody was looking').toHaveCount(0);
 });
 
@@ -318,6 +319,7 @@ test('going on before the building stands loses the offer, and a replay never br
   await allowed(page);
   await open(page, '?ads=preview&pace=every', 11);
   await finishStop(page);
+  await page.waitForTimeout(500); // a tap at once would be the second half of a double tap on Build
   await play(page).tap();
   await expect.poll(async () => (await app(page)).screen).toBe('game');
   await page.waitForTimeout(3000);
@@ -329,7 +331,8 @@ test('going on before the building stands loses the offer, and a replay never br
 
   await page.evaluate(index => (window as unknown as GameWindow).tumbleworks.app['loadBoard'](index, 'campaign'), 11);
   await playTube(page);
-  await expect.poll(async () => { const now = await app(page); return now.screen !== 'game' || await page.locator('#card').isVisible(); }, { timeout: 30_000 }).toBe(true);
+  await page.locator('#win-next').tap({ timeout: 30_000 });
+  await expect.poll(async () => (await app(page)).screen).toBe('map');
   await rested(page);
   await expect(panel(page), 'a replay').toHaveCount(0);
 });
@@ -341,6 +344,96 @@ test('the last stop of an island goes to its film', async ({ page }) => {
   await expect.poll(async () => (await app(page)).screen).toBe('film');
   await page.waitForTimeout(4000);
   await expect(panel(page)).toHaveCount(0);
+});
+
+/** Two whole taps on Build inside one task, as fast as a finger can be. */
+async function doubleTapBuild(page: Page): Promise<void> {
+  await expect(page.locator('#win-action')).toHaveText('Build', { timeout: 30_000 });
+  const box = (await page.locator('#win-next').boundingBox())!;
+  await page.evaluate(([x, y]) => {
+    for (let tap = 0; tap < 2; tap++) {
+      const target = document.elementFromPoint(x, y)!, options = { bubbles: true, cancelable: true, clientX: x, clientY: y, detail: 1 };
+      target.dispatchEvent(new PointerEvent('pointerdown', options)); target.dispatchEvent(new PointerEvent('pointerup', options)); target.dispatchEvent(new MouseEvent('click', options));
+    }
+  }, [box.x + box.width / 2, box.y + box.height / 2] as const);
+}
+/** Counts every panel that ever appears, however briefly. */
+const countOffers = (page: Page) => page.evaluate(() => {
+  const state = window as unknown as { offers: number };
+  state.offers = 0;
+  new MutationObserver(records => { for (const { addedNodes } of records) for (const node of addedNodes) if (node instanceof Element && (node.matches('.stop-break') || node.querySelector('.stop-break'))) state.offers++; })
+    .observe(document.body, { childList: true, subtree: true });
+});
+const offers = (page: Page) => page.evaluate(() => (window as unknown as { offers: number }).offers);
+
+test('a double tap on Build brings one offer, one building and every finished level', async ({ page }) => {
+  await allowed(page);
+  await open(page, '?ads=preview&pace=every', 11);
+  await countOffers(page);
+  await play(page).tap();
+  await playTube(page);
+  await doubleTapBuild(page);
+  await expect.poll(async () => (await app(page)).screen).toBe('map');
+  await expect(panel(page)).toBeVisible({ timeout: 60_000 });
+  await rested(page);
+  expect((await app(page)).screen, 'the second tap started nothing').toBe('map');
+  await expect(panel(page)).toHaveCount(1);
+  expect(await offers(page)).toBe(1);
+  await expect(page.locator('.map-stop[data-status="built"]')).toHaveCount(4);
+  expect((await saved(page)).progress.completed).toEqual(CAMPAIGN.slice(0, 12).map(level => level.id));
+});
+
+test('a reload between the third win and Build keeps the win and the building, and brings no offer', async ({ page }) => {
+  await allowed(page);
+  await open(page, '?ads=preview&pace=every', 11);
+  await play(page).tap();
+  await playTube(page);
+  await expect(page.locator('#win-action')).toHaveText('Build', { timeout: 30_000 });
+  const before = (await saved(page)).progress;
+  expect(before.completed).toEqual(CAMPAIGN.slice(0, 12).map(level => level.id));
+  await page.reload();
+  await settled(page);
+  await countOffers(page);
+  await rested(page);
+  await page.waitForTimeout(3000);
+  expect([await offers(page), await panel(page).count()], 'restoring a stop is not finishing one').toEqual([0, 0]);
+  await expect(page.locator('.map-stop[data-status="built"]')).toHaveCount(4);
+  expect((await saved(page)).progress).toEqual({ ...before, poured: expect.any(Number) });
+  // The next stop offers as usual, once.
+  await nextStop(page, 14);
+  await expect(panel(page)).toBeVisible({ timeout: 60_000 });
+  await expect(panel(page)).toHaveCount(1);
+});
+
+test('an island’s last stop goes to its film without an offer after a double tap, and after a reload before Build', async ({ page }) => {
+  await allowed(page);
+  await open(page, '?ads=preview&pace=every', 29);
+  await countOffers(page);
+  await play(page).tap();
+  await playTube(page);
+  await expect(page.locator('#win-action')).toHaveText('Build', { timeout: 30_000 });
+  const completed = CAMPAIGN.slice(0, 30).map(level => level.id);
+  expect((await saved(page)).progress.completed).toEqual(completed);
+  await page.reload();
+  await settled(page).catch(() => undefined); // the film may already be on
+  await countOffers(page);
+  await expect.poll(async () => (await app(page)).screen, { timeout: 60_000 }).toBe('film');
+  await page.waitForTimeout(4000);
+  expect(await offers(page)).toBe(0);
+  expect((await saved(page)).progress.completed).toEqual(completed);
+
+  // The same win again in a fresh save, with both taps on Build.
+  await page.evaluate(() => { for (const key of Object.keys(localStorage)) if (/film|valley/i.test(key)) localStorage.removeItem(key); });
+  await returning(page, 29);
+  await countOffers(page);
+  await play(page).tap();
+  await playTube(page);
+  await doubleTapBuild(page);
+  await expect.poll(async () => (await app(page)).screen).toBe('film');
+  await page.waitForTimeout(4000);
+  expect((await app(page)).screen, 'the second tap did not close the film').toBe('film');
+  expect(await offers(page)).toBe(0);
+  expect((await saved(page)).progress.completed).toEqual(completed);
 });
 
 test('a no in another tab closes the ad here', async ({ page, context }) => {

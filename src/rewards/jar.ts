@@ -1,6 +1,6 @@
 import { sfx } from '../audio';
 import { t } from '../i18n';
-import { chooseTrim } from '../progress';
+import { chooseTrim, pouredGold, pourGold } from '../progress';
 import { nextTrim, TRIMS, trimFor } from './trims';
 import './jar.css';
 
@@ -17,8 +17,6 @@ export class MarbleJar {
   readonly sheet = document.createElement('section');
   private readonly count = document.createElement('b');
   private gold = 0;
-  /** The number the player last saw on the jar; null until the map has been shown once. */
-  private seen: number | null = null;
   private timers: number[] = [];
 
   constructor(private readonly reduced: () => boolean) {
@@ -36,11 +34,18 @@ export class MarbleJar {
   show(gold: number): void {
     this.cancel();
     this.button.hidden = false;
-    const before = this.seen ?? gold;
-    this.gold = this.seen = gold;
+    const before = Math.min(gold, pouredGold());
+    this.gold = gold;
     this.open(false);
     const earned = gold - before;
-    if (earned <= 0 || this.reduced()) { this.write(gold); return; }
+    const opened = nextTrim(before) !== nextTrim(gold);
+    if (earned <= 0 || this.reduced()) {
+      pourGold(gold);
+      this.write(gold);
+      if (earned > 0 && opened) this.button.classList.add('opened');
+      return;
+    }
+    // Counted as poured only once the last marble is in: a film that takes over the map must not swallow them.
     this.write(before);
     const flying = Math.min(earned, MOST_FLYING);
     for (let index = 0; index < flying; index++) {
@@ -56,7 +61,9 @@ export class MarbleJar {
         void this.button.offsetWidth;
         this.button.classList.add('fed');
         sfx.deliver(index % 5);
-        if (index === flying - 1 && nextTrim(before) !== nextTrim(gold)) { this.button.classList.add('opened'); sfx.goldMarble(2, 0.1); }
+        if (index < flying - 1) return;
+        pourGold(gold);
+        if (opened) { this.button.classList.add('opened'); sfx.goldMarble(2, 0.1); }
       }, 850 + index * 80));
     }
   }

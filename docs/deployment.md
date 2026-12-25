@@ -22,6 +22,7 @@ Every job in `ci.yml` gates deployment.
 | --- | --- |
 | `game` | `npm ci`, typecheck, lint, shipping unit tests including puzzle physics/scripted witnesses and cinematic films, build with its first-download budget |
 | `browser` | Sixteen real-touch and rendering checks, using the Compose game server and pinned Playwright image with two workers |
+| `rewards` | The win sheet, finish chains, gold marbles, marble jar, piece payoffs and drags in the running game |
 | `breaks` | The [ad preview](breaks.md) in the running game: every answer, withdrawal, other tab, failure and moment |
 | `hosting` | The controller's own tests, the preprod installation and branch gate, then `tests/o2switch/site-test.sh` |
 
