@@ -434,8 +434,8 @@ export class LoopScene {
       if (rolling && visual.offset.z < 9 && Math.round(clock / TICK_SECONDS) % (quiet ? 4 : 1) === 0) {
         // Two wheel tracks of dust, in the colour it carried and in the pale dust of the yard.
         const side = Math.round(clock / TICK_SECONDS) % 2 ? 1 : -1, z = dock + visual.offset.z - truck.bedLength * 0.4;
-        this.sparks.trail({ x: truck.x + side * TRUCK.bedWidth * 0.44, y: DECK_TOP + 0.14, z }, COLORS[truck.finalColor].hex, 0.15, 0.36);
-        this.sparks.trail({ x: truck.x - side * TRUCK.bedWidth * 0.3, y: DECK_TOP + 0.1, z: z - 0.15 }, 0xe9dfcb, 0.19, 0.3);
+        this.sparks.trail({ x: truck.x + side * TRUCK.bedWidth * 0.44, y: DECK_TOP + 0.14, z }, COLORS[truck.finalColor].hex, 0.12, 0.3);
+        this.sparks.trail({ x: truck.x - side * TRUCK.bedWidth * 0.3, y: DECK_TOP + 0.1, z: z - 0.15 }, 0xe9dfcb, 0.11, 0.26);
       }
       if (!truck.visible) visual.leg = 'gone';
     } else if (clock >= DOCKED_AT) {
@@ -604,7 +604,7 @@ export class LoopScene {
       this.belt.setEnergy(this.sparks.heat);
       const { material } = this.belt.mesh;
       material.emissive.lerpColors(COOL, WARM, this.pressure);
-      material.emissiveIntensity = Math.max(material.emissiveIntensity, this.pressure * 0.8);
+      material.emissiveIntensity = Math.max(material.emissiveIntensity, this.pressure * 2.2);
     }
     this.stage.draw(this.scene, this.camera);
   }

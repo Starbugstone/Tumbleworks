@@ -42,7 +42,6 @@ const STYLE = `
 .lr-card.pouring { outline: 2px solid #ffd98a; outline-offset: 1px; animation: lr-pour 0.34s ease-out; }
 @keyframes lr-pour { 25% { transform: translateX(-5px) rotate(-0.8deg); } 60% { transform: translateX(2px) rotate(0.4deg); } }
 .lr-cab { flex: none; position: relative; border-radius: 8px 3px 3px 8px; display: grid; place-items: center; }
-.lr-cab::before { content: ""; position: absolute; left: 1px; top: 18%; bottom: 18%; width: 3px; border-radius: 3px 1px 1px 3px; background: linear-gradient(#a9d2ee, #17314c 45%); }
 .lr-cab, .lr-fill:not(.free) { box-shadow: var(--edge, 0 0 #0000), inset 0 2px 0 rgb(255 255 255 / 0.3), inset 0 -3px 0 rgb(10 10 40 / 0.24); }
 .lr-cab img { width: 76%; aspect-ratio: 1; object-fit: contain; }
 .lr-card.now .lr-cab::after { content: ""; position: absolute; left: 1px; right: 0; bottom: -7px; height: 10px; background: radial-gradient(circle at 26% 50%, #bccbdc 1.6px, #20243a 2px 4.4px, transparent 4.9px), radial-gradient(circle at 76% 50%, #bccbdc 1.6px, #20243a 2px 4.4px, transparent 4.9px); }
