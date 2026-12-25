@@ -6,7 +6,8 @@ import { boardBackdrop } from './yard-backdrop';
 import { boardCounter } from './board-counter';
 
 /** Ivory lacquer with a gold step, a plum deck and near-black wells: the lightest plastic on the board frames the darkest. */
-export const ARCADE = { deck: 0x514873, edge: 0x2b2546, track: 0x26283a, lane: 0x3a3a62, rim: 0xffebc2, gold: 0xe0a02c, trim: 0xd1902a, shell: 0xffeccb } as const;
+/** Rims, gold and trim are the machine's metal: `dressMachine` changes them before a board is built. */
+export const ARCADE: Readonly<Record<'deck' | 'edge' | 'track' | 'lane' | 'rim' | 'gold' | 'trim' | 'shell', number>> = { deck: 0x514873, edge: 0x2b2546, track: 0x26283a, lane: 0x3a3a62, rim: 0xffebc2, gold: 0xe0a02c, trim: 0xd1902a, shell: 0xffeccb };
 
 /** A rectangle with round corners, drawn in x-y; laid flat, shape y becomes world -z. */
 export function roundRect(target: THREE.Shape | THREE.Path, halfWidth: number, halfDepth: number, corner: number): void {

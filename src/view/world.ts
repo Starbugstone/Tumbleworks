@@ -13,7 +13,8 @@ import { SceneBuild } from './scene-build';
 import { VillageOwnership } from './village-ownership';
 import { WorldKitAssets } from './world-kit';
 import { ValleyOverview } from './valley-overview';
-import { completedLevels } from '../progress';
+import { completedLevels, goldTotal } from '../progress';
+import { MarbleJar } from '../rewards/jar';
 import { sfx } from '../audio';
 import { WORKSHOP_PROJECTS, projectState } from '../world/workshop-projects';
 
@@ -80,6 +81,7 @@ export class WorldView {
   private mapMoved = false;
   private suppressMapClick = false;
   private readonly viewControls = document.createElement('div');
+  private readonly jar = new MarbleJar(() => this.reduced.matches);
   private readonly resetView = makeButton('↺', () => { this.scene?.resetView();this.mapChanged(); }, 'wv-reset-view');
   private filmIndex = 0;
   private lockTimer = 0;
@@ -98,7 +100,7 @@ export class WorldView {
     this.filmNote.className = 'wv-film-status'; this.filmNote.setAttribute('role', 'status');
     this.blankScene.background = new THREE.Color(DEEP_SEA);
     this.ownership = new VillageOwnership(chapter => new SceneBuild(chapter, this.stage, {motion:'cinematic'}), () => this.built(), false);
-    this.element.append(this.heading, this.nodes, this.panel, this.footer, this.filmControls);
+    this.element.append(this.heading, this.nodes, this.panel, this.footer, this.filmControls, this.jar.button, this.jar.sheet);
     document.getElementById('hud')!.prepend(this.element);
     this.curtain.id = 'journey-transition'; this.curtain.hidden = true; this.curtain.setAttribute('aria-hidden', 'true'); document.body.append(this.curtain);
     this.viewControls.className='wv-view-controls';this.resetView.setAttribute('aria-label',t('Reset village view','Recentrer le village'));this.viewControls.append(this.resetView);this.element.append(this.viewControls);
@@ -152,6 +154,7 @@ export class WorldView {
       for (let i = 0; i < 3; i++) { const dot = document.createElement('i'); dot.classList.toggle('done', i < stop.completed); dots.append(dot); }
       face.append(dots); button.append(face); return button;
     }));
+    this.jar.show(goldTotal(progress.stops.flatMap((stop) => stop.levels.map((level) => level.id))));
     const primary = document.createElement('div'); primary.className = 'wv-primary';
     const hasNext = progress.frontier < progress.stops.length;
     if (current.complete) {
@@ -229,7 +232,7 @@ export class WorldView {
   private overview(): void {
     if (!this.progress) return;
     this.clearMapPointers();this.viewControls.hidden=true;this.releaseBuildCover(); this.ownership.leave('overview');
-    this.view = 'overview'; this.nodes.hidden = this.footer.hidden = true; this.panel.hidden = false;
+    this.view = 'overview'; this.jar.hide(); this.nodes.hidden = this.footer.hidden = true; this.panel.hidden = false;
     sfx.harbourAmbience(false);
     this.actions.screen(this.view);
     const title = document.createElement('h1'); title.textContent = t('Islands', 'Îles');
@@ -299,7 +302,7 @@ export class WorldView {
     this.releaseBuildCover(); this.stopFilm(); this.ownership.leave('workshop'); // the retained village, if any, stays behind the panel
     if (!this.scene) this.chapter = Math.max(0, Math.min(Math.floor(Math.min(progress.frontier, Math.max(0, progress.stops.length - 1)) / 10), progress.chapters.length - 1));
     this.progress = progress;
-    this.stopFilm(); this.view = 'workshop'; this.element.hidden = false;
+    this.stopFilm(); this.jar.hide(); this.view = 'workshop'; this.element.hidden = false;
     sfx.harbourAmbience(false);
     this.actions.screen(this.view);
     this.heading.hidden = false; this.nodes.hidden = this.viewControls.hidden = true; this.footer.hidden = this.panel.hidden = false;
@@ -358,7 +361,7 @@ export class WorldView {
     this.filmFinished=false;
     this.releaseBuildCover();
     if (!this.progress?.chapters[chapter]?.complete) return;
-    this.stopFilm(); this.view = 'film'; this.filmIndex = chapter; this.element.hidden = false;
+    this.stopFilm(); this.jar.hide(); this.view = 'film'; this.filmIndex = chapter; this.element.hidden = false;
     this.earnedFilm = earned;
     sfx.harbourAmbience(true, this.filmIndex);
     this.actions.screen(this.view);
@@ -434,7 +437,7 @@ export class WorldView {
     this.scene?.stopFilm(); this.filmNote.remove();
     delete this.stage.canvas.dataset['worldPlayback']; delete this.stage.canvas.dataset['worldFilm']; this.filmControls.hidden = true;
   }
-  hide(): void { sfx.harbourAmbience(false); this.releaseBuildCover(); this.stopFilm(); this.ownership.leave('hidden'); this.disposeValley(); this.clearMapPointers(); this.element.hidden = true; }
+  hide(): void { this.jar.hide(); sfx.harbourAmbience(false); this.releaseBuildCover(); this.stopFilm(); this.ownership.leave('hidden'); this.disposeValley(); this.clearMapPointers(); this.element.hidden = true; }
   resize(): void { this.scene?.resize(); this.valley?.resize(); this.playback?.resize(); if (this.view === 'overview') this.valleyLabels(); else this.positions(); this.dirty = true; }
   private positions(): void {
     const pins = this.scene?.targets() ?? [];

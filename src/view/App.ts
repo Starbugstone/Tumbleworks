@@ -1,3 +1,4 @@
+import { dressMachine } from '../rewards/trims';
 import { setBoardVillage } from './yard-backdrop';
 import { boardChapter } from '../world/board-village';
 import { demoEntry, demoFilmChapter, readDemoRoute, returnToDemoMenu } from '../demo';
@@ -10,7 +11,7 @@ import { frameDue } from '../engine/pacing';
 import { replayLog, type ReplayLog } from '../engine/replay';
 import { Stage } from '../engine/stage';
 import { BoardPointer } from '../engine/pointer';
-import { completedLevels, currentLevel, goldFor, isCompleted, markCompleted, selectLevel } from '../progress';
+import { completedLevels, currentLevel, goldFor, goldTotal, isCompleted, markCompleted, selectLevel } from '../progress';
 import { Combo } from '../rewards/combo';
 import { Attempt, parFor, type Gold } from '../rewards/gold';
 import { goldLabel, WinSheet } from '../rewards/win-sheet';
@@ -372,6 +373,7 @@ export class App {
     // The board stands in its own village: a campaign level in the chapter it belongs to, a Workshop project in the village it builds for.
     const chapter = boardChapter(source,index,level.id);
     setBoardVillage(chapter);
+    dressMachine(goldTotal(CAMPAIGN.map((entry) => entry.id)));
     sfx.boardAmbience(true, chapter ?? 0);
     if (chapter !== null) showVillageTheme(chapter);
     this.runtime = level.create(this.services);
