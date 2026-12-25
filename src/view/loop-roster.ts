@@ -33,7 +33,7 @@ const STYLE = `
   background: #262c45; border: 2px solid #e9c181; box-shadow: inset 0 3px 5px rgb(6 9 24 / 0.6), 0 3px 0 #a87b45, 0 6px 10px rgb(10 16 30 / 0.35); }
 .lr-tag, .lr-pin { position: absolute; width: 18px; height: 18px; border-radius: 50%; background: ${IVORY}; color: ${INK}; display: grid; place-items: center; font-weight: 600; font-size: 12px; line-height: 1; }
 .lr-pin { transform: translate(-50%, -50%); box-shadow: 0 1px 3px rgb(0 0 0 / 0.45); }
-.lr-card { position: absolute; display: flex; gap: 3px; padding: 3px 4px 2px 3px; border-radius: 11px 8px 8px 11px; box-sizing: border-box; transition: left 0.44s cubic-bezier(0.25, 1.35, 0.4, 1) 0.1s, width 0.3s ease 0.1s, opacity 0.2s ease; }
+.lr-card { position: absolute; display: flex; gap: 3px; padding: 3px 4px 2px 3px; border-radius: 11px 8px 8px 11px; box-sizing: border-box; transition: left 0.36s cubic-bezier(0.2, 0.9, 0.3, 1) 0.1s, width 0.3s ease 0.1s, opacity 0.2s ease; }
 .lr-card.now { background: linear-gradient(#fffdf7, #fbf0da 62%, #ecdab8); color: ${INK}; box-shadow: inset 0 1.5px 0 #fff, inset 0 -1px 0 #d3b988, 0 3px 0 #a9865a, 0 6px 8px rgb(4 8 20 / 0.5); }
 .lr-card.waiting { background: linear-gradient(#141a30, #1b2239); box-shadow: inset 0 0 0 1px #434d72; color: #eef2f5; }
 .lr-card.leaving { opacity: 0; }
