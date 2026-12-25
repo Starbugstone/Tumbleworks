@@ -2,7 +2,7 @@ import { saveKey } from './demo';
 import type { Gold } from './rewards/gold';
 const KEY = saveKey('tumbleworks.progress.v1');
 /** `best` holds only what a completed level does not already say: two or three gold marbles, by level ID. */
-interface Progress { completed: string[]; muted: boolean; current: string | null; best?: Record<string, Gold>; trim?: string; poured?: number }
+interface Progress { completed: string[]; muted: boolean; current: string | null; best?: Record<string, Gold>; trim?: string; poured?: number; looked?: number }
 let memory: Progress = { completed: [], muted: false, current: null };
 let unsaved = false;
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -57,5 +57,8 @@ export const chooseTrim = (trim: string): void => write({ ...read(), trim });
 /** How many gold marbles the jar has already shown the player; a save from before the jar has shown none. */
 export const pouredGold = (): number => { const { poured } = read(); return typeof poured === 'number' && poured >= 0 ? poured : 0; };
 export const pourGold = (poured: number): void => { if (poured !== pouredGold()) write({ ...read(), poured }); };
+/** The marbles in the jar when its finishes were last looked at: a finish opened since then makes it glow. */
+export const lookedGold = (): number => { const { looked } = read(); return typeof looked === 'number' && looked >= 0 ? looked : 0; };
+export const lookAtGold = (looked: number): void => { if (looked !== lookedGold()) write({ ...read(), looked }); };
 export const isMuted = (): boolean => read().muted;
 export const setMuted = (muted: boolean): void => write({ ...read(), muted });

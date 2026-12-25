@@ -1,6 +1,6 @@
 import { sfx } from '../audio';
 import { t } from '../i18n';
-import { chooseTrim, pouredGold, pourGold } from '../progress';
+import { chooseTrim, lookAtGold, lookedGold, pouredGold, pourGold } from '../progress';
 import { nextTrim, TRIMS, trimFor } from './trims';
 import './jar.css';
 
@@ -43,10 +43,9 @@ export class MarbleJar {
     if (earned <= 0 || this.reduced()) {
       pourGold(gold);
       this.write(gold);
-      if (earned > 0 && opened) this.button.classList.add('opened');
       return;
     }
-    // Counted as poured only once the last marble is in: a film that takes over the map must not swallow them.
+    // Each marble counts as poured only once it is in: a film or a quick tap on Play must not swallow the rest.
     this.write(before);
     // Nothing pours behind the loading screen; `arrive` starts it when that goes.
     this.held = !document.getElementById('boot')!.hidden;
@@ -60,14 +59,14 @@ export class MarbleJar {
       this.button.append(marble);
       this.timers.push(window.setTimeout(() => {
         marble.remove();
-        this.write(index === flying - 1 ? gold : before + index + 1);
+        const inside = index === flying - 1 ? gold : before + index + 1;
+        pourGold(inside);
+        this.write(inside);
         this.button.classList.remove('fed');
         void this.button.offsetWidth;
         this.button.classList.add('fed');
         sfx.deliver(index % 5);
-        if (index < flying - 1) return;
-        pourGold(gold);
-        if (opened) { this.button.classList.add('opened'); sfx.goldMarble(2, 0.1); }
+        if (index === flying - 1 && opened) sfx.goldMarble(2, 0.1);
       }, 850 + index * 80));
     }
   }
@@ -75,7 +74,7 @@ export class MarbleJar {
   /** The loading screen is gone: what waited behind it pours in now. */
   arrive(): void { if (this.held) this.show(this.gold); }
 
-  /** Any other screen: marbles still in the air are already counted. */
+  /** Any other screen: marbles still in the air wait for the next visit. */
   hide(): void { this.cancel(); this.open(false); this.button.hidden = true; }
 
   private cancel(): void {
@@ -89,6 +88,7 @@ export class MarbleJar {
   private write(gold: number): void {
     const next = nextTrim(gold);
     this.count.textContent = String(gold);
+    this.button.classList.toggle('opened', nextTrim(lookedGold()) !== nextTrim(gold));
     this.button.style.setProperty('--full', String(jarFill(gold)));
     this.button.setAttribute('aria-label', t(`Marble jar, ${gold} gold marbles`, `Bocal à billes, ${gold} billes d’or`)
       + (next ? t(`, next finish at ${next.at}`, `, prochaine finition à ${next.at}`) : ''));
@@ -98,6 +98,7 @@ export class MarbleJar {
     this.sheet.hidden = !open;
     this.button.setAttribute('aria-expanded', String(open));
     if (!open) return;
+    lookAtGold(this.gold);
     this.button.classList.remove('opened');
     const next = nextTrim(this.gold), current = trimFor(this.gold);
     const title = document.createElement('h2');

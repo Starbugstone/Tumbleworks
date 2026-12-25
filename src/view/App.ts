@@ -113,6 +113,8 @@ export class App {
   private screen: 'game' | 'map' | 'film' | 'workshop' = 'game';
   private demoMenuOpen = false;
   private restoringOverlay = false;
+  /** The menu was closed by its button; the browser reports the step back a moment later. */
+  private leavingLevels = false;
   private source: 'campaign' | 'workshop' = 'campaign';
   private activeStop: { index: number; replay: boolean } | null = null;
 
@@ -332,7 +334,8 @@ export class App {
 
   restoreDemoOverlay(overlay: unknown): void {
     this.restoringOverlay = true;
-    const closing = !element('levels').hidden && overlay !== 'result' && overlay !== 'levels';
+    const closing = (this.leavingLevels || !element('levels').hidden) && overlay !== 'result' && overlay !== 'levels';
+    this.leavingLevels = false;
     this.showLevels(overlay === 'levels');
     // Only the menu closed: a win that arrived behind it still has its sheet to show.
     if (closing) { this.restoringOverlay = false; return; }
@@ -923,7 +926,7 @@ export class App {
 
   private showLevels(open: boolean): void {
     const wasOpen = !element('levels').hidden;
-    if (!open && wasOpen && demoEntry && !this.restoringOverlay && history.state?.overlay === 'levels') history.back();
+    if (!open && wasOpen && demoEntry && !this.restoringOverlay && history.state?.overlay === 'levels') { this.leavingLevels = true; history.back(); }
     if (open) {
       this.pointer.cancel();
       this.setFast(false);

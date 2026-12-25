@@ -296,10 +296,12 @@ test('a chain that grows while the last lorry leaves is saved at once, and undo 
     const { app } = (window as unknown as GameWindow).tumbleworks;
     const rules = (app.runtime.game as unknown as { rules: { pending: number; canDrain(): boolean } }).rules;
     const leaving = () => document.querySelectorAll('.lr-card.leaving').length;
+    // Cards that are not yet where the layout puts them: a tap there would miss the lorry it shows.
+    const slid = () => [...document.querySelectorAll<HTMLElement>('.lr-card')].filter((card) => Math.abs(card.getBoundingClientRect().left - card.offsetParent!.getBoundingClientRect().left - parseFloat(card.style.left)) > 1).length;
     let next = 0, cards: number[] | undefined;
     for (let tick = 0; tick < 12_000 && app.runtime.status !== 'won'; tick++) {
       app.advance(1 / 60, false);
-      if (!cards && leaving()) { app['undo'](); cards = [leaving()]; next = app.runtime.game.actions.filter((action) => action.type !== 'undo').length - 1; }
+      if (!cards && leaving()) { app['undo'](); cards = [leaving(), slid()]; next = app.runtime.game.actions.filter((action) => action.type !== 'undo').length - 1; }
       if (next < lanes.length && rules.pending === 0 && !rules.canDrain()) {
         const before = app.runtime.game.actions.length;
         app['activate'](`lane${lanes[next]}`);
@@ -312,7 +314,7 @@ test('a chain that grows while the last lorry leaves is saved at once, and undo 
     app.advance(1 / 60, false);
     return { cards, ending, best: JSON.parse(localStorage.getItem(key)!).best as Record<string, number> };
   }, [KEY, [...LOOP_WITNESSES['loop-1']!].map((letter) => letter.charCodeAt(0) - 65)] as const);
-  expect(result).toEqual({ cards: [0], ending: 'none', best: { 'loop-1': 3 } });
+  expect(result).toEqual({ cards: [0, 0], ending: 'none', best: { 'loop-1': 3 } });
 });
 
 test('a double tap on Build shows the building rise instead of starting the next stop', async ({ page }) => {
@@ -321,13 +323,21 @@ test('a double tap on Build shows the building rise instead of starting the next
   await after(page, 1.2);
   await page.locator('#win-next').click({ trial: true }); // the sheet has stopped rising
   const button = (await page.locator('#win-next').boundingBox())!, at = [button.x + button.width / 2, button.y + button.height / 2] as const;
-  await page.evaluate(([x, y]) => {
+  const other = await page.evaluate(([x, y]) => {
+    let other = 0;
+    window.addEventListener('pointerup', (event) => { if (event.pointerId === 7) other++; });
     // Both taps inside one task: how fast a finger is does not depend on this machine.
     for (let tap = 0; tap < 2; tap++) {
       const target = document.elementFromPoint(x, y)!, options = { bubbles: true, cancelable: true, clientX: x, clientY: y, detail: 1 };
       target.dispatchEvent(new PointerEvent('pointerdown', options)); target.dispatchEvent(new PointerEvent('pointerup', options)); target.dispatchEvent(new MouseEvent('click', options));
     }
+    // Another finger, pressed elsewhere while the second tap is still down, keeps its own tap.
+    const far = { bubbles: true, cancelable: true, clientX: x, clientY: 5, pointerId: 7 }, near = { bubbles: true, cancelable: true, clientX: x, clientY: y, pointerId: 8 };
+    document.body.dispatchEvent(new PointerEvent('pointerdown', far)); document.body.dispatchEvent(new PointerEvent('pointerdown', near));
+    document.body.dispatchEvent(new PointerEvent('pointerup', far)); document.body.dispatchEvent(new PointerEvent('pointerup', near));
+    return other;
   }, at);
+  expect(other).toBe(1);
   await expect(page.locator('body')).toHaveAttribute('data-screen', 'map');
   await page.waitForTimeout(500);
   await expect(page.locator('body')).toHaveAttribute('data-screen', 'map');
