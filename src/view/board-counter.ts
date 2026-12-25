@@ -1,87 +1,80 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { FLOOR_SHADE } from '../engine/candy';
 import type { BoardBackdrop } from './yard-backdrop';
 
 export type CounterStock = 'timber' | 'slate' | 'tile';
-export interface CounterFinish { stock: CounterStock; stain: string }
+/** A village's worktop, and the sunlit ground beyond its edge: `bank` is the pale strand the table stands on. */
+export interface CounterFinish { stock: CounterStock; stain: string; land: string; patch: string; water: string; bank: string }
 
-/** A small repeat in physical board units preserves the edge of every joint at phone size. */
+/** Board units one repeat of the worktop covers. */
+const REPEAT = 7.5;
+/** How far the surround lies below the worktop. */
+const DROP = .62;
+
+/** Broad planks or slabs in the village's own colour: joints are a deeper and a lighter shade of it, never grey. */
 function counterMap(finish: CounterFinish): THREE.CanvasTexture {
-  const size = 768;
+  const size = 512;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
   const ctx = canvas.getContext('2d')!;
-  ctx.fillStyle = finish.stain;
-  ctx.fillRect(0, 0, size, size);
+  const stain = new THREE.Color(finish.stain);
+  const shade = (light: number, alpha: number): string => {
+    const color = stain.clone().offsetHSL(0, light < 0 ? .06 : 0, light);
+    return `rgba(${color.getStyle().slice(4, -1)},${alpha})`;
+  };
   let seed = 92527;
   const sample = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
-  const wood = finish.stock === 'timber', courses = wood ? 8 : 4;
+  const wood = finish.stock === 'timber', courses = wood ? 6 : 4;
   const pitch = size / courses;
   for (let row = 0; row < courses; row++) {
-    const y = row * pitch;
-    ctx.fillStyle = row % 3 === 0 ? 'rgba(255,238,204,.035)' : 'rgba(27,20,23,.035)';
+    const y = row * pitch, first = wood ? size * (.12 + .76 * sample()) : (row % 2 ? .1 : .35) * size;
+    const joints = wood ? [first] : [first, first + size / 2];
+    ctx.fillStyle = finish.stain;
     ctx.fillRect(0, y, size, pitch);
-    const joint = Math.round(size * (.12 + .76 * sample()));
-    ctx.strokeStyle = 'rgba(28,26,29,.38)';
-    ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(0, y + 1); ctx.lineTo(size, y + 1);
-    ctx.moveTo(joint, y); ctx.lineTo(joint, y + pitch); ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,239,205,.27)';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.moveTo(0, y + 3); ctx.lineTo(size, y + 3);
-    ctx.moveTo(joint + 2, y + 3); ctx.lineTo(joint + 2, y + pitch); ctx.stroke();
-    if (wood) {
-      const knot = size * (.15 + sample() * .7), knotY = y + pitch * (.35 + sample() * .3);
-      for (let i = 0; i < 24; i++) {
-        const v = y + 5 + sample() * (pitch - 10), d = (v - knotY) / pitch;
-        const spread = Math.exp(-Math.abs(d) * 8) * Math.sign(d) * 8;
-        ctx.beginPath();
-        for (let x = 0; x <= size; x += 8) {
-          const across = (x - knot) / 80;
-          const h = v + Math.sin(x * 2 * Math.PI / size + row) * 2 + spread * Math.exp(-across * across);
-          if (x === 0) ctx.moveTo(x, h); else ctx.lineTo(x, h);
-        }
-        ctx.strokeStyle = i % 3 ? 'rgba(37,25,24,.09)' : 'rgba(255,235,202,.12)';
-        ctx.lineWidth = .65 + sample(); ctx.stroke();
-      }
-      for (const side of [-1, 1]) for (const offset of [.24, .76]) {
-        const x = joint + side * 7, z = y + offset * pitch;
-        ctx.fillStyle = 'rgba(42,29,27,.58)'; ctx.beginPath(); ctx.ellipse(x,z,2.1,2.7,0,0,Math.PI*2);ctx.fill();
-        ctx.fillStyle = 'rgba(222,197,153,.52)'; ctx.fillRect(x-1,z+1,2,1);
-      }
-    } else {
-      for (let i = 0; i < (finish.stock === 'slate' ? 1000 : 180); i++) {
-        const x = sample() * size, z = y + sample() * pitch;
-        ctx.fillStyle = i % 2 ? 'rgba(22,36,43,.11)' : 'rgba(255,244,217,.13)';
-        ctx.fillRect(x, z, 1 + sample() * 3, 1);
-      }
+    for (const from of joints) {
+      const length = size / joints.length;
+      ctx.fillStyle = shade((sample() - .5) * .07, 1);
+      // The last piece of a course runs off the repeat and comes back in at its start.
+      for (const x of [from, from - size]) ctx.fillRect(x, y, length, pitch);
+    }
+    if (wood) for (let i = 0; i < 7; i++) {
+      const v = y + pitch * (.14 + .72 * sample()), swing = 2 + sample() * 3, phase = sample() * 6.3;
+      ctx.beginPath();
+      for (let x = 0; x <= size; x += 16) ctx.lineTo(x, v + Math.sin(x * 2 * Math.PI / size + phase) * swing);
+      ctx.strokeStyle = i % 2 ? shade(.09, .5) : shade(-.1, .3);
+      ctx.lineWidth = 1 + sample() * 1.5;
+      ctx.stroke();
+    }
+    for (const [offset, width, style] of [[0, 3, shade(-.2, .75)], [3, 3, shade(.13, .85)]] as const) {
+      ctx.fillStyle = style;
+      ctx.fillRect(0, y + offset, size, width);
+      for (const x of joints) ctx.fillRect(x % size + offset, y + offset, width, pitch - offset);
     }
   }
   const map = new THREE.CanvasTexture(canvas);
   map.wrapS = map.wrapT = THREE.RepeatWrapping;
   map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = 2;
+  map.anisotropy = 4;
   return map;
 }
 
+/** The worktop's outline: centred on the toy, with broad round corners at the back and its near edge below the controls. */
+export function counterOutline(halfWidth: number, back: number, front: number): { side: number; rear: number; nose: number; corner: number } {
+  return { side: halfWidth + .4, rear: back - .75, nose: front + 3.2, corner: 1.5 };
+}
+
 export function counterGeometry(halfWidth: number, back: number, front: number, top: number): THREE.BufferGeometry {
-  const center = (back + front) / 2;
-  const side = halfWidth + .48;
-  const rear = back - 1.2, nose = front + .95;
+  const { side, rear, nose, corner } = counterOutline(halfWidth, back, front);
+  const center = (rear + nose) / 2, depth = (nose - rear) / 2;
   const outline = new THREE.Shape();
-  // Bevelled quay corners keep the shore visible at the two ends of the instrument.
-  outline.moveTo(-side - .43, -nose + .55);
-  outline.lineTo(-side + .12, -nose);
-  outline.lineTo(side - .9, -nose);
-  outline.lineTo(side, -nose + .9);
-  outline.lineTo(side, -rear - .62);
-  outline.lineTo(side - .62, -rear);
-  outline.lineTo(-side - .12, -rear);
-  outline.lineTo(-side - .43, -rear - .31);
-  outline.closePath();
-  const worktop = new THREE.ExtrudeGeometry(outline, {depth: .38, bevelThickness: .055, bevelSize: .055, bevelSegments: 2});
-  worktop.rotateX(-Math.PI / 2).translate(0, top - .435, 0);
-  const outside = new THREE.PlaneGeometry(72, 72).rotateX(-Math.PI / 2).translate(0, top - 1.2, center).toNonIndexed();
+  outline.moveTo(side, -depth + corner);
+  for (const [x, y, from] of [[1, 1, 0], [-1, 1, 1], [-1, -1, 2], [1, -1, 3]] as const) {
+    outline.absarc(x * (side - corner), y * (depth - corner), corner, from * Math.PI / 2, (from + 1) * Math.PI / 2, false);
+  }
+  const worktop = new THREE.ExtrudeGeometry(outline, { depth: .34, bevelThickness: .08, bevelSize: .08, bevelOffset: -.08, bevelSegments: 3, curveSegments: 10 });
+  worktop.rotateX(-Math.PI / 2).translate(0, top - .42, center);
+  const outside = new THREE.PlaneGeometry(72, 72).rotateX(-Math.PI / 2).translate(0, top - DROP, center).toNonIndexed();
   for (const geometry of [worktop, outside]) geometry.clearGroups();
   const combined = mergeGeometries([worktop, outside])!;
   const tableVertices = worktop.getAttribute('position').count;
@@ -93,8 +86,8 @@ export function counterGeometry(halfWidth: number, back: number, front: number, 
     const isTable = i < tableVertices;
     surface[i] = isTable ? 1 : 0;
     if (!isTable) uv.setXY(i, x / 72 + .5, .5 - (z - center) / 72);
-    else if (normals.getY(i) > .5) uv.setXY(i, (x + z * .06) / 7.5, (z - x * .06) / 7.5);
-    else uv.setXY(i, (x + z) / 7.5, y / 7.5);
+    else if (normals.getY(i) > .5) uv.setXY(i, x / REPEAT, z / REPEAT);
+    else uv.setXY(i, (x + z) / REPEAT, y / REPEAT);
   }
   combined.setAttribute('countertop', new THREE.BufferAttribute(surface, 1));
   return combined;
@@ -107,32 +100,50 @@ export function boardCounter(halfWidth: number, back: number, front: number, top
   image.width = image.height = backdrop.paint ? 512 : 8;
   const ctx = image.getContext('2d')!;
   if (backdrop.paint) backdrop.paint(ctx, image.width, 72);
-  else {
-    const wash = ctx.createLinearGradient(0,0,8,8);
-    wash.addColorStop(0,'#295b65'); wash.addColorStop(1,'#518b88');
-    ctx.fillStyle = wash;ctx.fillRect(0,0,8,8);
-  }
+  else { ctx.fillStyle = backdrop.finish.water; ctx.fillRect(0, 0, 8, 8); }
   const surround = new THREE.CanvasTexture(image);
   surround.colorSpace = THREE.SRGBColorSpace;
+  const { side, rear, nose, corner } = counterOutline(halfWidth, back, front);
   // The matte stock needs diffuse lighting and contact shadows across its bevels.
   const material = new THREE.MeshLambertMaterial({ map: counterMap(backdrop.finish) });
   material.defines = backdrop.kind === 'water' ? { COASTAL_SURROUND: 1 } : {};
+  // `shore` is the distance from the worktop's edge, negative on the table. The one outline draws the light lip, the strand,
+  // the line of surf and the table's shade on the ground, deeper on the side away from the light; the toy's own baked
+  // floor shade falls on the table round its feet.
   material.onBeforeCompile = shader => {
-    shader.uniforms['outsideMap'] = {value: surround};
+    Object.assign(shader.uniforms, FLOOR_SHADE);
+    shader.uniforms['outsideMap'] = { value: surround };
     shader.uniforms['counterTime'] = time;
-    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute float countertop; varying float onCounter;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nonCounter=countertop;');
-    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying float onCounter; uniform sampler2D outsideMap; uniform float counterTime;')
-      .replace('#include <map_fragment>', `if (onCounter > .5) {
+    shader.uniforms['tableBox'] = { value: new THREE.Vector4(side - corner, (nose - rear) / 2 - corner, (rear + nose) / 2, corner) };
+    shader.uniforms['bank'] = { value: new THREE.Color(backdrop.finish.bank) };
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute float countertop; varying float onCounter; varying vec2 counterAt;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nonCounter=countertop; counterAt=position.xz;');
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>
+      varying float onCounter; varying vec2 counterAt; uniform sampler2D outsideMap; uniform float counterTime; uniform vec4 tableBox; uniform vec3 bank;
+      uniform sampler2D uCandyOcclusion; uniform vec4 uCandyArea;`)
+      .replace('#include <map_fragment>', `
+      vec2 fromBox = abs(counterAt - vec2(0., tableBox.z)) - tableBox.xy;
+      float shore = length(max(fromBox, 0.)) + min(max(fromBox.x, fromBox.y), 0.) - tableBox.w;
+      if (onCounter > .5) {
         diffuseColor *= texture2D(map, vMapUv);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1., .97, .9), .55 * smoothstep(-.3, -.26, shore));
+        vec2 floorAt = (counterAt - uCandyArea.xy) * uCandyArea.zw;
+        vec2 within = smoothstep(vec2(0.), vec2(.04), floorAt) * smoothstep(vec2(0.), vec2(.04), 1. - floorAt);
+        diffuseColor.rgb *= mix(1., min(1., .5 + texture2D(uCandyOcclusion, floorAt).r), within.x * within.y);
       } else {
+        vec2 p = counterAt;
+        float strand = shore + .16 * sin(p.x * 1.7 + p.y * .6) + .13 * sin(p.y * 2.3 - p.x * .9);
         diffuseColor.rgb = texture2D(outsideMap, vMapUv).rgb;
         #ifdef COASTAL_SURROUND
-        vec2 p = vMapUv * 72.;
         float swell = sin(p.y * 3.1 + p.x * 1.5 + sin(p.x * 1.2 + counterTime * .28) + counterTime * .51);
-        float crest = smoothstep(.84, 1., swell) * smoothstep(.12, .91, sin(p.x * 2.3 - p.y + counterTime * .25));
-        diffuseColor.rgb += vec3(.036,.065,.059) * crest;
+        diffuseColor.rgb += vec3(.10, .12, .10) * smoothstep(.9, .98, swell) * smoothstep(.2, .8, sin(p.x * 2.3 - p.y + counterTime * .25));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.33, .80, .80), .75 * (1. - smoothstep(.9, 2.4, strand)));
+        float surf = strand - 1.35 - .09 * sin(counterTime * .8 + p.x * .5);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.95, 1., .98), .8 * (1. - smoothstep(.05, .11, abs(surf))));
         #endif
+        diffuseColor.rgb = mix(bank, diffuseColor.rgb, smoothstep(.88, 1.02, strand));
+        float under = shore - .22 * smoothstep(-.4, .4, p.x / tableBox.x);
+        diffuseColor.rgb *= mix(vec3(.50, .47, .58), vec3(1.), smoothstep(.05, .42, under));
       }`)
       .replace('#include <opaque_fragment>', 'if (onCounter < .5) outgoingLight = diffuseColor.rgb;\n#include <opaque_fragment>');
   };
