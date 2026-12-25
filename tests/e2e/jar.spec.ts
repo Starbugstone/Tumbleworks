@@ -1,7 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
 import { CAMPAIGN } from '../../src/campaign';
+import themes from '../../src/world/village-themes.json' with { type: 'json' };
 
 const KEY = 'tumbleworks.progress.v1';
+const NAMES = themes.flatMap((theme) => theme.name);
 interface Saved { completed: string[]; trim?: string }
 
 /** The map after sixteen wins that never beat one gold marble each. */
@@ -28,7 +30,8 @@ test('the jar opens a finish by touch, refuses one that is not earned, and keeps
   const inside = (await sheet.boundingBox())!, viewport = page.viewportSize()!;
   expect(inside.y).toBeGreaterThanOrEqual(0);
   expect(inside.y + inside.height).toBeLessThanOrEqual(viewport.height);
-  await sheet.locator('[data-trim=silver]').tap();
+  // Marked as disabled for a screen reader, yet a finger can still land on it.
+  await sheet.locator('[data-trim=silver]').tap({ force: true });
   expect((await saved(page)).trim).toBeUndefined();
   await expect(sheet.locator('[data-trim=brass]')).toHaveAttribute('aria-pressed', 'true');
   await sheet.locator('[data-trim=copper]').tap();
@@ -45,13 +48,14 @@ test('the jar opens a finish by touch, refuses one that is not earned, and keeps
 
 test('the jar leaves with the map and covers none of its controls', async ({ page }) => {
   await map(page);
-  const covered = await page.evaluate(() => {
+  const covered = await page.evaluate((names) => {
     const jar = document.querySelector('.jar')!.getBoundingClientRect();
-    return [...document.querySelectorAll<HTMLElement>('#world button, #world h1')].filter((other) => !other.closest('.jar, .jar-sheet') && other.offsetParent).filter((other) => {
-      const box = other.getBoundingClientRect();
-      return box.width > 0 && box.left < jar.right && box.right > jar.left && box.top < jar.bottom && box.bottom > jar.top;
-    }).map((other) => other.className || other.textContent);
-  });
+    const under = (box: DOMRect): boolean => box.width > 0 && box.left < jar.right && box.right > jar.left && box.top < jar.bottom && box.bottom > jar.top;
+    const buttons = [...document.querySelectorAll<HTMLElement>('#world button')].filter((other) => !other.closest('.jar, .jar-sheet') && under(other.getBoundingClientRect())).map((other) => other.className);
+    // The heading's box spans the screen; only its letters matter, for every village in both languages.
+    const title = document.querySelector('.wv-heading h1')!, letters = document.createRange();
+    return [...buttons, ...names.filter((name) => { title.textContent = name; letters.selectNodeContents(title); return under(letters.getBoundingClientRect()); })];
+  }, NAMES);
   expect(covered).toEqual([]);
   await page.getByRole('button', { name: 'Islands', exact: true }).click();
   await expect(page.locator('.jar')).toBeHidden();
