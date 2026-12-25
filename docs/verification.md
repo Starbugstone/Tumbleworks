@@ -20,7 +20,7 @@ run in turn behind the spec's idle wait; a run counts only if the host is still 
 | `main` beside 400624c | 27.0, 28.9, 27.9, 17.7, 33.0 | 27.9 |
 | 400624c, with all of the above | 36.4, 19.3, 22.7, 28.9 | 25.8 |
 
-The spread is wide, so this shows no slowdown left, not a gain. `main` itself passed the recorded limit of 21 in only one of
+The spread is wide: the comparison found no clear slowdown left, and it does not show a gain. `main` itself passed the recorded limit of 21 in only one of
 its seven counted runs: today's host is slower than the one the limit was recorded on. The limit is unchanged.
 
 Fastest of 28 identical moving frames in the software renderer at 412×839, ratio 1, `main` / 42d4408 / 400624c:

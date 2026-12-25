@@ -121,4 +121,13 @@ test('a new finish glows until the jar is opened, which also puts the marbles st
     return { poured, looked, glow: button.classList.contains('opened') };
   }, KEY);
   expect(stale).toEqual({ poured: 45, looked: 45, glow: false });
+  // Nor does a marble that lands here after the other tab has moved on.
+  await page.evaluate((key) => {
+    const { jar } = (window as unknown as { tumbleworks: { app: { world: { jar: { show(gold: number): void } } } } }).tumbleworks.app.world;
+    const write = (poured: number): void => localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)!), poured }));
+    write(16); jar.show(18); write(45);
+  }, KEY);
+  await expect(page.locator('.jar')).toContainText('18');
+  await expect(page.locator('.jar-marble')).toHaveCount(0);
+  expect((await saved(page)).poured).toBe(45);
 });

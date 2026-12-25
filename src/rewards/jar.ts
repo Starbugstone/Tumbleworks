@@ -62,7 +62,7 @@ export class MarbleJar {
       this.timers.push(window.setTimeout(() => {
         marble.remove();
         const inside = index === flying - 1 ? gold : before + index + 1;
-        pourGold(inside);
+        if (inside > pouredGold()) pourGold(inside); // another tab may be further on
         this.write(inside);
         this.button.classList.remove('fed');
         void this.button.offsetWidth;

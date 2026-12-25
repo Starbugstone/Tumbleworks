@@ -41,6 +41,7 @@ const RIM = /* glsl */`
  * The light on a fixed body. It fills more of the screen than anything else, so its matte, metal-free plastic is lit the
  * plain way: the lamp with its shadow and one highlight, the sky, and the studio from its formula, in place of three's
  * full physical model. It takes the place of everything from the roughness to the end of the lights.
+ * So a body can have no `aoMap`, flat shading, normal map or double side: those need the parts it replaces.
  */
 const GROUND_LIGHT = /* glsl */`
   vec3 normal = normalize( vNormal );
