@@ -24,6 +24,8 @@ export const COLORS: Record<Color, Palette> = {
   black: { base: '#141821', light: '#606978', dark: '#06090f', hex: 0x141821 },
   white: { base: '#f3f5f0', light: '#fffefd', dark: '#b8c2c8', hex: 0xf3f5f0 },
 };
+/** Funnel Sort's crates and boxes take their marbles' colour. Black ones are slate, or they vanish into the dark tower and wells they stand in. */
+export const containerHex = (color: Color): number => color === 'black' ? 0x3d4757 : COLORS[color].hex;
 /** Ink for a pattern printed directly on coloured plastic. */
 export const cargoInk = (color: Color): string =>
   color === 'yellow' || color === 'orange' || color === 'white' ? '#202335' : '#fff9ee';

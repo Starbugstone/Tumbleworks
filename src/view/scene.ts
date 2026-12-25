@@ -23,7 +23,7 @@ import type { Machine, MachineEvent, MarbleDelivery, Pose } from '../machine/mac
 import { BOX, CRATE, FUNNEL, funnelFaces, funnelHalfWidth, MARBLE_RADIUS, RACEWAY, STACK, columnX, dockX } from '../machine/layout';
 import { shelfMarks, type ShelfMarks } from '../sim/shelf-marks';
 import type { Color } from '../sim/types';
-import { COLORS, decal } from './art';
+import { COLORS, containerHex, decal } from './art';
 import { ARCADE, ArcadeYard, bodyPlastic, fuse, plate, roundRect, hull, tinted } from './arcade';
 
 const DECK_TOP = RACEWAY.floorY;
@@ -368,7 +368,7 @@ export class MachineScene {
     let material = this.paints.get(color);
     if (!material) {
       // Crates and boxes are moulded in two tones: every shape drawn with this carries its own shading.
-      material = shiny(COLORS[color].hex);
+      material = shiny(containerHex(color));
       material.vertexColors = true;
       this.paints.set(color, material);
     }
@@ -427,7 +427,7 @@ export class MachineScene {
 
   private boxGroup(color: Color): BoxVisual {
     const group = new THREE.Group();
-    if (!this.boxTints.has(color)) this.boxTints.set(color, new THREE.Color(COLORS[color].hex));
+    if (!this.boxTints.has(color)) this.boxTints.set(color, new THREE.Color(containerHex(color)));
     const badge = decal(color, 0.44, this.decals);
     group.add(badge);
     return { group, badge, leapAge: -1, gain: 0, trail: new THREE.Vector3(), machineScale: 1, shakeAge: BOX_SHAKE_SECONDS, jostleAge: BOX_JOSTLE_SECONDS, dip: new Spring(4.5, 0.38), rock: new Spring(4.5, 0.3), bounce: 0, roll: 0, seatY: 0, offsetX: 0, offsetY: 0, offsetZ: 0 };
