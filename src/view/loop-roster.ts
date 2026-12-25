@@ -164,8 +164,12 @@ export class LoopRoster {
     });
   }
 
-  /** After an undo or a jump: cards still driving off are gone at once, so none lies over the lorry that came back. */
-  settle(): void { for (const card of this.element.querySelectorAll('.lr-card.leaving')) card.remove(); }
+  /** After an undo or a jump: every card is laid out afresh, so none is still driving off, or sliding back, over the lorry that returned. */
+  settle(): void {
+    for (const card of this.element.querySelectorAll('.lr-card')) card.remove();
+    this.cards.clear();
+    this.key = '';
+  }
 
   sync(trucks?: ReturnType<LoopMachine['readTrucks']>): void {
     const finished = this.machine.rules.status === 'won';

@@ -115,6 +115,8 @@ export class App {
   private screen: 'game' | 'map' | 'film' | 'workshop' = 'game';
   private demoMenuOpen = false;
   private restoringOverlay = false;
+  /** The menu was closed by its button; the browser reports the step back a moment later. */
+  private leavingLevels = false;
   private source: 'campaign' | 'workshop' = 'campaign';
   private activeStop: { index: number; replay: boolean } | null = null;
   /** The optional break after a finished stop. Undefined for every player: only a tester's preview loads it. */
@@ -348,7 +350,8 @@ export class App {
 
   restoreDemoOverlay(overlay: unknown): void {
     this.restoringOverlay = true;
-    const closing = !element('levels').hidden && overlay !== 'result' && overlay !== 'levels';
+    const closing = (this.leavingLevels || !element('levels').hidden) && overlay !== 'result' && overlay !== 'levels';
+    this.leavingLevels = false;
     this.showLevels(overlay === 'levels');
     // Only the menu closed: a win that arrived behind it still has its sheet to show.
     if (closing) { this.restoringOverlay = false; return; }
@@ -357,7 +360,7 @@ export class App {
     // A sheet closed while it was still filling stays closed.
     window.clearTimeout(this.winTimer);
     this.winSettled = true;
-    if (overlay !== 'result' && this.ending === 'won') this.runtime.finishCelebration?.();
+    if (overlay !== 'result' && this.ending === 'won') { this.runtime.finishCelebration?.(); this.redraw = true; }
     if (overlay === 'result' && this.ending === 'won') this.finishWin('skip');
     else if (overlay === 'result' && this.ending === 'jammed') this.jamCard();
     this.restoringOverlay = false;
@@ -529,6 +532,7 @@ export class App {
           (this.screen === 'film' ? ['ready','unavailable'].includes(this.stage.canvas.dataset.worldFilm ?? '') :
             ['ready','unavailable'].includes(this.stage.canvas.dataset.worldScene ?? '')))) {
         element('boot').hidden = true;
+        this.world.arrive();
         element('hud').removeAttribute('inert');
         this.onFirstScreen();
         this.onFirstScreen = undefined;
@@ -948,7 +952,7 @@ export class App {
 
   private showLevels(open: boolean): void {
     const wasOpen = !element('levels').hidden;
-    if (!open && wasOpen && demoEntry && !this.restoringOverlay && history.state?.overlay === 'levels') history.back();
+    if (!open && wasOpen && demoEntry && !this.restoringOverlay && history.state?.overlay === 'levels') { this.leavingLevels = true; history.back(); }
     if (open) {
       this.breaks?.leave();
       this.pointer.cancel();
