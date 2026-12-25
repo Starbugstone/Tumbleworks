@@ -349,6 +349,7 @@ test('the last stop of an island goes to its film', async ({ page }) => {
 /** Two whole taps on Build inside one task, as fast as a finger can be. */
 async function doubleTapBuild(page: Page): Promise<void> {
   await expect(page.locator('#win-action')).toHaveText('Build', { timeout: 30_000 });
+  await page.locator('#win-next').click({ trial: true }); // the sheet has stopped rising
   const box = (await page.locator('#win-next').boundingBox())!;
   await page.evaluate(([x, y]) => {
     for (let tap = 0; tap < 2; tap++) {
