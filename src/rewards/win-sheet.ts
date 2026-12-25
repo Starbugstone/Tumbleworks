@@ -14,25 +14,14 @@ const LATE = 0.1;
 export interface WinResult {
   readonly gold: Gold;
   readonly hinted: boolean;
-  readonly measure: number;
-  readonly par: number | undefined;
-  /** What fills the belt or loop; null where moves are counted. */
-  readonly limit: number | null;
+  /** The longest chain, or the moves made, against the target. */
+  readonly best: number;
+  readonly target: number | undefined;
+  readonly moves: boolean;
   readonly place: string;
   readonly pips: readonly { readonly kind: string; readonly done: boolean; readonly fresh: boolean }[];
   readonly action: string;
   readonly build: boolean;
-}
-
-const MOVES = 'M4 8h13l-4-4M20 16H7l4 4';
-const BELT = 'M8 6h8a6 6 0 0 1 0 12H8A6 6 0 0 1 8 6ZM8 12h.1M12 12h.1M16 12h.1';
-const WAITING = 'M6 3h12M6 21h12M8 3c0 5 3 6 4 9 1-3 4-4 4-9M8 21c0-5 3-6 4-9 1 3 4 4 4 9';
-
-/** The number under the third marble. A board whose target lies past a full belt counts the marbles left waiting instead. */
-export function targetOf({ measure, par, limit }: Pick<WinResult, 'measure' | 'par' | 'limit'>): { kind: 'moves' | 'load' | 'waiting'; value: number; par: number | undefined } {
-  if (limit === null) return { kind: 'moves', value: measure, par };
-  if (par === undefined || par < limit) return { kind: 'load', value: measure, par };
-  return { kind: 'waiting', value: Math.max(0, measure - limit), par: par - limit };
 }
 
 export const goldLabel = (gold: number): string => t(`${gold} of 3 gold marbles`, `${gold} bille${gold > 1 ? 's' : ''} d’or sur 3`);
@@ -51,13 +40,13 @@ export class WinSheet {
   fill(result: WinResult): void {
     this.gold = result.gold;
     const set = (name: string, text: string): void => { document.getElementById(`win-${name}`)!.textContent = text; };
-    const { kind, value, par } = targetOf(result);
+    const { best, target, moves } = result;
     const { classList } = this.element;
-    document.getElementById('win-path')!.setAttribute('d', { moves: MOVES, load: BELT, waiting: WAITING }[kind]);
-    set('number', par === undefined ? `${value}` : `${value}/${par}`);
+    set('number', target === undefined ? `${best}` : `${best}/${target}`);
     set('place', result.place);
     set('action', result.action);
     classList.toggle('hinted', result.hinted);
+    classList.toggle('moves', moves);
     classList.toggle('build', result.build);
     document.getElementById('win-pips')!.replaceChildren(...result.pips.map((entry) => {
       const pip = levelIcon(entry.kind);
@@ -66,12 +55,11 @@ export class WinSheet {
       return pip;
     }));
     document.getElementById('win-replay')!.setAttribute('aria-label', t('Play this level again', 'Rejouer ce niveau'));
-    const amount = { moves: t('Moves', 'Déplacements'), load: t('Fullest load', 'Charge maximale'), waiting: t('Most marbles left waiting', 'Billes en attente au maximum') }[kind];
     const done = result.pips.filter((pip) => pip.done).length;
     this.element.setAttribute('aria-label', [
       t('Nicely sorted!', 'Bien trié !'), goldLabel(result.gold),
       result.hinted ? t('Hint used', 'Indice utilisé') : t('No hint', 'Sans indice'),
-      `${amount}${t(':', ' :')} ${value}${par === undefined ? '' : t(`, target ${par}`, `, objectif ${par}`)}`,
+      `${moves ? t('Moves:', 'Déplacements :') : t('Best chain:', 'Meilleure chaîne :')} ${best}${target === undefined ? '' : t(`, target ${target}`, `, objectif ${target}`)}`,
       result.place, ...(done ? [t(`${done} of 3 puzzles complete`, `${done} jeux terminés sur 3`)] : []),
     ].join('. '));
   }

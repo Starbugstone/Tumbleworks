@@ -49,11 +49,9 @@ export interface GameRuntime {
    */
   readonly still?: boolean;
   readonly canUndo: boolean;
-  /** What gold marbles judge: the load on the belt or loop now (`loadOf`), or the moves made on this line. */
-  readonly measure: number;
-  /** The load at which a belt or loop is full; null where the measure is moves. */
-  readonly measureLimit: number | null;
-  /** Finishes this close together form a combo, in simulation seconds, or in moves when moves are the measure. */
+  /** Moves made on this line, where the game counts moves: its target limits them. Elsewhere the target is a chain of finishes. */
+  readonly moves?: number;
+  /** Finishes this close together form a chain, in simulation seconds, or in moves where the game counts them. */
   readonly comboWindow: number;
   readonly counter: { label: string; value: string; full?: boolean };
   readonly jamSummary?: string;

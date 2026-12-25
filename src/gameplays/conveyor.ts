@@ -1,9 +1,9 @@
 import { t } from '../i18n';
 import type { Feedback, GameRuntime, GameServices } from '../engine/contracts';
+import { CHAIN_SECONDS } from '../rewards/combo';
 import { Machine } from '../machine/machine';
 import { hintConveyor } from '../sim/solver';
 import { columnTap } from '../sim/shelf-marks';
-import { loadOf } from '../rewards/gold';
 import type { MachineRules } from '../sim/rules';
 import type { BoardDef } from '../sim/types';
 import { marbleName } from '../view/art';
@@ -42,9 +42,7 @@ export class ConveyorRuntime implements GameRuntime {
   get status() { return this.machine.rules.status; }
   get busy() { return this.machine.transferring; }
   get canUndo() { return this.machine.canUndo; }
-  get measure() { return loadOf(this.machine.rules.occupancy, this.board.beltCapacity, this.machine.rules.funnelCount); }
-  get measureLimit() { return this.board.beltCapacity; }
-  readonly comboWindow = 3;
+  readonly comboWindow = CHAIN_SECONDS.funnel;
   get counter() { return { label: t('Belt', 'Tapis'), value: `${this.machine.rules.occupancy}/${this.board.beltCapacity}`, full: this.machine.rules.free <= 0 }; }
   get jamSummary() { return t('No box can take these marbles', 'Aucune boîte pour ces billes'); }
   get jamReason() { return funnelJamReason(this.machine.rules); }

@@ -132,10 +132,10 @@ export function drawSymbol(ctx: Ctx, color: Color, cx: number, cy: number, r: nu
   ctx.restore();
 }
 
-/** Printed on containers, with a light backing for contrast on every plastic color. */
-export function containerSymbolTexture(color: Color): THREE.CanvasTexture {
+/** Printed on containers, with a backing for contrast on every plastic color. On a dark rail (`dark`) every mark is solid ivory, never a hollow outline. */
+export function containerSymbolTexture(color: Color, dark = false): THREE.CanvasTexture {
   return texture(canvas(128, 128, (ctx) => {
-    const ink = cargoInk(color);
+    const ink = dark ? '#fff9ee' : cargoInk(color);
     // A narrow keyline keeps the punched mark readable over empty slate rails, too.
     ctx.fillStyle = ink === '#202335' ? '#fff1d1' : '#192830';
     drawSymbol(ctx, color, 64, 64, 56);

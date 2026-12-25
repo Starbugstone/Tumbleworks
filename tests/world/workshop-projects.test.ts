@@ -103,7 +103,7 @@ describe('optional village projects', () => {
 function runtimeFor(game: Replayable, status: () => GameStatus = () => 'playing'): GameRuntime & { selected: number | null } {
   return {
     game, selected: null, get status() { return status(); }, busy: false, canUndo: false,
-    measure: 0, measureLimit: null, comboWindow: 2,
+    moves: 0, comboWindow: 2,
     counter: { label: '', value: '' }, jamReason: '',
     activate: () => [], pick: () => null, hint: () => [], undo: () => false,
     step: () => [], render: () => {}, resize: () => {}, targets: () => ({}),

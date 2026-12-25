@@ -70,8 +70,7 @@ export class TubeRuntime implements GameRuntime {
   get status() { return this.rules.status; }
   get busy() { return this.view.busy; }
   get canUndo() { return this.rules.canUndo; }
-  get measure() { return this.rules.state.moves; }
-  readonly measureLimit = null;
+  get moves() { return this.rules.state.moves; }
   readonly comboWindow = 2;
   get counter() {
     const complete = this.rules.state.tubes.filter((_, index) => completedTube(this.board, this.rules.state, index)).length;

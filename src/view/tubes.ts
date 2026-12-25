@@ -44,6 +44,8 @@ export class TubeView extends BoardView {
   private readonly lids: { group: THREE.Group; disc: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>; mark: THREE.Mesh; age: number }[] = [];
   private readonly badges: THREE.Mesh[][] = [];
   private readonly badgeMaterials = new Map<Color, THREE.MeshBasicMaterial>();
+  /** The same patterns for the dark rails: solid ivory, where the dark star and cross left only an outline. */
+  private readonly railMaterials = new Map<Color, THREE.MeshBasicMaterial>();
   private readonly caps = new Map<number, { mesh: THREE.Group; y: number; progress: number; open: boolean }>();
   private readonly cups = new Map<number, { walls: THREE.Group; lid: THREE.Mesh; height: number; progress: number; spent: boolean }>();
   private readonly reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -88,8 +90,8 @@ export class TubeView extends BoardView {
     // Low enough that each marble in a stack shows about two thirds of itself above the one in front.
     super(services, 1.15);
     this.sparks = new Sparks(this.scene, 1.7);
-    for (const color of Object.keys(COLORS) as Color[]) this.badgeMaterials.set(color,
-      new THREE.MeshBasicMaterial({ map: containerSymbolTexture(color), transparent: true, depthWrite: false, toneMapped: false }));
+    for (const [materials, dark] of [[this.badgeMaterials, false], [this.railMaterials, true]] as const) for (const color of Object.keys(COLORS) as Color[]) materials.set(color,
+      new THREE.MeshBasicMaterial({ map: containerSymbolTexture(color, dark), transparent: true, depthWrite: false, toneMapped: false }));
     this.rack = tubeRack(definition);
     const { halfWidth, back, front } = this.rack;
     const [shell, trim, deck, rail] = hull(halfWidth, (front - back) / 2, (front + back) / 2, 0.7);
@@ -168,7 +170,7 @@ export class TubeView extends BoardView {
       const stop = jamShutter(at.x,.51,at.z+.82,1.24);
       this.jamStops.push(stop); this.board.add(stop);
       const badges = Array.from({ length: container.capacity }, (_, slot) => {
-        const badge = new THREE.Mesh(new THREE.PlaneGeometry(0.44, 0.44), this.badgeMaterials.get('red')!);
+        const badge = new THREE.Mesh(new THREE.PlaneGeometry(0.44, 0.44), this.railMaterials.get('red')!);
         // Tilted toward the camera, and far enough forward that its upper edge stays clear of the rail's face.
         badge.position.set(railX, this.position(index, slot).y - TUBE_SEAT, 0.28);
         badge.rotation.x = -Math.atan2(1.35, 0.65);
@@ -284,7 +286,7 @@ export class TubeView extends BoardView {
       this.badges[index]?.forEach((badge, slot) => {
         const color = tube[slot];
         badge.visible = color !== undefined;
-        if (color) badge.material = this.badgeMaterials.get(color)!;
+        if (color) badge.material = this.railMaterials.get(color)!;
       });
       this.rims[index]!.userData['restColor'] = tube.at(-1) ? COLORS[tube.at(-1)!].hex : 0xe7f4f2;
       const lid = this.lids[index]!;
@@ -579,7 +581,7 @@ export class TubeView extends BoardView {
     this.sparks.dispose();
     this.yard.dispose();
     super.dispose();
-    for (const material of this.badgeMaterials.values()) {
+    for (const material of [...this.badgeMaterials.values(), ...this.railMaterials.values()]) {
       material.map?.dispose();
       material.dispose();
     }
