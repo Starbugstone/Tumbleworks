@@ -260,3 +260,75 @@ test('skipping to the result leaves no Funnel Sort box in the air', async ({ pag
   expect(flying).toMatchObject({ ending: 'won', after: 0, still: true });
   expect(flying.before, 'the case needs a box still leaping at the win').toBeGreaterThan(0);
 });
+
+test('Tube Sort counts moves against its target in the pill, and a hint costs only its own marble', async ({ page }) => {
+  await open(page, 'tube-1', ['board-1', 'loop-1']);
+  const load = page.locator('#load'), target = targetFor('tube-1')!;
+  await expect(load).toHaveAttribute('data-moves', `0/${target}`);
+  await page.locator('#hint').tap();
+  await page.evaluate(() => {
+    const { app } = (window as unknown as GameWindow).tumbleworks;
+    const { solution } = (app.runtime as unknown as { board: { solution: readonly { from: number; to: number }[] } }).board;
+    app['activate'](`tube${solution[0]!.from}`); app['activate'](`tube${solution[0]!.to}`); app.advance(1 / 60, false); app['refresh']();
+  });
+  await expect(load).toHaveAttribute('data-moves', `1/${target}`);
+  await expect(load).not.toHaveAttribute('data-combo');
+  await page.locator('#undo').tap();
+  await expect(load).toHaveAttribute('data-moves', `0/${target}`);
+  await page.evaluate(() => {
+    const { app } = (window as unknown as GameWindow).tumbleworks;
+    for (const { from, to } of (app.runtime as unknown as { board: { solution: readonly { from: number; to: number }[] } }).board.solution) {
+      app['activate'](`tube${from}`); app['activate'](`tube${to}`);
+      for (let tick = 0; tick < 90; tick++) app.advance(1 / 60, false);
+    }
+    for (let tick = 0; tick < 300 && app['ending'] !== 'won'; tick++) app.advance(1 / 60, false);
+    app['finishWin']('skip');
+  });
+  expect(await page.locator('#win .socket').evaluateAll((sockets) => sockets.map((socket) => socket.classList.contains('in')))).toEqual([true, false, true]);
+  expect((await saved(page)).best).toEqual({ 'tube-1': 2 });
+});
+
+test('a chain that grows while the last lorry leaves is saved at once, and undo clears the leaving card', async ({ page }) => {
+  await open(page, 'loop-1', ['board-1']);
+  const result = await page.evaluate(([key, lanes]) => {
+    const { app } = (window as unknown as GameWindow).tumbleworks;
+    const rules = (app.runtime.game as unknown as { rules: { pending: number; canDrain(): boolean } }).rules;
+    const leaving = () => document.querySelectorAll('.lr-card.leaving').length;
+    let next = 0, cards: number[] | undefined;
+    for (let tick = 0; tick < 12_000 && app.runtime.status !== 'won'; tick++) {
+      app.advance(1 / 60, false);
+      if (!cards && leaving()) { app['undo'](); cards = [leaving()]; next = app.runtime.game.actions.filter((action) => action.type !== 'undo').length - 1; }
+      if (next < lanes.length && rules.pending === 0 && !rules.canDrain()) {
+        const before = app.runtime.game.actions.length;
+        app['activate'](`lane${lanes[next]}`);
+        if (app.runtime.game.actions.length > before) next++;
+      }
+    }
+    const ending = app['ending'];
+    Object.assign(app['attempt'], { target: 9 }); app['gold'] = 2;
+    app['attempt'].best = 9;
+    app.advance(1 / 60, false);
+    return { cards, ending, best: JSON.parse(localStorage.getItem(key)!).best as Record<string, number> };
+  }, [KEY, [...LOOP_WITNESSES['loop-1']!].map((letter) => letter.charCodeAt(0) - 65)] as const);
+  expect(result).toEqual({ cards: [0], ending: 'none', best: { 'loop-1': 3 } });
+});
+
+test('a double tap on Build shows the building rise instead of starting the next stop', async ({ page }) => {
+  await open(page, 'loop-1', ['board-1', 'tube-1']);
+  await win(page, 'loop-1');
+  await after(page, 1.2);
+  const button = (await page.locator('#win-next').boundingBox())!, at = [button.x + button.width / 2, button.y + button.height / 2] as const;
+  await page.evaluate(([x, y]) => {
+    // Both taps inside one task: how fast a finger is does not depend on this machine.
+    for (let tap = 0; tap < 2; tap++) {
+      const target = document.elementFromPoint(x, y)!, options = { bubbles: true, cancelable: true, clientX: x, clientY: y, detail: 1 };
+      target.dispatchEvent(new PointerEvent('pointerdown', options)); target.dispatchEvent(new PointerEvent('pointerup', options)); target.dispatchEvent(new MouseEvent('click', options));
+    }
+  }, at);
+  await expect(page.locator('body')).toHaveAttribute('data-screen', 'map');
+  await page.waitForTimeout(500);
+  await expect(page.locator('body')).toHaveAttribute('data-screen', 'map');
+  // The guard is over: the same place answers again.
+  await page.locator('#world .wv-play').tap();
+  await expect(page.locator('body')).toHaveAttribute('data-screen', 'game');
+});

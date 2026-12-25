@@ -27,3 +27,10 @@ it('forgets the streak when cleared', () => {
   expect([combo.count, combo.left(2), combo.alive(2)]).toEqual([0, 0, false]);
   expect(combo.finish(2.5)).toBe(0);
 });
+
+it('links finishes exactly one window apart wherever they fall, and not one tick more', () => {
+  for (let tick = 0; tick < 6000; tick += 7) {
+    const linked = (gap: number): number => { const combo = new Combo(0.7); combo.finish(tick * (1 / 60)); return combo.finish((tick + gap) * (1 / 60)); };
+    expect([linked(42), linked(43)], String(tick)).toEqual([1, 0]);
+  }
+});

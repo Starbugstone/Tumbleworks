@@ -15,6 +15,7 @@ import { completedLevels, currentLevel, goldFor, goldTotal, isCompleted, markCom
 import { Combo } from '../rewards/combo';
 import { Attempt, targetFor, type Gold } from '../rewards/gold';
 import { goldLabel, WinSheet } from '../rewards/win-sheet';
+import { ignoreSecondTap } from './second-tap';
 import { COLORS, cargoInk, drawSymbol } from './art';
 import { COLORS as PALETTE } from '../sim/types';
 import { colorName, difficultyName, patternName, t } from '../i18n';
@@ -75,8 +76,6 @@ export class App {
   /** This win completed the level for the first time. */
   private winFresh = false;
   private winSaved = false;
-  /** A second tap on Play next lands where the new board has its hint button, and would cost it a marble. */
-  private hintFrom = 0;
   private attempt!: Attempt;
   private combo!: Combo;
   private comboLeft = 0;
@@ -184,7 +183,7 @@ export class App {
     button('menu-back').addEventListener('click', () => this.showMenuSettings(false));
     this.undoButton.addEventListener('click', () => this.undo());
     button('restart').addEventListener('click', () => { sfx.unlock(); this.loadBoard(this.boardIndex); });
-    button('hint').addEventListener('click', () => { if (performance.now() >= this.hintFrom) this.hint(); this.refresh(); });
+    button('hint').addEventListener('click', () => { this.hint(); this.refresh(); });
     button('card-action').addEventListener('click', () => { sfx.unlock(); this.leaveResult(); this.undo(); });
     for (const id of ['card-restart', 'win-replay']) button(id).addEventListener('click', () => { sfx.unlock(); this.leaveResult(); this.loadBoard(this.boardIndex); });
     button('win-next').addEventListener('click', () => { sfx.unlock(); this.continue(); });
@@ -747,11 +746,12 @@ export class App {
 
   /** The map builds a finished stop; every other win goes on inside its stop, or back to where the level came from. */
   private continue(): void {
+    ignoreSecondTap(element('win-next'));
     if (demoEntry) returnToDemoMenu();
     else if (this.source === 'workshop') this.showWorkshop();
     else {
       const next = this.nextRoundLevel();
-      if (next === null) this.showMap(Math.floor(this.boardIndex / CHAPTER_LEVELS), true, true, true); else { this.loadBoard(next); this.hintFrom = performance.now() + 400; }
+      if (next === null) this.showMap(Math.floor(this.boardIndex / CHAPTER_LEVELS), true, true, true); else { this.loadBoard(next); }
     }
   }
 

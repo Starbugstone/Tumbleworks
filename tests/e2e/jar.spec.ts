@@ -4,7 +4,7 @@ import themes from '../../src/world/village-themes.json' with { type: 'json' };
 
 const KEY = 'tumbleworks.progress.v1';
 const NAMES = themes.flatMap((theme) => theme.name);
-interface Saved { completed: string[]; trim?: string }
+interface Saved { completed: string[]; trim?: string; poured?: number }
 
 /** The map after sixteen wins that never beat one gold marble each. */
 async function map(page: Page): Promise<void> {
@@ -60,4 +60,19 @@ test('the jar leaves with the map and covers none of its controls', async ({ pag
   expect(covered).toEqual([]);
   await page.getByRole('button', { name: 'Islands', exact: true }).click();
   await expect(page.locator('.jar')).toBeHidden();
+});
+
+test('marbles the jar has not shown yet pour in once, also after another screen cut them off', async ({ page }) => {
+  await map(page);
+  await expect.poll(async () => (await saved(page)).poured, { timeout: 30_000 }).toBe(16);
+  const flight = await page.evaluate(() => {
+    const { jar } = (window as unknown as { tumbleworks: { app: { world: { jar: { show(gold: number): void; hide(): void } } } } }).tumbleworks.app.world;
+    const flying = () => document.querySelectorAll('.jar-marble').length;
+    jar.show(20); const first = flying(); jar.hide(); // a film takes over the map
+    jar.show(20); const again = flying(); jar.hide();
+    jar.show(16);
+    return { first, again, none: flying() };
+  });
+  expect(flight).toEqual({ first: 4, again: 4, none: 0 });
+  expect((await saved(page)).poured).toBe(16);
 });
