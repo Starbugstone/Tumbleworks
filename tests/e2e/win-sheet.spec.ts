@@ -74,15 +74,16 @@ for (const surface of ['sheet', 'toy'] as const) test(`a tap on the ${surface} s
   await expect(page.getByRole('button', { name: 'Play next', exact: true })).toBeFocused();
 });
 
-test('a hint costs two marbles, a replay without it wins them back, and the best result stays', async ({ page }) => {
+test('a hint costs one marble, a replay without it wins it back, and the best result stays', async ({ page }) => {
   await open(page, 'loop-1');
   await page.locator('#hint').tap();
   await win(page, 'loop-1');
   await page.touchscreen.tap(187, 250);
-  await expect(page.getByRole('region', { name: /1 of 3 gold marbles\. Hint used\. Best chain: \d+, target \d+/ })).toBeVisible();
+  await expect(page.getByRole('region', { name: /2 of 3 gold marbles\. Hint used\. Best chain: \d+, target \d+/ })).toBeVisible();
   await expect(page.locator('#win .strike')).toBeVisible();
-  await expect(page.locator('#win .socket.in')).toHaveCount(1);
-  expect((await saved(page)).best).toBeUndefined();
+  await expect(page.locator('#win .win-hint .socket')).not.toHaveClass(/\bin\b/);
+  await expect(page.locator('#win .socket.in')).toHaveCount(2);
+  expect((await saved(page)).best).toEqual({ 'loop-1': 2 });
   await page.getByRole('button', { name: 'Play this level again', exact: true }).tap();
   await expect(page.locator('#win')).toBeHidden();
   await win(page, 'loop-1');
@@ -92,7 +93,7 @@ test('a hint costs two marbles, a replay without it wins them back, and the best
   await page.locator('#hint').tap();
   await win(page, 'loop-1');
   await page.touchscreen.tap(187, 250);
-  await expect(page.locator('#win .socket.in')).toHaveCount(1);
+  await expect(page.locator('#win .socket.in')).toHaveCount(2);
   expect(await saved(page)).toMatchObject({ completed: ['loop-1'], best: { 'loop-1': 3 } });
   await page.locator('#levels-toggle').tap();
   await expect(page.getByRole('button', { name: 'Level 2: Loop Sort, completed, 3 of 3 gold marbles' }).locator('.on')).toHaveCount(3);
@@ -200,8 +201,9 @@ test('close finishes build a combo in the counter pill, which drains, and undo c
   await expect(load).toHaveAttribute('data-more', 'x6');
   await run(50);
   await expect(load).not.toHaveAttribute('data-combo');
+  // The lone finish above still holds its window open, so two more make three.
   await finish(); await finish();
-  await expect(load).toHaveAttribute('data-combo', '2/2');
+  await expect(load).toHaveAttribute('data-combo', '3/3');
   await page.evaluate(() => { const { app } = (window as unknown as GameWindow).tumbleworks; app['activate']('lane0'); app['undo'](); });
   await expect(load).not.toHaveAttribute('data-combo');
 });
@@ -317,6 +319,7 @@ test('a double tap on Build shows the building rise instead of starting the next
   await open(page, 'loop-1', ['board-1', 'tube-1']);
   await win(page, 'loop-1');
   await after(page, 1.2);
+  await page.locator('#win-next').click({ trial: true }); // the sheet has stopped rising
   const button = (await page.locator('#win-next').boundingBox())!, at = [button.x + button.width / 2, button.y + button.height / 2] as const;
   await page.evaluate(([x, y]) => {
     // Both taps inside one task: how fast a finger is does not depend on this machine.
