@@ -199,7 +199,7 @@ it('contains download/decode failures, stays silent and never retries per cue', 
   sfx.unlock(); await new Promise(resolve => setTimeout(resolve, 0));
 });
 
-it('varies small contacts without changing the established landing and chain pitch steps', async () => {
+it('varies small contacts and climbs one pentatonic step per combo link, five at most', async () => {
   const { sfx } = await import('../../src/audio');
   sfx.unlock(); await loaded();
   vi.spyOn(Math, 'random').mockReturnValueOnce(0).mockReturnValueOnce(0)
@@ -212,8 +212,16 @@ it('varies small contacts without changing the established landing and chain pit
   for (const slot of [0, 1, 4, 9]) sfx.deliver(slot);
   expect(buffers.slice(2).map(source => source.playbackRate.value)).toEqual([1, 2 ** (1 / 12), 2 ** (4 / 12), 2 ** (4 / 12)]);
   sfx.cancel();
-  for (const chain of [0, 1, 7, 10]) sfx.boxFilled(chain);
-  expect(buffers.slice(6).map(source => source.playbackRate.value)).toEqual([1, 2 ** (1 / 12), 2 ** (7 / 12), 2 ** (7 / 12)]);
+  for (const links of [0, 1, 4, 5, 10]) sfx.boxFilled(links);
+  expect(buffers.slice(6).map(source => source.playbackRate.value)).toEqual([1, 2 ** (2 / 12), 2 ** (9 / 12), 2, 2]);
+  sfx.cancel();
+  sfx.landing(3, 2);
+  // The seated box keeps its body; only the felt chord climbs.
+  expect(buffers.slice(11).map(source => source.playbackRate.value)).toEqual([1, 2 ** (4 / 12)]);
+  sfx.cancel();
+  for (const marble of [0, 1, 2]) sfx.goldMarble(marble, .13);
+  expect(buffers.slice(13).map(source => source.playbackRate.value)).toEqual([1, 2 ** (4 / 12), 2 ** (7 / 12), 1]);
+  expect(buffers.slice(13).every(source => source.start.mock.calls[0]?.[0] === 1.13)).toBe(true);
   expect(compressors[0]!.threshold.value).toBe(-8);
   expect(compressors[0]!.ratio.value).toBe(2);
   expect(compressors[0]!.release.value).toBe(.18);

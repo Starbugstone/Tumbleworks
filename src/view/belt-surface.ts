@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import type { BeltPath } from '../engine/belt-path';
 
 /** Belt plates: a seam every plate, a soft bevel after it, and a faint centre line. Low contrast on purpose. */
-function plateTexture(base: string, seam: string, bevel: string, edge: string): THREE.CanvasTexture {
+function plateTexture(): THREE.CanvasTexture {
+  const base = '#25383f', seam = '#17262d', bevel = '#435960', edge = '#202d32';
   const canvas = document.createElement('canvas');
   canvas.width = 256; canvas.height = 128;
   const ctx = canvas.getContext('2d');
@@ -40,9 +41,8 @@ export class BeltSurface {
   /** 0 at rest; a streak or a win lifts the plates and chevrons toward their own colours, lit from within. */
   setEnergy(value: number): void { this.mesh.material.emissiveIntensity = this.still ? 0 : value * 0.85; }
 
-  constructor(path: BeltPath, halfWidth: number, floorY: number, readonly plateLength: number,
-    palette = { base: '#25383f', seam: '#17262d', bevel: '#435960', edge: '#202d32' }) {
-    this.map = plateTexture(palette.base, palette.seam, palette.bevel, palette.edge);
+  constructor(path: BeltPath, halfWidth: number, floorY: number, readonly plateLength: number) {
+    this.map = plateTexture();
     const samples = 320;
     const positions: number[] = [], uvs: number[] = [], indices: number[] = [];
     for (let i = 0; i <= samples; i++) {

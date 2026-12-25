@@ -1,36 +1,28 @@
-import { TUB } from '../loop/layout';
 import * as THREE from 'three';
-import { candy, moulded } from '../engine/candy';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { candy } from '../engine/candy';
+import { TRUCK, TUB } from '../loop/layout';
 import type { Color } from '../sim/types';
+import { fuse, tinted } from './arcade';
 import { COLORS, decal } from './art';
+import { GATE } from './lorry-motion';
 
-interface Dimensions { bedWidth: number; bedLength: number; bedHeight: number; cabLength: number }
+const IVORY = 0xfff7e5, RUBBER = 0x20243a, CHROME = 0xbccbdc, GLASS = 0x17314c, GLINT = 0x8fc4ea, LAMP = 0xffefb0;
+/** Highest point of the cab roof above the deck a lorry stands on. */
+const ROOF = 1.3;
+const WHEEL = { radius: 0.22, width: 0.15, x: TRUCK.bedWidth / 2 + 0.005 } as const;
 
 /** One level owns these materials through its meshes; never reuse them after clearing the level. */
 export function lorryMaterials() {
-  const rubber = new THREE.MeshStandardMaterial({ color: 0x20243a, roughness: 0.8 });
-  const chrome = new THREE.MeshStandardMaterial({ color: 0xbccbdc, roughness: 0.3, metalness: 0.45 });
   return {
-    paints: new Map<Color, THREE.MeshStandardMaterial>(),
-    ivory: candy(new THREE.MeshStandardMaterial({ color: 0xfff7e5, roughness: 0.35, vertexColors: true })),
-    trim: new THREE.MeshStandardMaterial({ color: 0xfff7e5, roughness: 0.35 }),
-    rubber, chrome,
+    /** Every fixed part of every lorry: its colours come from the parts, so a lorry's body is one draw. */
+    body: candy(new THREE.MeshStandardMaterial({ roughness: 0.4, vertexColors: true })),
     // Ordinary and instanced geometry need separate material identities to keep shader variants stable.
-    tires: rubber.clone(), hubs: chrome.clone(),
-    windowMaterial: new THREE.MeshStandardMaterial({ color: 0x19364e, roughness: 0.12 }),
-    lights: new THREE.MeshBasicMaterial({ color: 0xffefb0, toneMapped: false }),
+    wheels: new THREE.MeshStandardMaterial({ roughness: 0.6, vertexColors: true }),
+    signs: new THREE.MeshBasicMaterial({ color: 0xfff9d8, side: THREE.DoubleSide, toneMapped: false }),
   };
 }
 export type LorryMaterials = ReturnType<typeof lorryMaterials>;
-
-/**
- * How far the tub walls stand above the bed, and how tall a cargo brick is. The walls are the taller, so the lit
- * wall and the cab lay real shadows across the bed and, more narrowly, across the load: that is what shows the
- * tub's depth from a camera that looks almost straight down.
- */
-export { TUB } from '../loop/layout';
 
 /**
  * One stretch of cargo: a chamfered brick whose length is set by moving its two ends apart, so the chamfers
@@ -53,7 +45,7 @@ export function cargoBrick(width: number, height = TUB.cargo, chamfer = 0.085): 
   tones.push(1, 1, 1, 1, 1, 1);
   for (let i = 0; i < 4; i++) {
     const j = (i + 1) % 4;
-    quad(top[j]!, top[i]!, rim[i]!, rim[j]!, 1.05, 1.05);
+    quad(top[j]!, top[i]!, rim[i]!, rim[j]!, 1.2, 1.12);
     quad(rim[j]!, rim[i]!, foot[i]!, foot[j]!, 0.86, 0.5);
   }
   const position = new THREE.BufferAttribute(new Float32Array(corners.length * 3), 3);
@@ -75,184 +67,180 @@ export function cargoBrick(width: number, height = TUB.cargo, chamfer = 0.085): 
   return { geometry, setLength };
 }
 
-/**
- * Cab faces local -z; the open tail faces the loop at +z. Cargo is added separately.
- */
-export function lorry(target: Color, dimensions: Dimensions, materials: LorryMaterials, latchColor: Color | null = null, decals?: Map<Color, THREE.MeshBasicMaterial>): { body: THREE.Group; setWheelTravel: (distance: number) => void; setLatched: (latched: boolean) => void; setUnloading: (state: 'pouring' | 'waiting' | null, time: number) => void } {
-  const { bedWidth: w, bedLength: length, bedHeight: h, cabLength: cab } = dimensions;
-  const body = new THREE.Group();
-  let paint = materials.paints.get(target);
-  if (!paint) { paint = candy(new THREE.MeshStandardMaterial({ color: COLORS[target].hex, roughness: 0.45, vertexColors: true })); materials.paints.set(target, paint); }
-  const { ivory, rubber, chrome, windowMaterial, lights } = materials;
-  const box = (width: number, height: number, depth: number, x: number, y: number, z: number, material: THREE.Material) => {
-    const radius = Math.min(.12, height / 3, depth / 3, width / 3);
-    // At portrait scale the mirrors, lamps and trim bevels cover a fraction of a pixel.
-    const mesh = new THREE.Mesh(new RoundedBoxGeometry(width, height, depth, radius < .045 ? 1 : 2, radius), material);
-    mesh.position.set(x, y, z);
+const box = (width: number, height: number, depth: number, x: number, y: number, z: number, radius = Math.min(0.12, height / 3, depth / 3, width / 3)): THREE.BufferGeometry =>
+  // At portrait scale the mirrors, lamps and trim bevels cover a fraction of a pixel.
+  new RoundedBoxGeometry(width, height, depth, radius < 0.045 ? 1 : 2, radius).translate(x, y, z);
+
+/** The lorry's paint, darker towards the wheels; most of the rise is low down, so lit tops keep the palette colour. */
+function painted(geometry: THREE.BufferGeometry, color: Color): THREE.BufferGeometry {
+  const flat = tinted(geometry, COLORS[color].hex);
+  const at = flat.getAttribute('position'), paint = flat.getAttribute('color');
+  for (let i = 0; i < at.count; i++) {
+    const below = 1 - Math.min(1, Math.max(0, at.getY(i) / 0.8)), tone = 1.03 - 0.4 * below * below;
+    paint.setXYZ(i, paint.getX(i) * tone, paint.getY(i) * tone, paint.getZ(i) * tone);
+  }
+  return flat;
+}
+
+/** The cab's side view, extruded across it: a tall roof, a windscreen raked towards the player and a snub bonnet. */
+function cabShell(width: number, back: number): THREE.BufferGeometry {
+  const bevel = 0.05, side = outline([[-0.13, 0.3], [-0.13, ROOF], [-0.64, ROOF], [-0.76, 0.82], [-0.86, 0.72], [-0.87, 0.3]]);
+  const shell = new THREE.ExtrudeGeometry(side, { depth: width - bevel * 2, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelOffset: -bevel, bevelSegments: 3 });
+  return shell.translate(0, 0, -(width / 2 - bevel)).rotateY(Math.PI / 2).translate(0, 0, back);
+}
+
+function bodyParts(target: Color, length: number): THREE.BufferGeometry[] {
+  const w = TRUCK.bedWidth, h = TRUCK.bedHeight, cab = length / 2;
+  const parts: THREE.BufferGeometry[] = [];
+  const add = (hex: number, ...geometries: THREE.BufferGeometry[]): void => { for (const geometry of geometries) parts.push(tinted(geometry, hex)); };
+  const paint = (...geometries: THREE.BufferGeometry[]): void => { for (const geometry of geometries) parts.push(painted(geometry, target)); };
+  add(RUBBER, box(w * 0.7, 0.08, length + 0.7, 0, 0.21, 0.35));
+  const wallTop = h + TUB.wall;
+  for (const side of [-1, 1]) {
+    const x = side * (w / 2 - 0.045);
+    paint(box(0.09, wallTop - 0.2, length + 0.02, x, (wallTop + 0.2) / 2, 0.01));
+    // An ivory capping rail held by painted clamps: the tub's outline from above.
+    add(IVORY, box(0.1, 0.06, length - 0.04, x, wallTop + 0.012, 0));
+    for (const at of [-0.44, 0, 0.44]) paint(box(0.12, 0.1, 0.16, x, wallTop + 0.01, at * length, 0.03));
+    // Mudguard, mirror, exhaust stack and headlamp.
+    paint(box(0.19, 0.2, 0.46, side * (w / 2 - 0.05), 0.5, cab + 0.52));
+    add(CHROME, box(0.1, 0.13, 0.07, side * w / 2, 0.98, cab + 0.6, 0.02),
+      new THREE.CylinderGeometry(0.05, 0.05, 1.1, 8).translate(side * (w / 2 - 0.08), 0.85, cab + 0.07));
+    add(RUBBER, new THREE.CylinderGeometry(0.03, 0.03, 0.02, 8).translate(side * (w / 2 - 0.08), 1.405, cab + 0.07));
+    // The lamps look up at the player as much as forward: the lorry's eyes.
+    const lamp = (radius: number, depth: number): THREE.BufferGeometry => new THREE.CylinderGeometry(radius, radius, depth, 12).rotateX(0.75).translate(side * 0.29, 0.68, cab + 0.81);
+    add(CHROME, lamp(0.125, 0.1));
+    add(LAMP, lamp(0.092, 0.13));
+  }
+  // The headboard closes the tub: a pale bulkhead, so a cab never runs into cargo of its own colour.
+  add(IVORY, box(w, wallTop - 0.1, 0.09, 0, (wallTop + 0.3) / 2, cab + 0.045));
+  paint(cabShell(w * 0.9, cab));
+  const raked = (geometry: THREE.BufferGeometry, out: number): THREE.BufferGeometry =>
+    geometry.rotateX(Math.atan2(ROOF - 0.82, 0.12)).translate(0, (ROOF + 0.82) / 2 + out * 0.3, cab + 0.7 + out);
+  add(GLASS, raked(new THREE.BoxGeometry(w * 0.76, 0.03, 0.4), 0.004));
+  // Two slanted reflections lift the glass off the paint without a mirror.
+  for (const [x, wide] of [[-0.17, 0.1], [-0.05, 0.04]] as const) {
+    const streak = new THREE.BoxGeometry(wide, 0.01, 0.36), at = streak.getAttribute('position');
+    for (let i = 0; i < at.count; i++) at.setX(i, at.getX(i) + x - at.getZ(i) * 0.35);
+    add(GLINT, raked(streak, 0.024));
+  }
+  add(IVORY, box(w * 0.84, 0.08, 0.1, 0, ROOF - 0.005, cab + 0.7, 0.035));
+  add(CHROME, box(w * 0.96, 0.13, 0.1, 0, 0.27, cab + 0.88), box(w * 0.3, 0.05, 0.05, 0, 0.5, cab + 0.875, 0.02), box(w * 0.3, 0.05, 0.05, 0, 0.6, cab + 0.87, 0.02));
+  return parts;
+}
+
+/** The bed is a plain slab cut into strips across its width, darkened a little where it meets each wall. */
+function bedFloor(length: number): THREE.BufferGeometry {
+  const w = TRUCK.bedWidth, h = TRUCK.bedHeight;
+  const bed = tinted(new THREE.BoxGeometry(w - 0.1, 0.09, length, 8, 1, 1).translate(0, h - 0.045, 0), 0x4a5967);
+  const at = bed.getAttribute('position'), color = bed.getAttribute('color');
+  for (let i = 0; i < at.count; i++) {
+    const fromWall = Math.max(0, (w / 2 - TUB.inset - Math.abs(at.getX(i))) / 0.14);
+    const light = at.getY(i) > h - 0.045 ? 0.8 + 0.2 * Math.min(1, fromWall) : 0.7;
+    color.setXYZ(i, color.getX(i) * light, color.getY(i) * light, color.getZ(i) * light);
+  }
+  return bed;
+}
+
+const outline = (points: readonly (readonly [number, number])[]): THREE.Shape => new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y)));
+/** Signs printed on the tailgate's inner face, measured outward from its hinge. */
+const sign = (shapes: THREE.Shape[]): THREE.BufferGeometry => new THREE.ShapeGeometry(shapes).rotateX(-Math.PI / 2).translate(0, 0.008, 0);
+const CHEVRON_STEP = 0.1;
+const chevron = (at: number): THREE.Shape => outline([[-0.26, at], [0, at + 0.07], [0.26, at], [0.26, at + 0.055], [0, at + 0.125], [-0.26, at + 0.055]]);
+const bar = (side: number): THREE.Shape => outline([[side * 0.06, 0.05], [side * 0.17, 0.05], [side * 0.17, 0.25], [side * 0.06, 0.25]]);
+
+export interface LorryShell {
+  /** The wheels stay on the deck; everything in `sprung` rides on them. */
+  readonly wheels: THREE.InstancedMesh;
+  readonly sprung: THREE.Group;
+  readonly setWheelTravel: (distance: number) => void;
+  readonly setLatched: (latched: boolean) => void;
+  readonly setUnloading: (state: 'pouring' | 'waiting' | null, time: number) => void;
+  /** Radians above level, hinged at the open end of the bed. */
+  readonly setGate: (angle: number) => void;
+}
+
+/** A lorry standing on y = 0, its bed centred on the origin: the cab faces the player at +z, the open tail the loop at -z. */
+export function lorry(target: Color, length: number, materials: LorryMaterials, latchColor: Color | null, decals: Map<Color, THREE.MeshBasicMaterial>): LorryShell {
+  const w = TRUCK.bedWidth, h = TRUCK.bedHeight;
+  const sprung = new THREE.Group();
+  const add = (parts: THREE.BufferGeometry[], parent: THREE.Object3D = sprung): THREE.Mesh => {
+    const mesh = new THREE.Mesh(fuse(parts), materials.body);
     mesh.castShadow = true;
-    body.add(mesh);
+    parent.add(mesh);
     return mesh;
   };
-  box(w * 0.85, 0.14, length + cab, 0, 0.15, -cab / 2, rubber);
-  // The bed is a plain slab cut into strips across its width, darkened a little where it meets each wall.
-  const bed = new THREE.BoxGeometry(w - 0.04, h * 0.55, length, 8, 1, 1).toNonIndexed();
-  const bedAt = bed.getAttribute('position');
-  const shade = new Float32Array(bedAt.count * 3);
-  const enamel = new THREE.Color(0x4a5967);
-  for (let i = 0; i < bedAt.count; i++) {
-    const fromWall = Math.max(0, (w / 2 - TUB.inset - Math.abs(bedAt.getX(i))) / 0.14);
-    const light = bedAt.getY(i) > 0 ? 0.8 + 0.2 * Math.min(1, fromWall) : 0.7;
-    shade.set([enamel.r * light, enamel.g * light, enamel.b * light], i * 3);
-  }
-  bed.setAttribute('color', new THREE.BufferAttribute(shade, 3));
-  const floor = new THREE.Mesh(bed, ivory);
-  floor.position.set(0, h * 0.72, 0);
-  body.add(floor);
-  for (const side of [-1, 1]) {
-    box(0.09, TUB.wall + 0.1, length + 0.06, side * (w / 2 - 0.045), h + TUB.wall / 2 - 0.05, -0.03, paint);
-    box(0.06, 0.05, length - 0.16, side * (w / 2 - 0.045), h + TUB.wall + 0.012, 0, ivory);
-  }
-  const cabZ = -(length + cab) / 2;
-  // The headboard closes the tub against the cab.
-  box(w, TUB.wall + 0.16, 0.1, 0, h + TUB.wall / 2 - 0.02, -length / 2 - 0.05, paint);
-  // A tall cab: its windscreen and nose face the player, the one upright face this view shows.
-  const roof = 1.08;
-  box(w, 0.5, cab, 0, 0.44, cabZ, paint);
-  box(w * 0.86, roof - 0.62, cab * 0.74, 0, (roof + 0.62) / 2, cabZ + 0.06, paint);
-  box(w * 0.74, roof - 0.74, 0.05, 0, (roof + 0.68) / 2 - 0.01, cabZ + 0.06 - cab * 0.37, windowMaterial);
-  // A projecting brow and a split windscreen give the cab its silhouette in the overhead view.
-  const windshieldZ = cabZ + 0.06 - cab * 0.37;
-  box(w * 0.93, 0.10, cab * 0.28, 0, roof - 0.024, windshieldZ, paint);
-  box(0.045, roof - 0.78, 0.038, 0, 0.84, windshieldZ - 0.038, ivory);
-  for (const side of [-1, 1]) {
-    box(w * 0.19, 0.16, cab * 0.83, side * w * 0.44, 0.59, cabZ - cab * 0.08, paint);
-    box(0.04, roof - 0.78, cab * 0.42, side * w * 0.43, (roof + 0.7) / 2, cabZ + 0.03, windowMaterial);
-    box(0.12, 0.08, 0.12, side * w * 0.54, 0.66, cabZ - cab * 0.25, chrome);
-    box(0.17, 0.11, 0.04, side * w * 0.31, 0.42, cabZ - cab / 2 - 0.02, lights);
-  }
-  box(w * 0.94, 0.09, 0.1, 0, 0.24, cabZ - cab / 2, chrome);
-  box(w * 0.4, 0.12, 0.035, 0, 0.39, cabZ - cab / 2 - 0.025, rubber);
-  // The open tail has a turned roller and side cheeks: the incoming row crosses this lip into its load.
-  const roller = new THREE.Mesh(new THREE.CylinderGeometry(.065, .065, w * .77, 14).toNonIndexed(), chrome);
-  roller.rotation.z = Math.PI / 2;
-  roller.position.set(0, h + .045, length / 2 + .045);
-  roller.castShadow = true;
-  body.add(roller);
-  for (const side of [-1, 1]) {
-    box(.08, .19, .25, side * (w / 2 - .046), h + .055, length / 2 + .06, rubber);
-  }
-  // Static details share a draw per material; the moving wheels are instanced below.
-  const batches = new Map<THREE.Material, THREE.BufferGeometry[]>();
-  for (const part of [...body.children]) {
-    if (!(part instanceof THREE.Mesh) || Array.isArray(part.material)) continue;
-    part.updateMatrix();
-    const geometry = part.geometry.applyMatrix4(part.matrix);
-    const batch = batches.get(part.material) ?? [];
-    batch.push(geometry);
-    batches.set(part.material, batch);
-    body.remove(part);
-  }
-  for (const [material, geometries] of batches) {
-    // Paint is two-tone, darker towards the wheels; every ivory part but the bed stays plain.
-    if (material === ivory) for (const geometry of geometries) {
-      if (!geometry.getAttribute('color')) geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(geometry.getAttribute('position').count * 3).fill(1), 3));
-    }
-    const merged = mergeGeometries(geometries);
-    if (!merged) throw new Error('Lorry geometry could not be merged');
-    if (material === paint) moulded(merged, 0.66, 1.04);
-    const mesh = new THREE.Mesh(merged, material);
-    mesh.castShadow = true;
-    // Of a lorry's parts only the ivory bed takes shadows, with the cargo bricks: the rest stay cheap.
-    mesh.receiveShadow = material === ivory;
-    body.add(mesh);
-    for (const geometry of geometries) geometry.dispose();
-  }
-  const badge = decal(target, w * 0.65, decals);
+  add(bodyParts(target, length));
+  // Of a lorry's parts only the bed takes shadows, with the cargo bricks: the rest stay cheap.
+  const bed = add([bedFloor(length)]);
+  bed.castShadow = false;
+  bed.receiveShadow = true;
+  const badge = decal(target, 0.52, decals);
   badge.rotation.x = -Math.PI / 2;
-  badge.position.set(0, roof + 0.006, cabZ + 0.06);
+  badge.position.set(0, ROOF + 0.006, length / 2 + 0.38);
   badge.name = 'final-colour-marker';
-  body.add(badge);
-  const tireGeometry = new THREE.CylinderGeometry(0.2, 0.2, 0.13, 12);
-  const hubGeometry = new THREE.CylinderGeometry(0.095, 0.095, 0.145, 10);
-  tireGeometry.rotateZ(Math.PI / 2);
-  hubGeometry.rotateZ(Math.PI / 2);
-  const tires = new THREE.InstancedMesh(tireGeometry, materials.tires, 6);
-  const hubs = new THREE.InstancedMesh(hubGeometry, materials.hubs, 6);
-  tires.castShadow = true;
-  body.add(tires, hubs);
-  const wheel = new THREE.Object3D();
+  sprung.add(badge);
+
+  const wheel = fuse([tinted(new THREE.CylinderGeometry(WHEEL.radius, WHEEL.radius, WHEEL.width, 14).rotateZ(Math.PI / 2), RUBBER),
+    tinted(new THREE.CylinderGeometry(0.11, 0.11, WHEEL.width + 0.02, 8).rotateZ(Math.PI / 2), CHROME)]);
+  const wheels = new THREE.InstancedMesh(wheel, materials.wheels, 6);
+  wheels.castShadow = true;
+  wheels.frustumCulled = false;
+  const at = new THREE.Object3D();
   let lastTravel = NaN;
   const setWheelTravel = (distance: number): void => {
     if (distance === lastTravel) return;
     lastTravel = distance;
     let index = 0;
-    for (const z of [cabZ, -length * 0.27, length * 0.34]) for (const side of [-1, 1]) {
-      wheel.position.set(side * (w / 2 + 0.01), 0.2, z);
-      wheel.rotation.x = distance / 0.2;
-      wheel.updateMatrix();
-      tires.setMatrixAt(index, wheel.matrix);
-      hubs.setMatrixAt(index++, wheel.matrix);
+    for (const z of [length / 2 + 0.52, length * 0.27, -length * 0.34]) for (const side of [-1, 1]) {
+      at.position.set(side * WHEEL.x, WHEEL.radius, z);
+      at.rotation.x = distance / WHEEL.radius;
+      at.updateMatrix();
+      wheels.setMatrixAt(index++, at.matrix);
     }
-    tires.instanceMatrix.needsUpdate = true;
-    hubs.instanceMatrix.needsUpdate = true;
+    wheels.instanceMatrix.needsUpdate = true;
   };
   setWheelTravel(0);
-  const unloading = new THREE.Group();
-  unloading.position.set(0, h + 0.08, length / 2 + 0.28);
-  const plate = new THREE.Mesh(new RoundedBoxGeometry(w * 0.8, 0.06, 0.78, 2, 0.02), rubber);
-  unloading.add(plate);
-  const arrowShape = new THREE.Shape();
-  arrowShape.moveTo(-0.2, 0.08);
-  arrowShape.lineTo(0, -0.11);
-  arrowShape.lineTo(0.2, 0.08);
-  arrowShape.lineTo(0.13, 0.14);
-  arrowShape.lineTo(0, 0.015);
-  arrowShape.lineTo(-0.13, 0.14);
-  arrowShape.closePath();
-  const arrowGeometry = new THREE.ShapeGeometry(arrowShape);
-  arrowGeometry.rotateX(-Math.PI / 2);
-  const arrows = Array.from({ length: 3 }, (_, index) => {
-    const material = new THREE.MeshBasicMaterial({ color: 0xfff9d8, transparent: true, toneMapped: false });
-    const arrow = new THREE.Mesh(arrowGeometry, material);
-    arrow.position.set(0, 0.04, (index - 1) * 0.23);
-    unloading.add(arrow);
-    return arrow;
-  });
-  const pause = new THREE.Group();
-  for (const side of [-1, 1]) {
-    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.03, 0.38), lights);
-    bar.position.set(side * 0.12, 0.045, 0);
-    pause.add(bar);
-  }
-  unloading.add(pause);
-  body.add(unloading);
+
+  // The tailgate is the lip marbles cross both ways: dark inside for its signs, painted outside.
+  const gate = new THREE.Group();
+  gate.position.set(0, h + 0.055, -length / 2 - 0.05);
+  const { length: reach, thickness } = GATE;
+  add([tinted(box(w * 0.94, thickness, reach, 0, -thickness / 2, -reach / 2, 0.02), RUBBER),
+    painted(box(w * 0.98, thickness, 0.07, 0, -thickness / 2 + 0.012, -reach + 0.035, 0.02).translate(0, h + 0.4, 0), target).translate(0, -h - 0.4, 0),
+    tinted(new THREE.CylinderGeometry(0.05, 0.05, w * 0.8, 10).rotateZ(Math.PI / 2), CHROME)], gate);
+  const chevrons = new THREE.Mesh(sign([chevron(0), chevron(CHEVRON_STEP)]), materials.signs), pause = new THREE.Mesh(sign([bar(-1), bar(1)]), materials.signs);
+  gate.add(chevrons, pause);
+  sprung.add(gate);
   const setUnloading = (state: 'pouring' | 'waiting' | null, time: number): void => {
-    unloading.visible = state !== null;
-    if (state === null) return;
     pause.visible = state === 'waiting';
-    arrows.forEach((arrow, index) => {
-      arrow.visible = state === 'pouring';
-      arrow.material.opacity = 0.3 + 0.7 * Math.max(0, Math.sin(time * 12 - index * 1.4));
-    });
+    chevrons.visible = state === 'pouring';
+    // One step of travel brings each chevron to the place of the next, so they run outward without a break.
+    chevrons.position.z = -(time * 0.6 % CHEVRON_STEP);
   };
   setUnloading(null, 0);
+
   const latch = new THREE.Group();
   latch.name = 'tailboard-latch';
-  latch.position.set(0, h + TUB.cargo + 0.1, length / 2 - 0.16);
-  const lock = new THREE.Mesh(new RoundedBoxGeometry(0.62, 0.12, 0.52, 2, 0.04), rubber);
-  latch.add(lock);
-  const shackle = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.045, 6, 12, Math.PI), chrome);
-  shackle.rotation.x = -Math.PI / 2;
-  shackle.position.z = -0.24;
-  latch.add(shackle);
+  latch.position.set(0, h + TUB.cargo + 0.12, -length / 2 + 0.3);
   if (latchColor) {
+    add([tinted(box(0.62, 0.12, 0.52, 0, 0, 0, 0.04), RUBBER),
+      tinted(new THREE.TorusGeometry(0.19, 0.045, 6, 12, Math.PI).rotateX(-Math.PI / 2).translate(0, 0, -0.24), CHROME)], latch);
     const mark = decal(latchColor, 0.43, decals);
     mark.rotation.x = -Math.PI / 2;
     mark.position.y = 0.075;
     latch.add(mark);
   }
-  body.add(latch);
+  sprung.add(latch);
   const setLatched = (latched: boolean): void => { latch.visible = latched; };
   setLatched(latchColor !== null);
-  return { body, setWheelTravel, setUnloading, setLatched };
+  return { wheels, sprung, setWheelTravel, setLatched, setUnloading, setGate: (angle) => { gate.rotation.x = angle; } };
+}
+
+/** The bar that joins two linked tailgates, one unit long before it is stretched across the lane gap. */
+export function couplingBar(materials: LorryMaterials): THREE.Mesh {
+  // Dark edges show on the ivory beds and the light stripe stays continuous across the dark lane gap, in grayscale too.
+  const bar = new THREE.Mesh(fuse([tinted(box(1, 0.16, 0.24, 0, 0, 0, 0.04), RUBBER), tinted(new THREE.BoxGeometry(1, 0.03, 0.07).translate(0, 0.095, 0), IVORY)]), materials.body);
+  bar.castShadow = true;
+  return bar;
 }

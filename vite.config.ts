@@ -1,6 +1,8 @@
 import { defineConfig } from 'vitest/config';
 import { dropTubeSolutions } from './scripts/drop-tube-solutions';
+import { noShippedResearch } from './scripts/no-shipped-research';
 import { rapierInlineGzip } from './scripts/rapier-inline-gzip';
+import { registeredBoards } from './scripts/registered-boards';
 
 // Films ship with authored motion. The earlier mechanical certificates remain
 // runnable research, including fixtures that require local archived receipts.
@@ -18,7 +20,7 @@ const shippingWorldTests = [
 const research = process.env.TW_VILLAGE_RESEARCH === '1';
 
 export default defineConfig({
-  plugins: [rapierInlineGzip(), dropTubeSolutions(), {
+  plugins: [rapierInlineGzip(), noShippedResearch(), registeredBoards(), dropTubeSolutions(), {
     name: 'demo-landing-page',
     enforce: 'post',
     configureServer(server) {
@@ -59,10 +61,11 @@ export default defineConfig({
   test: {
     include: research ? ['tests/world/**/*.test.ts'] : [
       'tests/rules/**/*.test.ts', 'tests/loop/**/*.test.ts', 'tests/machine/**/*.test.ts',
-      'tests/puzzles/**/*.test.ts', 'tests/breaks/**/*.test.ts', 'tests/engine/**/*.test.ts', 'tests/levelling/**/*.test.ts',
+      'tests/puzzles/**/*.test.ts', 'tests/breaks/**/*.test.ts', 'tests/engine/**/*.test.ts', 'tests/levelling/**/*.test.ts', 'tests/rewards/**/*.test.ts',
       ...shippingWorldTests,
     ],
     exclude: research ? shippingWorldTests : [],
+    setupFiles: research ? ['src/view/village-research-kit.ts'] : [],
     maxWorkers: 2,
   },
 });

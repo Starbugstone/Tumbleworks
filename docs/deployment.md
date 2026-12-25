@@ -22,7 +22,8 @@ Every job in `ci.yml` gates deployment.
 | --- | --- |
 | `game` | `npm ci`, typecheck, lint, shipping unit tests including puzzle physics/scripted witnesses and cinematic films, build with its first-download budget |
 | `browser` | Sixteen real-touch and rendering checks, using the Compose game server and pinned Playwright image with two workers |
-| `breaks` | The [ad preview](breaks.md) in the running game: every answer, withdrawal, other tab, failure and moment |
+| `rewards` | The win sheet, finish chains, gold marbles, marble jar, piece payoffs and drags in the running game |
+| `breaks` | The [ad preview](breaks.md) in the running game: every answer, withdrawal, other tab, failure and moment; three machines share its tests |
 | `hosting` | The controller's own tests, the preprod installation and branch gate, then `tests/o2switch/site-test.sh` |
 
 `site-test.sh` builds the commit with the real controller and the settings below, and serves the release with Apache. It checks the cache headers, the 404 and 403 rules, the HTTPS redirect and certificate renewal, then runs `tests/e2e/smoke.spec.ts` in Chromium: the page boots, the board draws and a real tap reaches the game. `tests/e2e/breaks-release.spec.ts` then finishes a construction stop under both host names: the [ad preview](breaks.md) appears on preprod only, and no request leaves the game.
@@ -32,6 +33,10 @@ geometry, visibility and camera checks plus the shipping world/Workshop tests.
 The superseded force/torque and native mechanical-certificate experiments remain
 available through `npm run test:research`; they are not deployment gates. Some
 research tests require archived local receipts and retain unresolved model exits.
+The research code stays in `src/` but the game cannot reach it: anything that needs
+the physical model goes through `src/view/village-research-kit.ts`, which only tests
+and offline scripts import. The build fails if a research module enters the bundle
+(`scripts/no-shipped-research.ts`).
 This separation does not remove or replace any puzzle-physics tests.
 
 The full Playwright suite and standalone performance test are not currently in the gate. The earlier 21-minute run and loaded instruction-toast failure are historical ninety-level observations, not the duration or result of the 120-level release. Run the full suite on the reviewed release revision, then run performance alone with `--no-deps`, and record actual results in [verification.md](verification.md). Browser measurements do not establish physical-phone performance.

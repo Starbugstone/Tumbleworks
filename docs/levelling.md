@@ -126,7 +126,15 @@ docker compose exec -T dev npx tsx scripts/level-score.ts score <ids...>   # one
 docker compose exec -T dev npx tsx scripts/level-score.ts merge            # folds them into tests/levelling/scores.json
 docker compose exec -T dev npx tsx scripts/level-author.ts run <id> <want> <minutes>   # search one target, resumable
 docker compose exec -T dev npx tsx scripts/level-emit.ts <id:seed[:capacity]>...       # writes chosen candidates into the banks
+docker compose exec -T dev npx tsx scripts/gold-targets.ts play <shard> <shards> <dir>     # plays each level's orders, settled and tapped ahead, for the third gold marble's targets
+docker compose exec -T dev npx tsx scripts/gold-targets.ts emit <dir>                      # writes src/rewards/targets.ts once every shard is there
 ```
+
+`npm run build` carries only the boards in `src/play-order.ts` (`scripts/registered-boards.ts`). The development server, tests and scripts see the whole banks, so `/?try=<id>` works in development only; demos use campaign boards and the Workshop has its own. A saved ID that is not in the campaign is kept and ignored.
+
+The third gold marble asks for a chain of finishes in the conveyor games: one less than the best recorded win, or that best where every win would reach it, between 2 and 6. In Funnel Sort two different pacings must reach it. `emit` prints the spread and the levels that every recorded win reaches. The chain windows are in `src/rewards/combo.ts`; changing one needs only a new `emit`, because the shards store every finish.
+
+A registered level without a target, or one no recorded win reaches, fails `tests/rewards/`: replay the shards after changing a board, a witness or belt timing.
 
 Every candidate an author tries leaves a line in `output/current/levelling/first-stretch/candidates/<id>.jsonl`. Scores are keyed by a versioned hash of the scorer policy, seed sets and board rules (excluding ID, title and stored solution): changing a board without a re-score fails `tests/levelling/curve.test.ts`. A full re-score takes hours, so CI checks the table and replays six recorded games per game.
 

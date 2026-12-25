@@ -24,6 +24,8 @@ export const COLORS: Record<Color, Palette> = {
   black: { base: '#141821', light: '#606978', dark: '#06090f', hex: 0x141821 },
   white: { base: '#f3f5f0', light: '#fffefd', dark: '#b8c2c8', hex: 0xf3f5f0 },
 };
+/** Funnel Sort's crates and boxes take their marbles' colour. Black ones are slate, or they vanish into the dark tower and wells they stand in. */
+export const containerHex = (color: Color): number => color === 'black' ? 0x3d4757 : COLORS[color].hex;
 /** Ink for a pattern printed directly on coloured plastic. */
 export const cargoInk = (color: Color): string =>
   color === 'yellow' || color === 'orange' || color === 'white' ? '#202335' : '#fff9ee';
@@ -130,10 +132,10 @@ export function drawSymbol(ctx: Ctx, color: Color, cx: number, cy: number, r: nu
   ctx.restore();
 }
 
-/** Printed on containers, with a light backing for contrast on every plastic color. */
-export function containerSymbolTexture(color: Color): THREE.CanvasTexture {
+/** Printed on containers, with a backing for contrast on every plastic color. On a dark rail (`dark`) every mark is solid ivory, never a hollow outline. */
+export function containerSymbolTexture(color: Color, dark = false): THREE.CanvasTexture {
   return texture(canvas(128, 128, (ctx) => {
-    const ink = cargoInk(color);
+    const ink = dark ? '#fff9ee' : cargoInk(color);
     // A narrow keyline keeps the punched mark readable over empty slate rails, too.
     ctx.fillStyle = ink === '#202335' ? '#fff1d1' : '#192830';
     drawSymbol(ctx, color, 64, 64, 56);

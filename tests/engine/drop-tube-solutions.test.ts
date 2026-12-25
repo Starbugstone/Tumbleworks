@@ -19,3 +19,8 @@ it.each(['levels', 'island-boards', 'variety-boards'])('leaves no answer in %s',
   expect(bank(name)).toMatch(/"?solution"?: \[\s*\{/);
   expect(dropSolutions(bank(name))).not.toMatch(/"?solution"?: \[[^\]]/);
 });
+
+it('also removes them from the bank the build writes with only its registered boards', () => {
+  const written = `export const TUBE_BOARDS = ${JSON.stringify(TUBE_ISLAND_BOARDS)};`;
+  expect(dropSolutions(written)).toBe(`export const TUBE_BOARDS = ${JSON.stringify(TUBE_ISLAND_BOARDS.map(board => ({ ...board, solution: [] })))};`);
+});

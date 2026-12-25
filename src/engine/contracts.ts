@@ -1,4 +1,3 @@
-import type { Color } from '../sim/types';
 import type { Replayable } from './replay';
 import type { PhysicsService } from './physics';
 import type { Stage } from './stage';
@@ -50,9 +49,11 @@ export interface GameRuntime {
    */
   readonly still?: boolean;
   readonly canUndo: boolean;
+  /** Moves made on this line, where the game counts moves: its target limits them. Elsewhere the target is a chain of finishes. */
+  readonly moves?: number;
+  /** Finishes this close together form a chain, in simulation seconds, or in moves where the game counts them. */
+  readonly comboWindow: number;
   readonly counter: { label: string; value: string; full?: boolean };
-  readonly preview: readonly Color[];
-  readonly previewLabel: string;
   readonly jamSummary?: string;
   readonly jamReason: string;
   activate(target: string): readonly Feedback[];

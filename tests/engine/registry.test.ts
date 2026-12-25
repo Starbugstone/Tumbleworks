@@ -14,8 +14,6 @@ class SpinRuntime implements GameRuntime {
   readonly game = { steps: 0, actions: [], step: () => undefined, perform: () => false, fingerprint: () => '' };
   private turns = 0;
   readonly busy = false;
-  readonly preview: readonly Color[] = [];
-  readonly previewLabel = '';
   readonly jamReason = '';
   readonly frames: { alpha: number; seconds: number }[] = [];
   resizes = 0;
@@ -24,6 +22,8 @@ class SpinRuntime implements GameRuntime {
   constructor(readonly services: GameServices) {}
   get status(): 'playing' | 'won' { return this.turns === 2 ? 'won' : 'playing'; }
   get canUndo(): boolean { return this.turns > 0; }
+  get moves(): number { return this.turns; }
+  readonly comboWindow = 2;
   get counter() { return { label: 'Turns', value: String(this.turns) }; }
   activate(target: string): readonly Feedback[] {
     if (target !== 'spin' || this.status === 'won') return [];

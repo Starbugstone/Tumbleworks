@@ -110,10 +110,10 @@ export const TRUCK = {
   mouthGap: LOOP.channelHalf + 0.4,
   arriveSeconds: 0.38,
   leaveSeconds: 0.85,
-  /** A short dispatch pad beyond the rim: a leaving truck shrinks away over it. */
+  /** Where the machine's leaving truck ends, beyond the rim. The view drives it out along its own path (`departure` in `src/view/lorry-motion.ts`). */
   exitLength: 1.7,
 } as const;
-/** A leaving lorry lifts clear of the belt while it shrinks away. */
+/** How far the machine lifts a leaving lorry off its bay; the view draws its own departure instead. */
 export const LIFT_OFF = 1.6;
 /** A share of a lorry's bed as a whole percentage. Plain rounding, so equal loads always print the same number. */
 export const sharePercent = (units: number, capacity: number): number => Math.round((units / capacity) * 100);

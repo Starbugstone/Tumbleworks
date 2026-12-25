@@ -84,6 +84,7 @@ async function primaryFits(page: Page): Promise<void> {
     expect(rect.height).toBeGreaterThanOrEqual(44); expect(rect.height).toBeLessThanOrEqual(50);
     expect(await button.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
     for (const stop of await page.locator('.map-stop').all()) {
+      await expect(stop).toBeVisible(); // the places appear once the camera has reached the location
       const target = (await stop.boundingBox())!;
       const overlaps = rect.x < target.x + target.width + 7 && rect.x + rect.width > target.x - 7 && rect.y < target.y + target.height + 7 && rect.y + rect.height > target.y - 7;
       expect(overlaps, 'the primary row clears every construction target and its outline').toBe(false);
@@ -186,11 +187,11 @@ test('three actual games construct one stop and require a new map touch', async 
     });
     await solve(page, index);
     if (index < 2) {
-      const next = page.getByRole('button', { name: 'Play next level', exact: true });
+      const next = page.getByRole('button', { name: 'Play next', exact: true });
       await expect(next).toBeVisible();
       if (index === 0) await page.screenshot({ path: 'output/current/review-fixes/navigation/campaign-win.png' });
       await next.tap(); await expect(page.locator('#journey-transition')).toBeHidden();
-    }
+    } else await page.getByRole('button', { name: 'Build', exact: true }).tap();
   }
   await expect(page.locator('body')).toHaveAttribute('data-screen', 'map');
   await expect(page.locator('.map-stop[data-round="0"]')).toHaveAttribute('data-status', 'built');
@@ -329,8 +330,9 @@ test('finishing a location earns its film, skip connects to the next location, a
   await expect(page.locator('#journey-transition')).toBeHidden();
   await page.evaluate(() => { (window as unknown as GameWindow).tumbleworks.app.manualClock = true; });
   await solve(page, 29);
-  // Resume the normal player clock before waiting for the celebration and film.
+  // Resume the normal player clock before the celebration, the sheet and the film.
   await page.evaluate(() => { (window as unknown as GameWindow).tumbleworks.app.manualClock = false; });
+  await page.getByRole('button', { name: 'Build', exact: true }).tap({ timeout: 45_000 });
   await expect(page.locator('body')).toHaveAttribute('data-screen', 'film', { timeout: 45_000 });
   expect(await page.evaluate(() => {
     const world = ((window as unknown as GameWindow).tumbleworks.app as unknown as { world: FilmProbe }).world;

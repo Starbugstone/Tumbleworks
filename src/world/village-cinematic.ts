@@ -7,12 +7,12 @@ import {
   mechanismMatrix,
   villageEase,
 } from "../view/machine-primitives";
-import {
-  validateVillagePlan,
-  type VillageContactRecord,
-  type VillageSegment,
-  type VillageTimeBoundary,
-  type VillageTransferInterval,
+import { validateVillagePlan } from "./village-validation";
+import type {
+  VillageContactRecord,
+  VillageSegment,
+  VillageTimeBoundary,
+  VillageTransferInterval,
 } from "./village-program";
 import {
   villagePort,
@@ -20,7 +20,7 @@ import {
   type VillagePort,
   type VillageStation,
 } from "./village-plan";
-import { VillageTerminalPath } from "./village-terminal";
+import { VillageTerminalPath } from "./village-terminal-path";
 import { VILLAGE_SHAPES } from "./village-shapes";
 import type {
   VillageAuxiliary,

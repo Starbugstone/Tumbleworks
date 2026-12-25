@@ -4,9 +4,9 @@ import type { GameServices, ScreenPoint } from './contracts';
 import type { MarbleEntity } from './marbles';
 import { FIXED_SECONDS, type Point3 } from './physics';
 import { landingWeight, seat, SEAT_SECONDS } from './arrival';
-import { boxCorners, frameBoard } from './framing';
+import { frameBoard } from './framing';
 import { focusOn } from './finish';
-import { rackFlightAcross, rackFlightY } from './rack-flight';
+import { arcHeight, flightSeconds, rackFlightAcross, rackFlightY } from './rack-flight';
 import { Shake } from './shake';
 
 /**
@@ -14,11 +14,14 @@ import { Shake } from './shake';
  * flight is drawn up toward, to pass over what stands between. `bounce` scales its rebound once it lands: 0 for a
  * marble that another is about to land on.
  */
-interface Placement { readonly id: string; readonly color: Color; readonly radius: number; readonly at: Point3; readonly target?: string; readonly delay?: number; readonly duration?: number; readonly clear?: number; readonly bounce?: number }
-interface Actor { readonly entity: MarbleEntity; radius: number; target: Point3 }
-interface Motion { readonly from: Point3; readonly to: Point3; time: number; readonly delay: number; readonly duration: number; readonly clear: number; readonly bounce: number; landed: boolean }
-/** Seconds a marble takes to fly to its new place, before the distance it has to cross is added. */
-const FLIGHT_SECONDS = 0.28;
+interface Placement { readonly id: string; readonly color: Color; readonly radius: number; readonly at: Point3; readonly delay?: number; readonly duration?: number; readonly clear?: number; readonly arc?: number; readonly bounce?: number }
+interface Actor { readonly entity: MarbleEntity; radius: number; target: Point3; dx: number; dy: number }
+/** One marble's whole way as a function of time, so a later pour can see where it will be. */
+export interface Flight { readonly from: Point3; readonly to: Point3; readonly delay: number; readonly duration: number; readonly clear: number; readonly arc: number }
+/** `lead` is the flight a marble was still on when it was sent further: it lands from that one before it leaves again. */
+interface Motion extends Flight { time: number; bounce: number; landed: boolean; readonly lead: Motion | undefined }
+/** Room between the centres of two marbles in the air, each drawn a little long; in one column they stand closer. */
+const BERTH = 1.09, STACKED = 1.015;
 const UP = new THREE.Vector3(0, 1, 0);
 
 /** Stable actors can be retargeted during motion. Rules never wait for presentation. */
@@ -34,8 +37,7 @@ export abstract class BoardView {
   private readonly raycaster = new THREE.Raycaster();
   private readonly hitObjects: THREE.Object3D[] = [];
   private readonly anchors = new Map<string, THREE.Vector3>();
-  private bursts: { entity: MarbleEntity; at: Point3; to?: Point3; radius: number; time: number }[] = [];
-  protected framing: Point3[] | null = null;
+  protected framing: Point3[] = [];
   /** Where each marble in the air is this tick, for a view that draws trails behind them. */
   protected readonly flying: Point3[] = [];
   /** Kept for the exceptional moment only; a view decides when that is. */
@@ -50,12 +52,12 @@ export abstract class BoardView {
     this.scene = services.stage.createScene('studio');
     this.scene.add(this.board, this.actors, this.marbleLayer);
   }
-  get busy(): boolean { return this.motions.size > 0 || this.bursts.length > 0; }
+  get busy(): boolean { return this.motions.size > 0; }
 
-  protected hit(object: THREE.Object3D, target: string, at: Point3, follow = false): void {
+  protected hit(object: THREE.Object3D, target: string, at: Point3): void {
     object.userData['target'] = target;
     this.hitObjects.push(object);
-    this.anchors.set(target, follow ? object.position : new THREE.Vector3(at.x, at.y, at.z));
+    this.anchors.set(target, new THREE.Vector3(at.x, at.y, at.z));
   }
 
   protected clearActors(): void {
@@ -83,24 +85,71 @@ export abstract class BoardView {
         entity.mesh.position.set(entry.at.x, entry.at.y, entry.at.z);
         entity.mesh.rotation.set(0.3 + entry.at.z, entry.at.x, 0.15);
         this.marbleLayer.add(entity.mesh);
-        actor = { entity, radius: entry.radius, target: entry.at };
+        actor = { entity, radius: entry.radius, target: entry.at, dx: 0, dy: 0 };
         this.marbles.set(entry.id, actor);
       }
       const changed = new THREE.Vector3(entry.at.x, entry.at.y, entry.at.z).distanceToSquared(
         new THREE.Vector3(actor.target.x, actor.target.y, actor.target.z)) > 0.00001;
+      const from = this.leaves(entry.id);
       actor.target = entry.at;
       actor.radius = entry.radius;
       actor.entity.mesh.scale.setScalar(entry.radius);
       if (!animate) this.placeMarble(entry.id, entry.at);
       else if (changed) {
-        this.stop(entry.id);
-        const from = this.marblePosition(entry.id) ?? entry.at;
-        this.motions.set(entry.id, { from, to: entry.at, time: 0, delay: entry.delay ?? 0, bounce: entry.bounce ?? 1, landed: false,
-          duration: entry.duration ?? FLIGHT_SECONDS + 0.014 * Math.hypot(entry.at.x - from.x, entry.at.z - from.z),
+        const lead = this.underWay(entry.id);
+        const distance = Math.hypot(entry.at.x - from.x, entry.at.z - from.z);
+        actor.dx = actor.dy = 0;
+        this.motions.set(entry.id, { from, to: entry.at, time: 0, delay: entry.delay ?? 0, lead, landed: false,
+          bounce: this.calm ? 0 : (entry.bounce ?? 1) * entry.radius * 2.6,
+          duration: entry.duration ?? flightSeconds(distance), arc: entry.arc ?? arcHeight(distance),
           clear: entry.clear ?? Math.max(from.y, entry.at.y) + 1.5 });
       }
-      if (entry.target) this.hit(actor.entity.mesh, entry.target, entry.at, true);
     }
+  }
+
+  /** The flight a marble is on at a time, and how far along it is. */
+  private leg(motion: Motion, time: number): { leg: Motion; t: number } {
+    let leg = motion;
+    while (leg.lead && time <= leg.delay) { leg = leg.lead; time += leg.time; }
+    return { leg, t: (time - leg.delay) / leg.duration };
+  }
+
+  private along({ from, to, clear, arc }: Flight, t: number): Point3 {
+    if (t <= 0) return from;
+    if (t >= 1) return to;
+    // Rise inside the opening, arc over the rack and drop vertically into the destination.
+    const across = rackFlightAcross(t);
+    return { x: from.x + across * (to.x - from.x), y: rackFlightY(from.y, to.y, clear, t, arc), z: from.z + across * (to.z - from.z) };
+  }
+
+  /** Where a marble already sent will be, its rebound included. */
+  private ahead(motion: Motion, time: number): Point3 {
+    const { leg, t } = this.leg(motion, time), at = this.along(leg, t);
+    if (t < 1 || leg !== motion) return at;
+    seat((t - 1) * leg.duration, this.weight, this.seated);
+    return { ...at, y: at.y + this.seated.lift * leg.bounce };
+  }
+
+  /**
+   * The least wait, in seconds, after which a new group meets no marble already under way: not in the air, over a
+   * tube it leaves or in the column it joins. Earlier flights keep their paths, so the wait ends with the last of them at worst.
+   */
+  protected berth(ids: readonly string[], wait: number, plan: (wait: number) => readonly Flight[]): number {
+    const busy = [...this.motions].filter(([id]) => !ids.includes(id)).map(([, motion]) => motion);
+    const ticks = Math.ceil(Math.max(0, ...busy.map((motion) => motion.delay + motion.duration + SEAT_SECONDS - motion.time)) / FIXED_SECONDS);
+    const ahead = Array.from({ length: ticks }, (_, tick) => busy.map((motion) => this.ahead(motion, motion.time + (tick + 1) * FIXED_SECONDS)));
+    const meets = (flight: Flight): boolean => {
+      for (let tick = Math.max(0, Math.floor(flight.delay / FIXED_SECONDS)); tick < ticks; tick++) {
+        const at = this.along(flight, ((tick + 1) * FIXED_SECONDS - flight.delay) / flight.duration);
+        if (ahead[tick]!.some(({ x, y, z }) => {
+          const across = (x - at.x) ** 2 + (z - at.z) ** 2;
+          return across + (y - at.y) ** 2 < (across < .01 ? STACKED : BERTH) ** 2;
+        })) return true;
+      }
+      return false;
+    };
+    while (wait < ticks * FIXED_SECONDS && plan(wait).some(meets)) wait += FIXED_SECONDS;
+    return wait;
   }
 
   protected marblePosition(id: string): Point3 | undefined {
@@ -121,45 +170,69 @@ export abstract class BoardView {
     const actor = this.marbles.get(id);
     if (actor) this.placeMarble(id, actor.target);
   }
-  protected stop(id: string): void {
-    this.motions.delete(id);
+  /** A marble's flight until it has touched down, whether it is waiting to leave or in the air. */
+  private underWay(id: string): Motion | undefined {
+    const motion = this.motions.get(id);
+    return motion?.landed ? undefined : motion;
   }
-
-  protected burst(entries: readonly { color: Color; at: Point3; to?: Point3 }[], radius: number): void {
-    this.bursts.push(...entries.map(({ color, at, to }) => {
-      const entity = this.services.stage.marbles.create(color, radius);
-      entity.mesh.position.set(at.x, at.y, at.z);
-      this.marbleLayer.add(entity.mesh);
-      return { entity, at, to, radius, time: 0 };
-    }));
+  /** Another group is about to land on these: the ones still in the air come to rest without a rebound. */
+  protected settle(ids: readonly string[]): void {
+    for (const id of ids) { const motion = this.underWay(id); if (motion) motion.bounce = 0; }
+  }
+  /** Where a marble starts from if it is sent on now: where it stands, never pressed below its place, or where it is about to land. */
+  protected leaves(id: string): Point3 {
+    const under = this.underWay(id), at = this.marblePosition(id)!;
+    return under?.to ?? { ...at, y: Math.max(at.y, this.marbles.get(id)!.target.y) };
+  }
+  /** Seconds until a marble under way touches down. */
+  protected landsIn(id: string): number {
+    const motion = this.underWay(id);
+    return motion ? motion.delay + motion.duration - motion.time : 0;
+  }
+  /** How high the centre of a marble may stand here without meeting one that is waiting above it or passing over it. */
+  protected headroom(x: number, z: number, own: readonly string[], above = 0): number {
+    let room = Infinity;
+    for (const [id, motion] of this.motions) {
+      if (motion.landed || own.includes(id)) continue;
+      const { x: ax, y, z: az } = this.marbles.get(id)!.entity.mesh.position, across = (ax - x) ** 2 + (az - z) ** 2;
+      if (y > above && across < BERTH ** 2) room = Math.min(room, y - (across < .01 ? STACKED : Math.sqrt(BERTH ** 2 - across)));
+    }
+    return room;
+  }
+  /** Ends a marble's motion where it is. True when it had not touched down yet. */
+  protected stop(id: string): boolean {
+    const motion = this.motions.get(id);
+    this.motions.delete(id);
+    return !!motion && !motion.landed;
   }
 
   step(): void {
     this.flying.length = 0;
+    const waiting: [string, THREE.Vector3, number][] = [];
     for (const [id, motion] of this.motions) {
       const actor = this.marbles.get(id);
       if (!actor) { this.stop(id); continue; }
       motion.time += FIXED_SECONDS;
       const mesh = actor.entity.mesh, radius = actor.radius;
-      const { from, to } = motion;
-      const t = (motion.time - motion.delay) / motion.duration;
+      const { to } = motion, { leg, t } = this.leg(motion, motion.time);
       // Waiting its turn: the marbles of a group leave one after another.
-      if (t <= 0) continue;
+      if (t <= 0) { waiting.push([id, mesh.position, leg.from.y]); continue; }
       if (t < 1) {
-        // Rise inside the opening, travel over the rack and drop vertically into the destination.
-        const u = t + 0.42 * Math.sin(Math.PI * 2 * t) / (Math.PI * 2);
-        const across = rackFlightAcross(u);
-        const x = from.x + across * (to.x - from.x), z = from.z + across * (to.z - from.z);
-        const y = rackFlightY(from.y, to.y, motion.clear, u);
+        const { x, y, z } = this.along(leg, t);
         this.heading.set(x - mesh.position.x, y - mesh.position.y, z - mesh.position.z);
         mesh.position.set(x, y, z);
         // In the air a marble is drawn a little long along its travel, and leaves a trail.
         if (!this.calm && this.heading.lengthSq() > 1e-6) {
           mesh.quaternion.setFromUnitVectors(UP, this.heading.normalize());
-          const reach = 0.06 + 0.12 * u;
+          const reach = 0.11 * t;
           mesh.scale.set(radius * (1 - reach * 0.45), radius * (1 + reach), radius * (1 - reach * 0.45));
           this.flying.push(mesh.position);
         }
+        continue;
+      }
+      if (leg !== motion) {
+        mesh.scale.setScalar(radius);
+        mesh.position.set(leg.to.x, leg.to.y, leg.to.z);
         continue;
       }
       if (!motion.landed) {
@@ -176,30 +249,17 @@ export abstract class BoardView {
       }
       // Touched down: it lands flat and a little large, springs back round and, if nothing follows it, rebounds once.
       seat(age, this.weight, this.seated);
+      if (!motion.bounce) this.seated.tall = Math.min(1, this.seated.tall);
       mesh.quaternion.identity();
       mesh.scale.set(radius * this.seated.wide, radius * this.seated.tall, radius * this.seated.wide);
-      mesh.position.set(to.x, to.y + this.seated.lift * motion.bounce * radius * 2.6 - radius * (1 - this.seated.tall), to.z);
+      mesh.position.set(to.x + actor.dx, to.y + actor.dy + this.seated.lift * motion.bounce - radius * (1 - this.seated.tall), to.z);
     }
-    this.bursts = this.bursts.filter((entry) => {
-      entry.time += FIXED_SECONDS;
-      const transport = entry.to ? 0.14 : 0;
-      const t = Math.max(0, Math.min(1, (entry.time - transport) / 0.22));
-      if (entry.to) {
-        const travel = Math.min(1, entry.time / transport);
-        entry.entity.mesh.position.set(entry.at.x + (entry.to.x - entry.at.x) * travel,
-          entry.at.y + (entry.to.y - entry.at.y) * travel + Math.sin(travel * Math.PI) * 0.75 + t,
-          entry.at.z + (entry.to.z - entry.at.z) * travel);
-      } else entry.entity.mesh.position.y = entry.at.y + t * 1.2;
-      entry.entity.mesh.scale.setScalar(entry.radius * (1 - t));
-      if (t === 1) this.services.stage.marbles.release(entry.entity);
-      return t < 1;
-    });
+    // One that waits rides its column back up, and ducks under a flight that passes over it.
+    for (const [id, at, rest] of waiting) at.y = Math.min(at.y + (rest - at.y) * .4, this.headroom(at.x, at.z, [id], at.y));
   }
 
   cancelMotion(): void {
     for (const id of this.motions.keys()) this.stop(id);
-    for (const entry of this.bursts) this.services.stage.marbles.release(entry.entity);
-    this.bursts = [];
   }
 
   pick(x: number, y: number): string | null {
@@ -221,24 +281,30 @@ export abstract class BoardView {
     const width = canvas.clientWidth || window.innerWidth;
     const height = canvas.clientHeight || window.innerHeight;
     renderer.setSize(width, height, false);
-    if (!this.framing) {
-      this.board.updateMatrixWorld(true);
-      this.marbleLayer.updateMatrixWorld(true);
-      const bounds = new THREE.Box3().setFromObject(this.board).union(new THREE.Box3().setFromObject(this.marbleLayer));
-      this.framing = boxCorners(bounds);
-    }
     this.services.stage.fitShadows(this.scene, this.framing);
     frameBoard(this.camera, width, height, this.framing, new THREE.Vector3(0, this.elevation, 0.65));
     focusOn(this.scene, this.camera, this.framing);
   }
-  /** Moves a resting marble off its place by `dy` and draws it `tall` times its height; a marble in motion is left to its motion. */
-  protected squeeze(id: string, dy: number, tall = 1): void {
+  /**
+   * Moves a marble's foot off its place with whatever holds it, draws it `tall` times its height and answers where its top is.
+   * One that has just landed keeps its own squash and rebounds no higher than `high`; one under way is left alone and answers for its place.
+   */
+  protected squeeze(id: string, foot: number, tall = 1, dx = 0, high = Infinity): number {
     const actor = this.marbles.get(id);
-    if (!actor || this.motions.has(id)) return;
-    const mesh = actor.entity.mesh, wide = tall === 1 ? 1 : 1 / Math.sqrt(tall);
-    mesh.position.y = actor.target.y + dy;
-    if (tall !== 1) mesh.quaternion.identity();
-    mesh.scale.set(actor.radius * wide, actor.radius * tall, actor.radius * wide);
+    if (!actor) return 0;
+    const mesh = actor.entity.mesh, motion = this.motions.get(id), radius = actor.radius;
+    if (motion && !motion.landed) return actor.target.y + foot + radius;
+    if (motion) {
+      mesh.position.set(mesh.position.x + dx - actor.dx, Math.min(high, mesh.position.y + foot - actor.dy), mesh.position.z);
+      actor.dx = dx;
+      actor.dy = foot;
+    } else {
+      const wide = tall === 1 ? 1 : 1 / Math.sqrt(tall);
+      mesh.position.set(actor.target.x + dx, actor.target.y + foot - radius * (1 - tall), actor.target.z);
+      if (tall !== 1) mesh.quaternion.identity();
+      mesh.scale.set(radius * wide, radius * tall, radius * wide);
+    }
+    return mesh.position.y + mesh.scale.y;
   }
   render(): void {
     this.shake.apply(this.camera, FIXED_SECONDS);

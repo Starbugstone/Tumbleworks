@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { TUBE_BOARDS } from '../../src/puzzles/levels';
 import { CAMPAIGN, PLAY_ORDER } from '../../src/campaign';
 import { worldProgress } from '../../src/world/progression';
+import type { App } from '../../src/view/App';
 
 test.use({ viewport: { width: 375, height: 690 }, deviceScaleFactor: 1 });
 
@@ -9,7 +10,7 @@ test('the Wi-Fi demo opens the registered boards and keeps a win in the demo sav
   const completed = CAMPAIGN.slice(0,45).map(level => level.id);
   const chapter = worldProgress(CAMPAIGN, new Set(completed)).chapters[0]!;
   const original = {
-    'tumbleworks.progress.v1': JSON.stringify({ completed, muted: true, current: CAMPAIGN[45]!.id }),
+    'tumbleworks.progress.v1': JSON.stringify({ completed, muted: true, current: CAMPAIGN[45]!.id, poured: completed.length }),
     'tumbleworks.preferences.v1': JSON.stringify({ locale: 'fr', guides: ['tube-1'] }),
     'tumbleworks.valley.v1': JSON.stringify({ seen: [chapter.key], chapter: 1 }),
   };
@@ -115,7 +116,7 @@ test('the staggered five-tube rack accepts a cross-row drag and its complete sol
     }
   }
   await expect(page.locator('#load')).toHaveText(/4\s*\/\s*4/);
-  await expect(page.locator('#card[data-kind="win"]')).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator('#win')).toBeVisible({ timeout: 60_000 });
   expect(await page.evaluate(() =>
     JSON.parse(localStorage.getItem('tumbleworks.progress.v1.demo') ?? '{}').completed
   )).toContain('tube-41');
@@ -168,4 +169,27 @@ test('the warm demo launcher opens the Little Harbour film after Tube Sort', asy
   await expect(page.getByRole('button', { name: 'Play film' })).toBeVisible();
   expect(await page.evaluate(() => performance.timeOrigin)).toBe(origin);
   expect(errors).toEqual([]);
+});
+
+test('closing the demo level menu by its button keeps the win that arrived behind it', async ({ page }) => {
+  await page.goto('/?demo=tube-1');
+  await expect(page.locator('#boot')).toBeHidden({ timeout: 60_000 });
+  await page.locator('#levels-toggle').tap();
+  await expect(page.locator('#levels')).toBeVisible();
+  await page.evaluate(moves => {
+    const { app } = (window as unknown as { tumbleworks: { app: App } }).tumbleworks;
+    app.manualClock = true;
+    for (const { from, to } of moves) {
+      app['activate']('tube' + from); app['activate']('tube' + to);
+      for (let tick = 0; tick < 90; tick++) app.advance(1 / 60, false);
+    }
+    for (let tick = 0; tick < 300 && app['ending'] !== 'won'; tick++) app.advance(1 / 60, false);
+    app['finishWin']('skip');
+  }, TUBE_BOARDS.find(board => board.id === 'tube-1')!.solution);
+  await page.locator('#menu-close').tap();
+  await expect(page.locator('#levels')).toBeHidden();
+  // The browser reports the step back after the menu has gone.
+  await expect.poll(() => page.evaluate(() => (history.state as { overlay?: string } | null)?.overlay ?? null)).toBeNull();
+  await page.waitForTimeout(300);
+  await expect(page.locator('#win')).toBeVisible();
 });

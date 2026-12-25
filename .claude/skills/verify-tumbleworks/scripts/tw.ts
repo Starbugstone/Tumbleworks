@@ -261,21 +261,21 @@ const journeys: Record<string, (browser: Browser) => Promise<void>> = {
     const completed = await completedIds(page);
     const stopStart = level.index === null ? null : firstLevelInRound(level.index);
     const stopDone = stopStart !== null && CAMPAIGN.slice(stopStart, stopStart + LEVELS_PER_STOP).every(item => completed.includes(item.id));
-    if (level.source === 'bank' || stopDone) {
-      await page.locator('body[data-screen="map"]').waitFor();
-    } else {
-      await page.locator('#card').waitFor({ state: 'visible' });
-    }
+    await page.locator('#win.counted').waitFor({ state: 'visible' });
+    const result = (await page.locator('#win').getAttribute('aria-label')) ?? '';
+    check(/^Nicely sorted!\. [123] of 3 gold marbles\./.test(result), `the win sheet announces its gold: ${result}`);
+    await evidence(page, 'win-sheet');
     if (level.source === 'workshop') {
       check((await state(page)).source === 'workshop', 'the win stays in the Workshop source');
       check(await page.getByRole('button', { name: 'Back to workshop', exact: true }).isVisible(), 'the win offers Back to workshop');
       check(JSON.stringify(completed.filter(id => campaignIds.has(id))) === JSON.stringify(campaignBefore), 'the Workshop win leaves campaign completion unchanged');
     } else if (level.source === 'bank' || stopDone) {
+      await page.getByRole('button', { name: stopDone ? 'Build' : 'Back to village', exact: true }).tap();
+      await page.locator('body[data-screen="map"]').waitFor();
       check((await state(page)).screen === 'map', level.source === 'bank' ? 'the finished trial returns to the map' : 'a finished stop returns to the map');
-      check(await page.locator('#card').isHidden(), 'the map return clears the ending card');
+      check(await page.locator('#win').isHidden(), 'the map return clears the win sheet');
     } else {
-      check(await page.locator('#card').isVisible(), 'the ending card is up');
-      check(await page.getByRole('button', { name: 'Next level', exact: true }).isVisible(), 'the card offers Next level within this stop');
+      check(await page.getByRole('button', { name: 'Play next', exact: true }).isVisible(), 'the sheet offers Play next within this stop');
     }
     await evidence(page, 'win-destination');
     check(completed.includes(level.id), `completion of ${level.id} is stored`);
@@ -413,11 +413,15 @@ const journeys: Record<string, (browser: Browser) => Promise<void>> = {
       for (const piece of taps) await tap(page, piece);
       check((await state(page)).status === 'won', `${level.id} wins inside the stop`);
       if (index < 2) {
-        const next = page.getByRole('button', { name: 'Next level', exact: true });
+        const next = page.getByRole('button', { name: 'Play next', exact: true });
         await next.waitFor({ state: 'visible' });
         await evidence(page, `won-${level.id}`);
         await next.tap();
         await touchReady(page);
+      } else {
+        await page.locator('#win.counted').waitFor({ state: 'visible' });
+        await evidence(page, `won-${level.id}`);
+        await page.getByRole('button', { name: 'Build', exact: true }).tap();
       }
     }
     await page.waitForFunction(() => (window as unknown as GameWindow).tumbleworks!.app.debugState().screen === 'map');

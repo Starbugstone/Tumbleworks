@@ -169,6 +169,7 @@ test('finishing the third real puzzle builds the second stop and unlocks its pro
   for (const move of solution) {
     await tapPiece(page, `tube${move.from}`); await tapPiece(page, `tube${move.to}`); await settle(page);
   }
+  await page.getByRole('button', { name: 'Build', exact: true }).tap();
   await ready(page, 'map');
   await expect(page.locator('.map-stop[data-status="built"]')).toHaveCount(2);
   await expect(page.locator('#world-workshop .wv-project-notice')).toHaveCount(1);

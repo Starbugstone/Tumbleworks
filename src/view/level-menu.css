@@ -17,7 +17,6 @@
 .level-number { display: grid; place-items: center; flex: 0 0 30px; width: 30px; height: 30px; border: 1px solid #9f8f77; border-radius: 50%; font-size: 14px; font-variant-numeric: tabular-nums; }
 #hud .chip.active { background: #24464b; border-color: #24464b; color: #fff9ee; box-shadow: 0 3px 0 #173237; }
 .chip.active .level-number { border-color: #d8bea0; }
-.chip.completed:not(.active) .level-number { background: var(--ink); border-color: var(--ink); color: #fff9ee; }
 .chip[aria-disabled='true'] { opacity: .5; cursor: default !important; }
 #hud #levels button:active { translate: 0 1px; }
 #levels button:focus-visible, #levels summary:focus-visible { outline: 3px solid #24464b; outline-offset: 3px; }

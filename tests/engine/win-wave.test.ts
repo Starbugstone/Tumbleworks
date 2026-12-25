@@ -87,3 +87,10 @@ it('ages each glint from its own beat when a frame arrives late', () => {
   expect(land.mock.calls.map(call => call[2])).toEqual([expect.closeTo(.06), expect.closeTo(.02), expect.closeTo(.38)]);
   sparks.dispose();
 });
+
+it('counts every finish of a streak, so only the third one jolts the camera', () => {
+  vi.stubGlobal('window', { matchMedia: () => ({ matches: false }) });
+  const sparks = new Sparks(new Scene(), 2, 0.7), at = { x: 0, y: 0, z: 0 };
+  const finish = (after: number): number => { sparks.step(after); return sparks.payoff(at, 0xff0000); };
+  expect([finish(1), finish(.6), finish(.7), finish(.5), finish(.5), finish(.8)]).toEqual([0, 1, 2, 3, 4, 0]);
+});

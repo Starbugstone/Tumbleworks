@@ -9,6 +9,8 @@ const NEUTRAL = Object.assign(new THREE.DataTexture(new Uint8Array([128, 128, 12
 const occlusion: { value: THREE.Texture } = { value: NEUTRAL };
 /** World x and z of the map's first corner, then one over its width and depth. */
 const area = { value: new THREE.Vector4(0, 0, 1, 1) };
+/** The same map and its corners, for the surface a body stands on: it darkens where the body meets it. */
+export const FLOOR_SHADE = { uCandyOcclusion: occlusion, uCandyArea: area } as const;
 
 const WORLD = /* glsl */`
   vec4 candyAt = vec4(transformed, 1.0);

@@ -4,10 +4,9 @@ import type { Point3 } from './physics';
 const CAPACITY = 512;
 /** Steady glows kept behind pieces that are one step from done; they sit after the pool in the same draw. */
 const HALOS = 8;
-/** A second payoff inside this many seconds is a streak, and gets a bigger burst. */
-const STREAK_SECONDS = 2;
 const STREAK_GAIN = [1, 1.4, 1.8] as const;
-const GOLD = 0xffd76a;
+/** The bright metal in every burst; the machine's trim sets it. */
+export const dust = { gold: 0xffd76a };
 const WHITE = 0xfff8e0;
 
 const enum Kind { Glitter = 0, Glint = 1, Glow = 2, Trail = 3, Comet = 4 }
@@ -99,7 +98,7 @@ export class Sparks {
   private readonly reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   /** `unit` is the width of the piece these are thrown from: every size follows it. */
-  constructor(parent: THREE.Object3D, private readonly unit = 2) {
+  constructor(parent: THREE.Object3D, private readonly unit = 2, /** Payoffs this many seconds apart are one streak: the same wait as the chain in the counter pill. */ private readonly streakSeconds = 2) {
     const quad = new THREE.PlaneGeometry(1, 1);
     this.geometry.setIndex(quad.getIndex());
     this.geometry.setAttribute('position', quad.getAttribute('position'));
@@ -143,7 +142,7 @@ export class Sparks {
   /** Fine glitter that fountains up from a point and falls: gold and white, with the piece's own colour mixed in. */
   private glitter(at: Point3, hex: number, count: number, lift: number, spread: number, life: number, size: number): void {
     for (let i = 0; i < count; i++) {
-      const tone = i % 5 < 2 ? hex : i % 5 < 4 ? GOLD : WHITE;
+      const tone = i % 5 < 2 ? hex : i % 5 < 4 ? dust.gold : WHITE;
       const particle = this.spawn(Kind.Glitter, at, tone, life * (0.75 + (i % 4) * 0.09), this.unit * size * (0.8 + (i % 3) * 0.25));
       const angle = i * 2.399;
       const speed = spread * (0.35 + ((i * 7) % 10) / 10);
@@ -185,12 +184,13 @@ export class Sparks {
     this.draw();
   }
 
-  /** The payoff for a finished box, lorry or tube: a glow behind it, small twinkles around it and a cloud of fine dust. */
+  /** The payoff for a finished box, lorry or tube: a glow behind it, small twinkles around it and a cloud of fine dust. Returns how many payoffs of its streak came before it. */
   payoff(at: Point3, color: number): number {
     if (this.reducedMotion) return 0;
-    this.streak = this.clock - this.lastPayoff < STREAK_SECONDS ? Math.min(STREAK_GAIN.length - 1, this.streak + 1) : 0;
+    this.streak = this.clock - this.lastPayoff <= this.streakSeconds + 1e-6 ? this.streak + 1 : 0;
+    const strength = Math.min(STREAK_GAIN.length - 1, this.streak);
     this.lastPayoff = this.clock;
-    const gain = STREAK_GAIN[this.streak]!;
+    const gain = STREAK_GAIN[strength]!;
     const unit = this.unit;
     if (this.streak > 0) {
       this.heat = 1;
@@ -199,7 +199,7 @@ export class Sparks {
       if (from) for (let i = 0; i < 14; i++) {
         const f = i / 13;
         this.spawn(Kind.Trail, { x: from.x + (at.x - from.x) * f, y: from.y + (at.y - from.y) * f + Math.sin(f * Math.PI) * unit * 0.7, z: from.z + (at.z - from.z) * f },
-          i % 2 ? GOLD : WHITE, 0.32, unit * 0.15, f * 0.2);
+          i % 2 ? dust.gold : WHITE, 0.32, unit * 0.15, f * 0.2);
       }
     }
     this.last = { x: at.x, y: at.y, z: at.z };
@@ -210,11 +210,11 @@ export class Sparks {
       const angle = i / glints * Math.PI * 2 + 0.5;
       const reach = unit * (0.36 + (i % 4) * 0.34);
       const glint = this.spawn(Kind.Glint, { x: at.x + Math.cos(angle) * reach, y: at.y + unit * 0.12 + Math.abs(Math.sin(angle)) * reach * 0.7, z: at.z + Math.sin(angle) * reach * 0.35 },
-        i % 3 === 0 ? GOLD : WHITE, 0.34, unit * (0.2 + (i % 3) * 0.07), i * 0.05);
+        i % 3 === 0 ? dust.gold : WHITE, 0.34, unit * (0.2 + (i % 3) * 0.07), i * 0.05);
       glint.spin = i % 2 ? 1.6 : -1.6;
       glint.vy = 0.5;
     }
-    this.glitter(at, color, Math.round(66 * gain), 5.6 * (1 + this.streak * .15), 3.8, 1.12, .075);
+    this.glitter(at, color, Math.round(66 * gain), 5.6 * (1 + strength * .15), 3.8, 1.12, .075);
     this.draw();
     return this.streak;
   }
@@ -241,7 +241,7 @@ export class Sparks {
           const delay = .04 + corner * .097 + jet * .045 + tail * .25;
           const kind = i % 4 === 0 ? Kind.Comet : i % 7 === 0 ? Kind.Glint : Kind.Glitter;
           const grain = this.spawn(kind, at,
-            i % 5 === 0 ? WHITE : jet ? 0xffb06a : GOLD, life * (.82 + .10 * tail),
+            i % 5 === 0 ? WHITE : jet ? 0xffb06a : dust.gold, life * (.82 + .10 * tail),
             pixel.length() * (kind === Kind.Comet ? 29 - tail * 9 : kind === Kind.Glint ? 12 : 5.2 - tail * 1.6), delay);
           const velocity = pixel.clone().multiplyScalar(4 * rise / life).addScaledVector(side, span / life);
           grain.vx = velocity.x; grain.vy = velocity.y; grain.vz = velocity.z;

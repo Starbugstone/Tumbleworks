@@ -42,6 +42,7 @@ async function finishStop(host: string, check: (page: Page) => Promise<void>): P
       await controls.nth(move.from).dispatchEvent('click');
       await controls.nth(move.to).dispatchEvent('click');
     }
+    await page.locator('#win-next').tap({ timeout: 60_000 });
     await expect(page.locator('body')).toHaveAttribute('data-screen', 'map', { timeout: 60_000 });
     await check(page);
     const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('tumbleworks.progress.v1')!) as { completed: string[] });

@@ -1,5 +1,6 @@
 import { t } from '../i18n';
 import type { Feedback, GameRuntime, GameServices } from '../engine/contracts';
+import { CHAIN_SECONDS } from '../rewards/combo';
 import { DECK_TOP, TRUCK } from '../loop/layout';
 import { LoopMachine, type TruckLoad } from '../loop/machine';
 import { hintLoop } from '../loop/solver';
@@ -26,11 +27,10 @@ export class LoopRuntime implements GameRuntime {
   get status() { return this.machine.rules.status; }
   get busy() { return this.machine.transferring; }
   get canUndo() { return this.machine.canUndo; }
+  readonly comboWindow = CHAIN_SECONDS.loop;
   get counter() {
     return { label: t('Loop', 'Circuit'), value: `${this.machine.rules.occupancy}/${this.board.loopCapacity}`, full: this.machine.rules.free <= 0 };
   }
-  readonly preview = [];
-  readonly previewLabel = '';
   get jamSummary() { return t('No truck can take a marble', 'Aucun camion ne peut charger'); }
   get jamReason() {
     const wanted = [...new Set(this.board.lanes.map((_, lane) => this.machine.rules.wants(lane)).filter((want): want is Exclude<typeof want, null | 'any'> => want !== null && want !== 'any'))];

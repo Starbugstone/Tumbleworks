@@ -1,5 +1,6 @@
 import { t } from '../i18n';
 import type { Feedback, GameRuntime, GameServices } from '../engine/contracts';
+import { CHAIN_SECONDS } from '../rewards/combo';
 import { Machine } from '../machine/machine';
 import { hintConveyor } from '../sim/solver';
 import { columnTap } from '../sim/shelf-marks';
@@ -41,9 +42,8 @@ export class ConveyorRuntime implements GameRuntime {
   get status() { return this.machine.rules.status; }
   get busy() { return this.machine.transferring; }
   get canUndo() { return this.machine.canUndo; }
+  readonly comboWindow = CHAIN_SECONDS.funnel;
   get counter() { return { label: t('Belt', 'Tapis'), value: `${this.machine.rules.occupancy}/${this.board.beltCapacity}`, full: this.machine.rules.free <= 0 }; }
-  readonly preview = [];
-  readonly previewLabel = '';
   get jamSummary() { return t('No box can take these marbles', 'Aucune boîte pour ces billes'); }
   get jamReason() { return funnelJamReason(this.machine.rules); }
 
@@ -52,7 +52,7 @@ export class ConveyorRuntime implements GameRuntime {
     const tapped = Number(target.slice(6));
     const action = columnTap(this.machine.rules, tapped);
     const result = this.machine.tap(action);
-    if (result.ok) return [{ type: 'move' }];
+    if (result.ok) { this.view.tapped(result.packets.map(({ id }) => id)); return [{ type: 'move' }]; }
     // A padlocked shelf crate answers with its own shake and strap flash; words stay out of the way.
     this.view.refuse(tapped);
     return [{ type: 'blocked' }];

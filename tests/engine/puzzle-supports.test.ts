@@ -3,7 +3,8 @@ import { expect, it } from 'vitest';
 import { BOX, MARBLE_RADIUS, RIDE_Y, conveyorTrack, dockX } from '../../src/machine/layout';
 import { BOARDS } from '../../src/sim/boards';
 import { TUBE_BOARDS } from '../../src/puzzles/levels';
-import { tubeRack } from '../../src/puzzles/tube-rack';
+import { RACK_DECK, tubeRack } from '../../src/puzzles/tube-rack';
+import { hull } from '../../src/view/arcade';
 import { counterGeometry } from '../../src/view/board-counter';
 import { funnelChute, funnelTransferPose } from '../../src/view/funnel-transfer';
 import { transferRails } from '../../src/view/dispatch-plate';
@@ -16,14 +17,22 @@ function heightAt(geometry: THREE.BufferGeometry, x: number, z: number): number 
   return ray.intersectObject(testSurface, false)[0]?.point.y ?? -Infinity;
 }
 
-it('seats every tube foot on the lit facet of the island worktop, including the authored racks', () => {
+it('stands the whole tube rack on the lit facet of the island worktop, including the authored racks', () => {
   for (const board of TUBE_BOARDS) {
-    const rack = tubeRack(board);
-    const geometry = counterGeometry(rack.halfWidth, rack.back, rack.front, .185);
-    for (const { x, z } of rack.places) for (const offset of [-.76, .76]) {
-      expect(heightAt(geometry, x + offset, z), board.id).toBeCloseTo(.185, 4);
+    const rack = tubeRack(board), top = RACK_DECK - .61;
+    const geometry = counterGeometry(rack.halfWidth, rack.back, rack.front, top);
+    const parts = hull(rack.halfWidth, (rack.front - rack.back) / 2, (rack.front + rack.back) / 2, .7);
+    const outer = parts[0]!.translate(0, RACK_DECK, 0);
+    outer.computeBoundingBox();
+    // The shell's flat underside sinks a hair into the worktop, so the two never share a plane.
+    expect(outer.boundingBox!.min.y).toBeLessThan(top);
+    expect(outer.boundingBox!.min.y).toBeGreaterThan(top - .05);
+    for (const x of [-.7, 0, .7]) for (const z of [rack.back + .4, 0, rack.front - .4]) {
+      expect(heightAt(geometry, x * rack.halfWidth, z), board.id).toBeCloseTo(top, 4);
     }
-    expect(heightAt(geometry, rack.halfWidth + 2, 0)).toBeLessThan(-.9);
+    for (const { x, z } of rack.places) for (const offset of [-.8, .8]) expect(heightAt(outer, x + offset, z), board.id).toBeGreaterThan(top + .3);
+    expect(heightAt(geometry, rack.halfWidth + 2, 0), 'the ground beyond the worktop').toBeCloseTo(top - .62, 4);
+    for (const part of parts) part.dispose();
     geometry.dispose();
   }
 });

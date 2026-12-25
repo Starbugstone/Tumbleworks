@@ -70,13 +70,13 @@ export class TubeRuntime implements GameRuntime {
   get status() { return this.rules.status; }
   get busy() { return this.view.busy; }
   get canUndo() { return this.rules.canUndo; }
+  get moves() { return this.rules.state.moves; }
+  readonly comboWindow = 2;
   get counter() {
     const complete = this.rules.state.tubes.filter((_, index) => completedTube(this.board, this.rules.state, index)).length;
     const colors = new Set(this.board.tubes.flat()).size;
     return { label: t('Sorted', 'Triés'), value: `${complete} / ${colors}` };
   }
-  readonly preview = [];
-  readonly previewLabel = '';
   get jamSummary() { return t('No matching tube has room', 'Aucun tube compatible'); }
   get jamReason() { return t('No top marble can move. Undo a move to make room, or restart this board.', 'Aucune bille du haut ne peut bouger. Annulez un déplacement ou recommencez.'); }
 
@@ -86,7 +86,10 @@ export class TubeRuntime implements GameRuntime {
     if (!/^tube\d+$/.test(target) || !this.rules.state.tubes[index]) return [];
     if (this.selected === null) {
       const blocked = this.sourceBlocked(index);
-      if (blocked) return [{ type: 'blocked', text: blocked }];
+      if (blocked) {
+        this.view.refuse(index);
+        return [{ type: 'blocked', text: blocked }];
+      }
       if (!this.rules.state.tubes[index]?.length) return [{ type: 'message', text: t('Choose a tube with a marble first.', 'Choisissez d’abord un tube contenant des billes.') }];
       this.selected = index;
       this.view.select(index);
@@ -123,6 +126,7 @@ export class TubeRuntime implements GameRuntime {
       // The destination becomes the next selected source, so correcting a choice takes one tap.
       if (!starts) this.selected = this.rules.state.tubes[index]?.length ? index : this.selected;
       this.view.select(this.selected ?? -1);
+      this.view.refuse(index);
       return [{ type: 'blocked', text }];
     }
     this.selected = null;

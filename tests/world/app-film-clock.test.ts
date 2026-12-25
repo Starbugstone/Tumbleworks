@@ -60,7 +60,7 @@ it('preserves the eight-tick puzzle catch-up limit and the held-speed cadence', 
   const world = { advance: vi.fn() }, step = vi.fn(() => []), render = vi.fn();
   const app = Object.assign(Object.create(App.prototype), {
     screen: 'game', world, runtime: { still: true, step, render }, accumulator: 0,
-    speed: 1, redraw: false, feedback: vi.fn(), checkEnding: vi.fn(), refresh: vi.fn(),
+    speed: 1, redraw: false, feedback: vi.fn(), checkEnding: vi.fn(), refresh: vi.fn(), load: { dataset: {} },
   }) as App;
   app.advance(0.12); expect(step).toHaveBeenCalledTimes(7);
   step.mockClear(); app.advance(0.2); expect(step).toHaveBeenCalledTimes(8);

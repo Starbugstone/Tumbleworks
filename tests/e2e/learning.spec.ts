@@ -66,13 +66,13 @@ test('French is detected, changing language preserves the live puzzle, and the c
     await tap(page, `tube${move.from}`); await settle(page);
     await tap(page, `tube${move.to}`); await settle(page);
   }
-  await expect(page.locator('#card-title')).toHaveText('Nicely sorted!');
+  await expect(page.getByRole('region', { name: /^Nicely sorted!\. 3 of 3 gold marbles\. No hint\. Moves: 4, target 5\./ })).toBeVisible();
   await page.locator('#levels-toggle').click();
   await openMenuSettings(page);
   await page.getByRole('button', { name: 'Français', exact: true }).click();
-  await expect(page.locator('#card-title')).toHaveText('Bien trié !');
+  await expect(page.locator('#win')).toHaveAttribute('aria-label', /^Bien trié !\. 3 billes d’or sur 3\. Sans indice\. Déplacements : 4, objectif 5\./);
   await page.locator('#levels-toggle').click();
-  await expect(page.getByRole('button', { name: 'Jouer au niveau suivant', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Niveau suivant', exact: true })).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as GameWindow).tumbleworks.app.debugState().status)).toBe('won');
   await context.close();
 });
@@ -81,11 +81,13 @@ test('the written instruction shows only during onboarding and stays readable be
   // The instruction hides six seconds after a level loads. A software-rendered boot under parallel workers
   // can take longer than that before the test looks, so the page's clock stands still for this test.
   await ready(page);
+  const instruction = page.locator('#instruction');
+  // The first load's own timer runs on the real clock, which the stopped one cannot cancel: let it finish first.
+  await expect(instruction).toBeHidden({ timeout: 30_000 });
   await page.clock.install();
   await page.clock.pauseAt(Date.now() + 1000);
   pausedUiClocks.add(page);
   await page.locator('#restart').click();
-  const instruction = page.locator('#instruction');
   // The first level's guide is unseen, so its instruction shows until the player acts.
   await expect(instruction).toBeVisible();
   await tap(page, 'supply0');

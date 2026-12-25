@@ -1,11 +1,11 @@
 // Construction coordinator, not a global village-physics waiver.
 import{BufferGeometry,Mesh,Object3D}from'three';
 import{type VillagePlan,type VillageStation,type VillageConnector,type VillagePort,type VillageBearingSeat,connectorSupportFrames}from'../world/village-plan';
-import{isVillageTrack,hasVillageCarrier,channelSurface}from'./machine-primitives';import{bearingSeat,bearingSeatDescriptor,type BearingBand}from'./bearing-seat';
-import{StaticNativeIssuer,nativeComponent,bindStaticGround,type NativeRange}from'./static-support-native';
-import{StaticProofPlan,type SealedStaticProof}from'./static-support-graph';
+import{isVillageTrack,hasVillageCarrier,channelSurface}from'./machine-primitives';import{bearingSeat,type BearingBand}from'./bearing-seat';
+import{StaticNativeIssuer,type NativeRange}from'./static-support-native';
+import type{SealedStaticProof}from'./static-support-graph';
+import{villageResearch}from'./village-research';
 import{exactNumberScope}from'./support-exact';
-import{HARBOUR_STATIC_GROUND,HARBOUR_RETAINED_POSTS}from'./harbour-static-ids';
 export type TrackOwner={readonly kind:'station';readonly station:VillageStation}|{readonly kind:'connector';readonly connector:VillageConnector};
 export type PostOwner={readonly kind:'explicit';readonly owner:TrackOwner;readonly index:number}|{readonly kind:'frame';readonly owner:TrackOwner;readonly index:number}|{readonly kind:'anchor';readonly station:VillageStation;readonly site?:'pivot'};
 export function trackId(o:TrackOwner):string{return o.kind==='station'?`station-${o.station.stop}`:`connector-${o.connector.from}-${o.connector.to}`;}
@@ -16,6 +16,8 @@ function fixedPostOwner(plan:VillagePlan,o:TrackOwner):void{if(o.kind==='station
 export interface CollectedPost{readonly id:string;readonly owner:PostOwner;readonly mesh:Mesh;readonly cap?:Mesh}
 interface Track{owner:TrackOwner;mesh:Mesh}
 interface Seat{post:CollectedPost;mesh:Mesh;spec:VillageBearingSeat;owner:TrackOwner;bands:readonly BearingBand[]}
+/** What was recorded while building, for the research seal. */
+export interface HarbourSources{readonly plan:VillagePlan;readonly home:Object3D;readonly land:Mesh;readonly posts:ReadonlyMap<string,CollectedPost>;readonly tracks:ReadonlyMap<string,Track>;readonly seats:readonly Seat[]}
 /** Opt-in object only. Do not instantiate for defaults/other chapters. */
 export class HarbourStaticConstruction{
  readonly native:StaticNativeIssuer;private readonly posts=new Map<string,CollectedPost>();private readonly tracks=new Map<string,Track>();private readonly seats:Seat[]=[];private sealed=false;private nativeRanges:readonly NativeRange[]=[];
@@ -33,16 +35,9 @@ export class HarbourStaticConstruction{
  /** Called once AFTER WorldScene final home wrappers, not from sample/apply. Seals the native
   * issuer and records the complete ordered proof request, in bounded steps. Each proof generation
   * later snapshots it afresh; only its single-use accept() can issue the certificate. */
- *seal():Generator<unknown,SealedStaticProof,void>{const exact=exactNumberScope();if(this.sealed)throw Error('Repeated static enrollment');const native=exact(()=>this.native.finish());this.nativeRanges=native;yield 'seal:native';const by=new Map(native.map(r=>[r.id,r])),ground=bindStaticGround(this.land,this.home),graph=new StaticProofPlan(ground,this.home);for(const range of native)if(!range.id.startsWith('seat:')){graph.add(range);yield 'seal:body:'+range.id;}
- const expected=HARBOUR_STATIC_GROUND;if(this.posts.has('automatic-5-connector-frame-12')||this.posts.size!==34||HARBOUR_RETAINED_POSTS.some(id=>!this.posts.has(id)))throw Error('Wrong actual34 retained set');
- for(const post of this.posts.values()){if(post.id==='automatic-7-anchor')continue;graph.ground(post.id);if(this.seats.some(s=>s.post===post))continue;const floor=post.owner.kind==='anchor'?`station-${post.owner.station.stop}-floor`:post.owner.owner.kind==='station'&&!isVillageTrack(post.owner.owner.station.mechanism)?`station-${post.owner.owner.station.stop}-floor`:trackId(post.owner.owner);if(post.cap){graph.bond(post.id,'cap:'+post.id);graph.bond('cap:'+post.id,floor);}else graph.bond(post.id,floor);}
- for(const seat of this.seats){exact(()=>{const full=by.get('seat:'+seat.post.id)!,d=bearingSeatDescriptor(seat.mesh.geometry)!;for(let i=0;i<d.pads.length;i++){const pad=d.pads[i]!,id=`seat:${seat.post.id}:pad${i}`,part=nativeComponent(full,id,pad.first,pad.count);graph.add(part);graph.bond(id,seat.post.id);graph.roof(id,pad.source.owner,pad.roof.map(t=>t-pad.first/3),pad.source.triangle);}if(seat.spec.joint){const owners=new Set(d.pads.map(p=>p.source.owner));if(!owners.has('station-4')||!owners.has('connector-5-4'))throw Error('Joint seat does not support BOTH actual floors');}});yield 'seal:seat:'+seat.post.id;}
- // Only4→3 may enroll material continuation. Each closed proxy includes BOTH
- // real material end caps. Hidden caps remain proof-only, never added to render.
- const splice=this.plan.connectors.find(l=>l.from===4&&l.to===3);if(!splice?.fixedEnds||splice.fixedEnds.join(',')!=='source,destination')throw Error('Missing selected fixed splice declaration');
- graph.continuation('station-4','connector-4-3','end','start');graph.continuation('connector-4-3','station-3','end','start');
- const floors=[...this.tracks.keys(),'station-0-floor','station-1-floor'];const result=graph.seal(expected,floors);this.sealed=true;return result;}
+ *seal():Generator<unknown,SealedStaticProof,void>{if(this.sealed)throw Error('Repeated static enrollment');const sealed=yield* villageResearch().sealHarbourStatic(this,this.sources,ranges=>{this.nativeRanges=ranges;});this.sealed=true;return sealed;}
  dispose():void{this.native.dispose();this.nativeRanges=[];this.posts.clear();this.tracks.clear();this.seats.length=0;}
+ private get sources():HarbourSources{return{plan:this.plan,home:this.home,land:this.land,posts:this.posts,tracks:this.tracks,seats:this.seats};}
  inspectNative():readonly NativeRange[]{return this.nativeRanges;}
  inspectSeats():readonly Seat[]{return this.seats;}
  inspectSources():readonly CollectedPost[]{return Object.freeze([...this.posts.values()]);}

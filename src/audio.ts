@@ -15,6 +15,8 @@ import undo from './sounds/undo.mp3?no-inline';
 import jam from './sounds/jam.mp3?no-inline';
 import win from './sounds/win.mp3?no-inline';
 
+/** One step up a major pentatonic scale per link, five steps at most. */
+const comboRate = (links: number): number => 2 ** ([0, 2, 4, 7, 9, 12][Math.min(links, 5)]! / 12);
 const SOUNDS = { tap, release, wood, glass, light, final, complete, truck, harbourBell, blocked, undo, jam, win };
 type Cue = keyof typeof SOUNDS;
 type Timer = ReturnType<typeof setTimeout>;
@@ -443,15 +445,21 @@ class Sfx {
 
   deliver(slot: number): void { this.play('light', 0.24, 2 ** (Math.min(slot, 4) / 12)); }
 
-  landing(arrival: number): void {
+  /** `links` is how many finishes this one follows in its combo: each lifts the note one step. */
+  landing(arrival: number, links = 0): void {
     if (arrival < 3) this.play('light', arrival === 1 ? 0.25 : 0.29, arrival === 1 ? 1 : 2 ** (2 / 12));
     else {
       this.play('final', 0.8, 1, true);
-      this.play('complete', 0.4, 1, true);
+      this.play('complete', 0.4, comboRate(links), true);
     }
   }
 
-  boxFilled(chain: number): void { this.play('truck', 0.7, 2 ** (Math.min(chain, 7) / 12), true); }
+  boxFilled(links: number): void { this.play('truck', 0.7, comboRate(links), true); }
+  /** A gold marble seats in its socket: a rising D-major felt note over the end of the win phrase, the third with a full body. */
+  goldMarble(index: number, delay = 0): void {
+    this.play('complete', 0.34 + index * 0.08, 2 ** ([0, 4, 7][index]! / 12), true, delay);
+    if (index === 2) this.play('final', 0.6, 1, true, delay);
+  }
   /** Call once when forward film playback crosses each route marker. */
   harbourRouteCue(cue: HarbourRouteCue): void {
     if (this.boardFast) return;

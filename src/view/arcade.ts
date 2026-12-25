@@ -5,8 +5,9 @@ import type { Point3 } from '../engine/physics';
 import { boardBackdrop } from './yard-backdrop';
 import { boardCounter } from './board-counter';
 
-/** Inked enamel wells, laminated beech cut edges, and bronze at working joints. */
-export const ARCADE = { deck: 0x4b5567, edge: 0x23283e, track: 0x26283a, lane: 0x354059, rim: 0xe9c181, ground: 0x758d94, cyan: 0x99c5ba, gold: 0xb98650, trim: 0x805739, shell: 0xc69a65 } as const;
+/** Ivory lacquer with a gold step, a plum deck and near-black wells: the lightest plastic on the board frames the darkest. */
+/** Rims, gold and trim are the machine's metal: `dressMachine` changes them before a board is built. */
+export const ARCADE: Readonly<Record<'deck' | 'edge' | 'track' | 'lane' | 'rim' | 'gold' | 'trim' | 'shell', number>> = { deck: 0x514873, edge: 0x2b2546, track: 0x26283a, lane: 0x3a3a62, rim: 0xffebc2, gold: 0xe0a02c, trim: 0xd1902a, shell: 0xffeccb };
 
 /** A rectangle with round corners, drawn in x-y; laid flat, shape y becomes world -z. */
 export function roundRect(target: THREE.Shape | THREE.Path, halfWidth: number, halfDepth: number, corner: number): void {
@@ -54,7 +55,7 @@ export function plate(halfWidth: number, halfDepth: number, top: number, height:
 }
 
 /**
- * The toy's timber lip, narrow dark moulding and enamel deck. The deck's top is at y = 0. Returned as tinted parts,
+ * The toy's ivory lip, gold step and plum deck. The deck's top is at y = 0. Returned as tinted parts,
  * so a scene fuses them with its own wells and towers into one draw.
  */
 export function hull(halfWidth: number, halfDepth: number, centerZ: number, corner = 0.5, railed = true): THREE.BufferGeometry[] {
