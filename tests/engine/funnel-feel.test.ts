@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { BOX, CRATE, DOCK_SPACING, MARBLE_RADIUS, STACK } from '../../src/machine/layout';
-import { beltWarmth, boxLeap, boxZ, crateFall, crateToss, docking, LEAP_SECONDS, QUEUE, rackLine, type Leap } from '../../src/view/funnel-feel';
+import { beltWarmth, boxLeap, boxZ, crateFall, crateToss, dockHop, docking, LEAP_SECONDS, QUEUE, rackLine, type Leap } from '../../src/view/funnel-feel';
 
 /** The label face reaches this far in front of a docked box. */
 const LABEL = 1;
@@ -25,8 +25,8 @@ describe('a finished box', () => {
       if (back < -0.77) expect(low, `age ${age}`).toBeGreaterThan(1.75);
       // The next box starts one tick later and may only be under it once it is clear.
       const moved = ease((age - 1 / 60) / BOX.moveSeconds);
-      const next = boxZ(BOX.queueZ + (BOX.z - BOX.queueZ) * moved) - BOX.z;
-      if (next - BOX.halfDepth * (1 - (1 - BOX.queueScale) * (1 - moved) * 0.34) < Math.max(...at.map(({ z }) => z)) && leap.size > 0.1) expect(low, `age ${age}`).toBeGreaterThan(BOX.height + 0.16 * Math.sin(Math.PI * docking(BOX.queueZ + (BOX.z - BOX.queueZ) * moved)));
+      const machineZ = BOX.queueZ + (BOX.z - BOX.queueZ) * moved, next = boxZ(machineZ) - BOX.z;
+      if (next - BOX.halfDepth * (1 - (1 - BOX.queueScale) * (1 - moved) * 0.34) < Math.max(...at.map(({ z }) => z)) && leap.size > 0.1) expect(low, `age ${age}`).toBeGreaterThan(BOX.height + dockHop(machineZ));
     }
     expect(leapAt(LEAP_SECONDS, gain, away).size).toBeCloseTo(0, 6);
   });

@@ -8,10 +8,14 @@ const smooth = (t: number): number => { const u = unit(t); return u * u * (3 - 2
 export const QUEUE = { z: BOX.z + 1.54, spacing: 0.98 } as const;
 /** How far a box has come from the head of its queue to its dock, 0 to 1. */
 export const docking = (z: number): number => unit((BOX.queueZ - z) / (BOX.queueZ - BOX.z));
+/** How far its drawn move has come: it holds for the first quarter while the finished box jumps clear. */
+const snapUp = (z: number): number => Math.max(0, (docking(z) - 0.25) / 0.75);
+/** It hops while it snaps up, never during the hold, when the finished box is still just above it. */
+export const dockHop = (z: number): number => 0.16 * Math.sin(Math.PI * snapUp(z));
 /** Where a box at the machine's `z` is drawn. It waits for the finished box to jump clear, then snaps up, a little past its dock and back. */
 export function boxZ(z: number): number {
   if (z >= BOX.queueZ) return QUEUE.z + (z - BOX.queueZ) / BOX.queueSpacing * QUEUE.spacing;
-  const back = Math.max(0, (docking(z) - 0.25) / 0.75) - 1;
+  const back = snapUp(z) - 1;
   return QUEUE.z + (BOX.z - QUEUE.z) * (1 + 2.3 * back * back * back + 1.3 * back * back);
 }
 

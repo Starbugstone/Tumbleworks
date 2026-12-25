@@ -2,7 +2,7 @@ import { WinWave } from './win-wave';
 import { funnelChute, funnelFeed, funnelTransferPose, type FunnelChute } from './funnel-transfer';
 import { dispatchPlates, jamShutter, transferRails } from './dispatch-plate';
 import { crateRack } from './crate-rack';
-import { beltWarmth, boxLeap, boxZ, crateFall, crateToss, docking, LEAP_SECONDS, QUEUE, rackLine, type Leap, type Toss } from './funnel-feel';
+import { beltWarmth, boxLeap, boxZ, crateFall, crateToss, dockHop, docking, LEAP_SECONDS, QUEUE, rackLine, type Leap, type Toss } from './funnel-feel';
 import { beltDeck, beltOutline, ring, slab } from './belt-deck';
 import { FigureEightTrack, RoundedCircuit } from '../engine/belt-path';
 import { BeltSurface } from './belt-surface';
@@ -1015,7 +1015,7 @@ export class MachineScene {
       visual.jostleAge = Math.min(BOX_JOSTLE_SECONDS, visual.jostleAge + Math.max(0, seconds));
       visual.bounce = visual.jostleAge > 0.03 && visual.jostleAge < BOX_JOSTLE_SECONDS ? 0.15 * Math.sin((visual.jostleAge - 0.03) / (BOX_JOSTLE_SECONDS - 0.03) * Math.PI) : 0;
       // A box hops once as it rolls up to its dock.
-      if (dock < 1 && !this.reducedMotion) visual.offsetY += 0.16 * Math.sin(Math.PI * dock);
+      if (dock < 1 && !this.reducedMotion) visual.offsetY += dockHop(machineZ);
       if (leaping) {
         const leap = boxLeap(visual.leapAge + alpha * FIXED_SECONDS, visual.gain, visual.shared ? 0 : Math.sign(box.x), Boolean(visual.shared), this.leap);
         const { group } = visual;
