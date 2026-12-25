@@ -180,10 +180,11 @@ test('close finishes build a combo in the counter pill, which drains, and undo c
   await run(60);
   expect(Number(await load.evaluate((element) => element.style.getPropertyValue('--combo-left')))).toBeCloseTo(0.75, 1);
   // A chain that runs out short of the target fades to the dim dots, and the pill keeps its width.
-  const width = (await load.boundingBox())!.width;
+  const laidOut = (): Promise<number> => load.evaluate((element) => (element as HTMLElement).offsetWidth); // without the pop's scale
+  const width = await laidOut();
   await run(200);
   await expect(load).toHaveAttribute('data-ended', 'aim');
-  expect((await load.boundingBox())!.width).toBe(width);
+  expect(await laidOut()).toBe(width);
   await finish();
   await expect(load).toHaveAttribute('data-combo', '1/3');
   await expect(load).not.toHaveAttribute('data-ended');

@@ -122,7 +122,8 @@ test('a completed forty-round save continues into the new campaign', async ({ pa
   await select(page, 119);
   expect((await state(page)).levelIndex).toBe(119);
   await solve(page, 119);
-  await page.getByRole('button', { name: 'Build', exact: true }).click();
+  // This stop was built long ago, so there is nothing to build again.
+  await page.getByRole('button', { name: 'Back to village', exact: true }).click();
   await expect(page.locator('body')).toHaveAttribute('data-screen', 'map');
   await page.getByRole('button', { name: 'Next location', exact: true }).click();
   await page.locator('.map-stop[data-round="40"]').click();
