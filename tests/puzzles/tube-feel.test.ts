@@ -136,3 +136,19 @@ it('prints every rail pattern clear of the rail it stands on', () => {
   // The rail's face is .05 in front of its middle; the printed plane is .44 long.
   for (const { position, rotation } of badges) expect(position.z - .22 * Math.abs(Math.sin(rotation.x))).toBeGreaterThan(.06);
 });
+
+it.each([false, true])('a finger that catches marbles on their way into a tube never costs its finish (reduced motion %s)', (reduced) => {
+  const { runtime, view, tap } = open('tube-32', reduced), finishes: string[] = [];
+  const run = (ticks: number) => { for (let tick = 0; tick < ticks; tick++) finishes.push(...runtime.step().filter(({ type }) => type === 'match').map(({ type }) => type)); };
+  const colors = new Set(runtime.board.tubes.flat()).size;
+  for (const { from, to } of runtime.board.solution) {
+    tap(from); run(15); tap(to); run(6);
+    // The finger lands on the tube the group is bound for, slides away and lets go over nothing.
+    if (runtime.drag.start(`tube${to}`, { x: 180, y: 300 })) { runtime.drag.move({ x: 200, y: 120 }, null); run(3); runtime.drag.end(null); }
+    run(60);
+  }
+  run(300);
+  expect(runtime.status).toBe('won');
+  expect(finishes).toHaveLength(colors);
+  expect(closed(view)).toBe(colors);
+});

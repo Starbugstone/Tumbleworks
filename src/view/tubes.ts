@@ -81,6 +81,8 @@ export class TubeView extends BoardView {
   private dragging: string[] = [];
   private dragOrigin = new THREE.Vector3();
   private dragStart: THREE.Vector3[] = [];
+  /** A finished tube whose last marbles were caught in the air: it pays off once they are back and at rest. */
+  private owed: { readonly tube: number; readonly color: Color } | null = null;
   private dragClearance = 0;
   private dragSource = -1;
   private readonly dragPlane = new THREE.Plane();
@@ -236,6 +238,7 @@ export class TubeView extends BoardView {
     this.wave.clear();
     this.hops = [];
     this.arrivals.clear();
+    this.owed = null;
     this.flights.clear();
     this.landings = [];
     this.clearAt.fill(0);
@@ -331,7 +334,11 @@ export class TubeView extends BoardView {
     let first = tube.length - 1;
     while (first > 0 && tube[first - 1] === color) first--;
     this.dragging = this.identities[index]?.slice(first) ?? [];
-    this.dragging.forEach((id) => this.stop(id));
+    const caught = this.dragging.filter((id) => this.stop(id)).length, arrival = this.arrivals.get(index);
+    if (arrival && (arrival.left -= caught) <= 0) {
+      this.arrivals.delete(index);
+      if (arrival.completed) this.owed = { tube: index, color: arrival.color };
+    }
     this.dragStart = this.dragging.map((id) => {
       const at = this.marblePosition(id);
       return new THREE.Vector3(at?.x, at?.y, at?.z);
@@ -475,6 +482,7 @@ export class TubeView extends BoardView {
     if (this.weight === 1) for (const at of this.flying) this.sparks.trail(at, 0xffe2ab, .065, .105);
     if (this.hops.length) this.hops = this.hops.filter((hop) => (hop.age += FIXED_SECONDS) < HOP_SECONDS);
     for (let tube = 0; tube < this.presses.length; tube++) this.poseTube(tube);
+    if (this.owed && !this.dragging.length && this.selected !== this.owed.tube && !this.restless(this.owed.tube)) this.payOff(this.owed.tube, this.owed.color);
     if (!this.celebrating) this.sparks.step(FIXED_SECONDS);
     // The water drifts only on ticks the board is already moving for.
     this.yard.step(FIXED_SECONDS);
@@ -542,11 +550,16 @@ export class TubeView extends BoardView {
     this.arrivals.delete(tube);
     // Held fast forward keeps the payoff and drops the small glint.
     if (this.weight === 1) this.sparks.land({ ...at, y: at.y + 0.3 }, COLORS[arrival.color].hex);
-    if (!arrival.completed) return;
+    if (arrival.completed) this.payOff(tube, arrival.color);
+  }
+
+  /** A tube is finished: its sound, burst, hop and lid. */
+  private payOff(tube: number, color: Color): void {
+    this.owed = null;
     this.wave.last = tube;
     this.landings.push('complete');
     const top = this.position(tube, tubeContainer(this.definition, tube).capacity - 1);
-    if (this.sparks.payoff({ ...top, y: top.y + 0.5 }, COLORS[arrival.color].hex) === 2 && this.weight === 1) this.shake.kick();
+    if (this.sparks.payoff({ ...top, y: top.y + 0.5 }, COLORS[color].hex) === 2 && this.weight === 1) this.shake.kick();
     this.lids[tube]!.age = 0;
     this.posed[tube] = true;
     if (!this.reducedMotion) this.hops.push({ tube, age: 0 });
@@ -626,6 +639,7 @@ export class TubeView extends BoardView {
     this.layout(state, true);
     this.flights.clear();
     this.arrivals.delete(result.from);
+    if (this.owed?.tube === result.from) this.owed = null;
     // A second group sent after one still in the air shares its landing: only the last marble of both finishes the tube.
     this.arrivals.set(result.to, { left: result.count + (this.arrivals.get(result.to)?.left ?? 0), first: true, completed: result.completedTube, color: result.color,
       push: -Math.sign(dx) * ROCK / (rimHeight(this.definition, result.to) - TUBE_SEAT) * 11 });

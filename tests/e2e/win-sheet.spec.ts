@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { CAMPAIGN } from '../../src/campaign';
 import { targetFor } from '../../src/rewards/gold';
 import type { App } from '../../src/view/App';
-import { LOOP_WITNESSES } from '../witnesses';
+import { FUNNEL_WITNESSES, LOOP_WITNESSES } from '../witnesses';
 
 type GameWindow = Window & { tumbleworks: { app: App } };
 const KEY = 'tumbleworks.progress.v1';
@@ -203,4 +203,59 @@ test('close finishes build a combo in the counter pill, which drains, and undo c
   await expect(load).toHaveAttribute('data-combo', '2/2');
   await page.evaluate(() => { const { app } = (window as unknown as GameWindow).tumbleworks; app['activate']('lane0'); app['undo'](); });
   await expect(load).not.toHaveAttribute('data-combo');
+});
+
+test('a win is saved before its last marbles land, the open menu keeps the focus, and a finished stop is built first after a replay', async ({ page }) => {
+  await open(page, 'tube-1', ['board-1', 'loop-1']);
+  // The rules have the win on the last tap; the marbles are still in the air.
+  const early = await page.evaluate((key) => {
+    const { app } = (window as unknown as GameWindow).tumbleworks;
+    const { board } = app.runtime as unknown as { board: { solution: readonly { from: number; to: number }[] } };
+    for (const [index, { from, to }] of board.solution.entries()) {
+      app['activate'](`tube${from}`); app['activate'](`tube${to}`);
+      if (index < board.solution.length - 1) for (let tick = 0; tick < 90; tick++) app.advance(1 / 60, false);
+    }
+    return { status: app.runtime.status, busy: app.runtime.busy, ending: app['ending'], completed: JSON.parse(localStorage.getItem(key)!).completed as string[] };
+  }, KEY);
+  expect(early).toEqual({ status: 'won', busy: true, ending: 'none', completed: ['board-1', 'loop-1', 'tube-1'] });
+  await page.evaluate(() => {
+    const { app } = (window as unknown as GameWindow).tumbleworks;
+    for (let tick = 0; tick < 300 && app['ending'] !== 'won'; tick++) app.advance(1 / 60, false);
+    clearTimeout(app['winTimer']);
+    document.getElementById('levels-toggle')!.click();
+    app['finishWin']('skip');
+  });
+  expect(await page.evaluate(() => document.activeElement!.closest('#levels') !== null)).toBe(true);
+  await page.locator('#levels .chip[data-kind="loop"]').tap();
+  await win(page, 'loop-1');
+  await after(page, 1.2);
+  await expect(page.locator('#win-action')).toHaveText('Build');
+  await page.locator('#win-next').tap();
+  await expect(page.locator('body')).toHaveAttribute('data-screen', 'map');
+});
+
+test('skipping to the result leaves no Funnel Sort box in the air', async ({ page }) => {
+  await open(page, 'board-2', ['board-1']);
+  const flying = await page.evaluate((order) => {
+    const { app } = (window as unknown as GameWindow).tumbleworks;
+    const { rules } = app.runtime.game as unknown as { rules: { funnelCount: number } };
+    const { boxes } = (app.runtime as unknown as { view: { boxes: Map<string, { leapAge: number; group: { visible: boolean } }> } }).view;
+    const leaping = () => [...boxes.values()].filter(({ leapAge, group }) => leapAge >= 0 && group.visible).length;
+    let next = 0;
+    for (let tick = 0; tick < 12_000 && app['ending'] !== 'won'; tick++) {
+      app.advance(1 / 60, false);
+      if (next < order.length && rules.funnelCount === 0 && tick % 10 === 0) {
+        const before = app.runtime.game.actions.length;
+        app['activate'](`supply${order[next]}`);
+        if (app.runtime.game.actions.length > before) next++;
+      }
+    }
+    clearTimeout(app['winTimer']);
+    app.runtime.render(0, 0);
+    const before = leaping();
+    app['finishWin']('skip');
+    return { ending: app['ending'], before, after: leaping(), still: app.runtime.still };
+  }, [...FUNNEL_WITNESSES['board-2']!].map((letter) => letter.charCodeAt(0) - 65));
+  expect(flying).toMatchObject({ ending: 'won', after: 0, still: true });
+  expect(flying.before, 'the case needs a box still leaping at the win').toBeGreaterThan(0);
 });

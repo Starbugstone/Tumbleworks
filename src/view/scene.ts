@@ -757,6 +757,12 @@ export class MachineScene {
 
   finishCelebration(): void {
     this.restingWin = true;
+    // The board stops being drawn after this, so nothing may be left in the air: leaps are over and springs at rest.
+    for (const box of this.boxes.values()) {
+      if (box.leapAge >= 0) box.leapAge = LEAP_SECONDS;
+      box.shakeAge = BOX_SHAKE_SECONDS; box.jostleAge = BOX_JOSTLE_SECONDS;
+      box.dip.reset(); box.rock.reset();
+    }
     this.wave.clear();
     this.dispatch?.pulse(this.wave);
     this.sparks.clear();

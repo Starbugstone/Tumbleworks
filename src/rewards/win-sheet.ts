@@ -89,7 +89,7 @@ export class WinSheet {
     if (still || this.reduced.matches) this.element.classList.add('settled');
     for (; this.landed < this.gold; this.landed++) this.sockets[this.landed]!.classList.add('in');
     this.element.classList.add('counted');
-    if (!this.element.contains(document.activeElement)) this.next.focus({ preventScroll: true });
+    if (document.getElementById('levels')!.hidden && !this.element.contains(document.activeElement)) this.next.focus({ preventScroll: true });
   }
 
   close(): void {

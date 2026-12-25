@@ -199,8 +199,11 @@ export abstract class BoardView {
     }
     return room;
   }
-  protected stop(id: string): void {
+  /** Ends a marble's motion where it is. True when it had not touched down yet. */
+  protected stop(id: string): boolean {
+    const motion = this.motions.get(id);
     this.motions.delete(id);
+    return !!motion && !motion.landed;
   }
 
   step(): void {

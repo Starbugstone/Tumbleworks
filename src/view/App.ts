@@ -74,6 +74,9 @@ export class App {
   private gold: Gold = 1;
   /** This win completed the level for the first time. */
   private winFresh = false;
+  private winSaved = false;
+  /** A second tap on Play next lands where the new board has its hint button, and would cost it a marble. */
+  private hintFrom = 0;
   private attempt!: Attempt;
   private combo!: Combo;
   private comboLeft = 0;
@@ -181,7 +184,7 @@ export class App {
     button('menu-back').addEventListener('click', () => this.showMenuSettings(false));
     this.undoButton.addEventListener('click', () => this.undo());
     button('restart').addEventListener('click', () => { sfx.unlock(); this.loadBoard(this.boardIndex); });
-    button('hint').addEventListener('click', () => { this.hint(); this.refresh(); });
+    button('hint').addEventListener('click', () => { if (performance.now() >= this.hintFrom) this.hint(); this.refresh(); });
     button('card-action').addEventListener('click', () => { sfx.unlock(); this.leaveResult(); this.undo(); });
     for (const id of ['card-restart', 'win-replay']) button(id).addEventListener('click', () => { sfx.unlock(); this.leaveResult(); this.loadBoard(this.boardIndex); });
     button('win-next').addEventListener('click', () => { sfx.unlock(); this.continue(); });
@@ -242,7 +245,7 @@ export class App {
       this.redraw = true;
       this.localize();
       if (!this.card.hidden) this.jamCard();
-      if (this.win.shown) this.fillWin();
+      if (this.ending === 'won') this.fillWin();
       if (this.screen === 'game') this.refresh();
       else if (this.screen === 'workshop') this.showWorkshop();
       else if (this.screen === 'map') this.showMap(this.world.currentChapter);
@@ -333,6 +336,9 @@ export class App {
     this.showLevels(overlay === 'levels');
     this.card.hidden = true;
     this.win.close();
+    // A sheet closed while it was still filling stays closed.
+    window.clearTimeout(this.winTimer);
+    this.winSettled = true;
     if (overlay === 'result' && this.ending === 'won') this.finishWin('skip');
     else if (overlay === 'result' && this.ending === 'jammed') this.jamCard();
     this.restoringOverlay = false;
@@ -396,6 +402,7 @@ export class App {
     this.accumulator = 0;
     this.lastFrame = performance.now();
     this.ending = 'none';
+    this.winSaved = false;
     this.quietWin = false;
     this.targetKey = '';
     this.focusTarget = null;
@@ -442,7 +449,8 @@ export class App {
   private nextRoundLevel(): number | null {
     const index = this.activeStop?.index ?? Math.floor(this.boardIndex / 3);
     const stop = this.worldProgress().stops[index];
-    if (!stop) return null;
+    // A stop that has just been finished is built first, also after one of its levels was played again from the menu.
+    if (!stop || (!demoEntry && this.unbuilt === stop.index)) return null;
     return nextInStop(stop, this.boardIndex, new Set(completedLevels()), this.activeStop?.replay ?? false);
   }
 
@@ -657,6 +665,7 @@ export class App {
     window.clearTimeout(this.winTimer);
     sfx.undo();
     this.ending = 'none';
+    this.winSaved = false;
     this.quietWin = false;
     this.card.hidden = true;
     this.win.close();
@@ -667,17 +676,26 @@ export class App {
     this.refresh();
   }
 
+  /** The rules have a win before its last marbles land, so it is saved at once: closing the page then loses nothing. */
+  private saveWin(): void {
+    const level = this.levels[this.boardIndex];
+    if (this.winSaved || this.runtime.status !== 'won' || !level) return;
+    this.winSaved = true;
+    this.winFresh = !isCompleted(level.id);
+    markCompleted(level.id, this.attempt.gold);
+    const stop = this.campaignStop();
+    if (this.winFresh && stop?.status === 'built') this.unbuilt = stop.index;
+  }
+
   private checkEnding(): void {
+    this.saveWin();
     if (this.runtime.busy || this.runtime.status === 'playing' || this.ending !== 'none') return;
     this.ending = this.runtime.status;
     if (this.ending === 'won') {
       const level = this.levels[this.boardIndex];
       if (!level) return;
-      this.winFresh = !isCompleted(level.id);
       this.gold = this.attempt.gold;
-      markCompleted(level.id, this.gold);
-      const stop = this.campaignStop();
-      if (this.winFresh && stop?.status === 'built') this.unbuilt = stop.index;
+      markCompleted(level.id, this.gold); // the last landings can still lengthen a chain
       sfx.finalLoad();
       this.renderChips();
       element('guide').hidden = element('instruction').hidden = true;
@@ -720,7 +738,7 @@ export class App {
     else if (this.source === 'workshop') this.showWorkshop();
     else {
       const next = this.nextRoundLevel();
-      if (next === null) this.showMap(Math.floor(this.boardIndex / CHAPTER_LEVELS), true, true, true); else this.loadBoard(next);
+      if (next === null) this.showMap(Math.floor(this.boardIndex / CHAPTER_LEVELS), true, true, true); else { this.loadBoard(next); this.hintFrom = performance.now() + 400; }
     }
   }
 
@@ -902,7 +920,7 @@ export class App {
     element('levels-backdrop').hidden = !open;
     button('levels-toggle').setAttribute('aria-expanded', String(open));
     if (open) button('menu-close').focus({ preventScroll: true });
-    else if (wasOpen) button('levels-toggle').focus({ preventScroll: true });
+    else if (wasOpen) button(this.win.shown ? 'win-next' : 'levels-toggle').focus({ preventScroll: true });
     if (this.runtime) this.refreshGuide(this.runtime.targets());
   }
 
