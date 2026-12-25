@@ -1,56 +1,69 @@
 import { WinWave } from './win-wave';
 import * as THREE from 'three';
 import { jamShutter } from './dispatch-plate';
-import { RIM_CLEARANCE } from '../engine/rack-flight';
+import { chainSeconds, flightSeconds, RIM_CLEARANCE } from '../engine/rack-flight';
 import { bakeOcclusion } from '../engine/candy';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Sparks } from '../engine/sparks';
 import { Spring } from '../engine/arrival';
 import { workshopGlass } from '../engine/glass';
-import { COLORS, containerSymbolTexture } from './art';
-import { ARCADE, ArcadeYard, bodyPlastic, fuse, tinted } from './arcade';
+import { COLORS, containerSymbolTexture, decal } from './art';
+import { ARCADE, ArcadeYard, bodyPlastic, fuse, hull, plate, tinted } from './arcade';
 import type { Color } from '../sim/types';
 import { FIXED_SECONDS } from '../engine/physics';
 import { BoardView } from '../engine/board-view';
 import type { GameServices, ScreenPoint } from '../engine/contracts';
 import type { Point3 } from '../engine/physics';
-import { toyBox, toyMaterial } from '../engine/toy';
+import { toyMaterial } from '../engine/toy';
 import { completedTube, tubeContainer } from '../puzzles/rules';
-import { tubeRack } from '../puzzles/tube-rack';
+import { RACK_DECK, rimHeight, TUBE_SEAT, TUBE_STEP as STEP, tubeRack, tubeTop } from '../puzzles/tube-rack';
 import { homePlaques } from '../puzzles/home-plaques';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import type { TubeDef, TubeMoveResult, TubeState } from '../puzzles/types';
 
-const RADIUS = 0.49;
-const STEP = 1.02;
-/** The marbles of a group leave this many seconds apart, the top one first. */
-const GROUP_STAGGER = 0.045;
+const RADIUS = 0.49, FIRST_SLOT = 1.25;
+/** Dark behind every colour, yet light enough behind the glass for a black marble to stand out. */
+const DECK = 0x4a3057, WELL = 0x32203f, CRADLE = 0x4b3862;
+/** A selected group stands this far out of its column; its marbles follow one another by `LIFT_STAGGER` seconds. */
+const LIFT = 0.92, LIFT_STAGGER = 0.028;
 /** A landing presses the whole column together by about a tenth of each marble's height; it springs back taller once and rests. */
-const PRESS_KICK = 6.5;
+const PRESS_KICK = 8;
 const HOP_SECONDS = 0.3;
+/** A finished tube's lid waits out the hop, falls and squashes on the rim once. */
+const LID_WAIT = 0.24, LID_FALL = 0.13, LID_SETTLE = 0.3;
+/** How far a refused tube's rim rocks, in board units. */
+const ROCK = 0.17;
 /** What a tube shows when marbles reach it: `seat` for the first to touch down, `complete` when the last one finishes the tube. */
 export type TubeLanding = 'seat' | 'complete';
 
 export class TubeView extends BoardView {
-  private readonly selectors: THREE.Mesh[] = [];
   private readonly jamStops: THREE.Mesh[] = [];
-  private readonly lights: THREE.Mesh[] = [];
-  private readonly rims: THREE.Mesh[] = [];
+  /** Everything that rocks with a tube, pivoting where it stands on its seat. */
+  private readonly cages: THREE.Group[] = [];
+  private readonly rims: THREE.Mesh<THREE.TorusGeometry, THREE.MeshStandardMaterial>[] = [];
+  /** A lid in the tube's own colour closes a finished one. `age` runs from the last contact; it rests at Infinity. */
+  private readonly lids: { group: THREE.Group; disc: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>; mark: THREE.Mesh; age: number }[] = [];
   private readonly badges: THREE.Mesh[][] = [];
   private readonly badgeMaterials = new Map<Color, THREE.MeshBasicMaterial>();
   private readonly caps = new Map<number, { mesh: THREE.Group; y: number; progress: number; open: boolean }>();
-  private readonly cups = new Map<number, { parts: { mesh: THREE.Object3D; y: number }[]; lid: THREE.Mesh; height: number; progress: number; spent: boolean }>();
+  private readonly cups = new Map<number, { walls: THREE.Group; lid: THREE.Mesh; height: number; progress: number; spent: boolean }>();
   private readonly reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   private readonly pulses: number[] = [];
   private celebrating = false;
+  private clock = 0;
+  /** When each tube's mouth is free of the groups last sent out of it or into it. */
+  private readonly clearAt: number[] = [];
   private readonly wave = new WinWave();
   /** Finished tubes whose whole column is hopping once, together, so no marble meets its neighbour. */
   private hops: { tube: number; age: number }[] = [];
   /** Each tube's column of marbles is one spring: a landing presses it together. */
   private readonly presses: Spring[] = [];
-  private readonly pressed: boolean[] = [];
+  private readonly leans: Spring[] = [];
+  /** Each slot's own spring toward or away from the lifted height, so a group rises and drops as a chain. */
+  private readonly lifts: { up: boolean; spring: Spring }[][] = [];
+  private readonly lifted: { on: boolean; since: number }[] = [];
+  private readonly posed: boolean[] = [];
   /** Groups still in the air: how many of each have yet to touch down, and what the last one sets off. */
-  private readonly arrivals = new Map<number, { left: number; readonly count: number; readonly completed: boolean; readonly color: Color }>();
+  private readonly arrivals = new Map<number, { left: number; first: boolean; readonly push: number; readonly completed: boolean; readonly color: Color }>();
   /** How each marble of the group now moving flies: when it leaves, what it has to clear and whether it rebounds. */
   private readonly flights = new Map<string, { delay: number; duration?: number; clear: number; bounce: number }>();
   private landings: TubeLanding[] = [];
@@ -60,15 +73,14 @@ export class TubeView extends BoardView {
   private readonly yard: ArcadeYard;
   private readonly rack: ReturnType<typeof tubeRack>;
   private selected = -1;
-  private readonly lift: number[] = [];
   private readonly groupStart: number[] = [];
-  private readonly rimHeight: number[] = [];
   private identities: string[][] = [];
   private nextIdentity = 0;
   private dragging: string[] = [];
   private dragOrigin = new THREE.Vector3();
   private dragStart: THREE.Vector3[] = [];
   private dragClearance = 0;
+  private dragSource = -1;
   private readonly dragPlane = new THREE.Plane();
   private readonly dragRay = new THREE.Raycaster();
 
@@ -80,156 +92,130 @@ export class TubeView extends BoardView {
       new THREE.MeshBasicMaterial({ map: containerSymbolTexture(color), transparent: true, depthWrite: false, toneMapped: false }));
     this.rack = tubeRack(definition);
     const { halfWidth, back, front } = this.rack;
-    // Enamel shoes sit on the quay. Row ties and one central keel join them into the authored rack.
-    const parts = definition.tubes.flatMap((_, index) => {
-      const at = this.position(index, 0);
-      const wide = tubeContainer(definition, index).role === 'cup';
-      const foot = wide ? 1.18 : .99;
-      const heel = new THREE.LatheGeometry([[foot*.84,.18],[foot,.25],[foot+.025,.33],[foot+.025,.40],[foot*.94,.46],[foot*.91,.53]].map(([r,y]) => new THREE.Vector2(r,y)), 32);
-      const moulding = new THREE.TorusGeometry(foot-.055, .045, 5, 32).rotateX(Math.PI/2);
-      const railX = wide ? 1.17 : .94;
-      const railFoot = new RoundedBoxGeometry(.48,.42,.81,2,.10);
-      return [
-        tinted(heel.translate(at.x,0,at.z), ARCADE.shell),
-        tinted(moulding.translate(at.x,.43,at.z), ARCADE.trim),
-        tinted(railFoot.translate(at.x+railX,.39,at.z), ARCADE.edge),
-      ];
+    const [shell, trim, deck, rail] = hull(halfWidth, (front - back) / 2, (front + back) / 2, 0.7);
+    const parts = [shell!, trim!, tinted(deck!, DECK), rail!].map((part) => part.translate(0, RACK_DECK, 0));
+    for (const z of new Set(this.rack.places.map((place) => place.z))) {
+      const xs = this.rack.places.filter((place) => place.z === z).map((place) => place.x);
+      const left = Math.min(...xs), right = Math.max(...xs);
+      parts.push(plate((right - left) / 2 + 1.1, 1.1, RACK_DECK + 0.03, 0.2, 1.1, 0.02, WELL, z).translate((left + right) / 2, 0, 0));
+    }
+    this.rack.places.forEach((at, index) => {
+      const foot = tubeContainer(definition, index).role === 'cup' ? 1.02 : 0.84;
+      parts.push(tinted(new THREE.CylinderGeometry(foot, foot + 0.05, 0.34, 32).translate(at.x, 0.58, at.z), WELL),
+        tinted(new THREE.TorusGeometry(foot + 0.05, 0.055, 6, 32).rotateX(Math.PI / 2).translate(at.x, RACK_DECK + 0.07, at.z), ARCADE.rim));
     });
-    const rows = new Map<number, number[]>();
-    for (const { x, z } of this.rack.places) {
-      const row = rows.get(z) ?? [];
-      row.push(x);
-      rows.set(z, row);
-    }
-    for (const [z, xs] of rows) {
-      if (xs.length < 2) continue;
-      const left = Math.min(...xs), right = Math.max(...xs), mid = (left + right) / 2;
-      parts.push(tinted(new RoundedBoxGeometry(right-left,.25,.38,2,.065).translate(mid,.31,z), ARCADE.deck));
-      parts.push(tinted(new RoundedBoxGeometry(right-left,.045,.135,2,.02).translate(mid,.444,z), ARCADE.trim));
-    }
-    const rowCenters = [...rows.keys()];
-    if (rowCenters.length > 1) {
-      const rear = Math.min(...rowCenters), nose = Math.max(...rowCenters);
-      parts.push(tinted(new RoundedBoxGeometry(.34,.19,nose-rear,2,.055)
-        .translate(0,.277,(rear+nose)/2), ARCADE.deck));
-      parts.push(tinted(new RoundedBoxGeometry(.12,.026,nose-rear,2,.012)
-        .translate(0,.382,(rear+nose)/2), ARCADE.trim));
-    }
-    const plinth = new THREE.Mesh(fuse(parts), bodyPlastic());
-    plinth.castShadow = true;
-    plinth.receiveShadow = true;
-    this.board.add(plinth);
-    bakeOcclusion(services.stage.renderer, [plinth], { minX: -halfWidth - .5, maxX: halfWidth + .5, minZ: back - .4, maxZ: front + .4 });
+    const plastic = bodyPlastic();
+    const machine = new THREE.Mesh(fuse(parts), plastic);
+    machine.name = 'tube-rack';
+    machine.castShadow = true;
+    machine.receiveShadow = true;
+    this.board.add(machine);
+    bakeOcclusion(services.stage.renderer, [machine], { minX: -halfWidth - .5, maxX: halfWidth + .5, minZ: back - .4, maxZ: front + .4 });
     // The scene owns the worktop and the landscape beyond it.
-    this.yard = new ArcadeYard(this.scene, halfWidth, back, front, .185);
+    this.yard = new ArcadeYard(this.scene, halfWidth, back, front, RACK_DECK - .61);
     const glass = workshopGlass(new THREE.MeshStandardMaterial({ color: 0xe4f5ff, transparent: true,
       opacity: 0.2, roughness: 0.08, depthWrite: false, envMapIntensity: 1.5 }));
+    const lidShape = new THREE.LatheGeometry([[.61, -.05], [.61, .05], [.54, .11], [.34, .14], [0, .15]].map(([r, y]) => new THREE.Vector2(r, y)), 32);
     const plaques = homePlaques(definition);
-    const plaqueSize = (index: number): number => plaques[index]?.length ?? 0;
-    const plaqueMaterials = definition.tubes.some((_, index) => plaqueSize(index) > 0) ? { frame: toyMaterial(0xfff7e5), plate: toyMaterial(0x3b4069) } : null;
+    const plaqueFrame = toyMaterial(0xfff7e5), plaquePlate = toyMaterial(0x3b4069);
     definition.tubes.forEach((_, index) => {
       const at = this.position(index, 0);
       const container = tubeContainer(definition, index);
-      const height = container.capacity * STEP + 0.2;
+      const height = rimHeight(definition, index) - TUBE_SEAT;
       const isCup = container.role === 'cup';
-      const railX = at.x + (isCup ? 1.17 : 0.94);
-      // A slate backing separates white cargo from the pale deck and from unfilled slots.
-      const backing = toyBox(isCup ? 1.72 : 1.28, height, 0.1, ARCADE.edge, 0.05);
-      backing.position.set(at.x, 0.7 + height / 2, at.z - 0.64);
-      this.board.add(backing);
-      const tubeGeometry = isCup
-        ? new THREE.LatheGeometry(Array.from({ length: 9 }, (_, i) => new THREE.Vector2(i % 2 ? 0.74 : 0.9, (i / 8 - 0.5) * height)), 32)
-        : new THREE.CylinderGeometry(0.67, 0.67, height, 32, 1, true);
-      const tube = glass.mesh(tubeGeometry);
-      tube.position.set(at.x, 0.7 + height / 2, at.z);
-      this.board.add(tube);
+      const railX = isCup ? 1.19 : 0.94, inner = isCup ? 1 : 0.73;
+      const cage = new THREE.Group();
+      cage.position.set(at.x, TUBE_SEAT, at.z);
+      this.board.add(cage);
+      this.cages.push(cage);
+      // A dark half shell hugs the back of the glass and carries the pattern rail, so cargo is never seen against the table.
+      const half = new THREE.Shape();
+      half.absarc(0, 0, inner + 0.09, 0, Math.PI, false);
+      half.absarc(0, 0, inner, Math.PI, 0, true);
+      const cradle = new THREE.Mesh(fuse([
+        tinted(new THREE.ExtrudeGeometry(half, { depth: height - 0.12, bevelEnabled: false, curveSegments: 14 }).rotateX(-Math.PI / 2), CRADLE),
+        tinted(new RoundedBoxGeometry(0.46, height - 0.12, 0.1, 2, 0.04).translate(railX, (height - 0.12) / 2, 0), WELL),
+        ...(isCup ? [1, 2, 3].map((rib) => tinted(new THREE.TorusGeometry(0.9, 0.045, 6, 32).rotateX(Math.PI / 2).translate(0, rib / 4 * height, 0), 0xe1d9bd)) : []),
+      ]), plastic);
+      cradle.castShadow = true;
+      const tube = glass.mesh((isCup
+        ? new THREE.LatheGeometry(Array.from({ length: 9 }, (_, i) => new THREE.Vector2(i % 2 ? 0.74 : 0.9, i / 8 * height)), 32)
+        : new THREE.CylinderGeometry(0.67, 0.67, height, 32, 1, true).translate(0, height / 2, 0)));
+      const walls = new THREE.Group();
+      walls.add(cradle, tube);
+      cage.add(walls);
       const rim = new THREE.Mesh(new THREE.TorusGeometry(isCup ? 0.9 : 0.67, 0.07, 10, 32), toyMaterial(0xe7f4f2));
       rim.rotation.x = Math.PI / 2;
-      rim.position.set(at.x, 0.7 + height, at.z);
-      this.board.add(rim);
+      rim.position.y = height;
+      cage.add(rim);
       this.rims.push(rim);
-      this.rimHeight.push(rim.position.y);
-      this.lift.push(0);
       this.pulses.push(0);
       this.presses.push(new Spring(6, 0.34));
-      this.pressed.push(false);
-      const base = new THREE.Mesh(new THREE.CylinderGeometry(isCup ? 1.01 : 0.85, isCup ? 1.09 : 0.92, 0.25, 32), toyMaterial(ARCADE.deck));
-      base.position.set(at.x, 0.64, at.z);
-      this.selectors.push(base);
+      this.leans.push(new Spring(8, 0.2));
+      this.lifts.push(Array.from({ length: container.capacity }, () => ({ up: false, spring: new Spring(5.5, 0.42) })));
+      this.lifted.push({ on: false, since: 0 });
+      this.posed.push(true);
+      this.clearAt.push(0);
+      const lid = new THREE.Group();
+      const disc = new THREE.Mesh(lidShape, toyMaterial(0xffffff));
+      const mark = decal('red', 0.86, this.badgeMaterials);
+      mark.rotation.x = -Math.PI / 2;
+      mark.position.y = 0.16;
+      lid.add(disc, mark);
+      lid.visible = false;
+      cage.add(lid);
+      this.lids.push({ group: lid, disc, mark, age: -1 });
       const stop = jamShutter(at.x,.51,at.z+.82,1.24);
       this.jamStops.push(stop); this.board.add(stop);
-      this.board.add(base);
-      const light = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 8), toyMaterial(0x938976));
-      light.position.set(at.x, 0.67, at.z + .81);
-      this.lights.push(light);
-      this.board.add(light);
-      const rail = toyBox(0.46, height, 0.1, ARCADE.lane, 0.04);
-      rail.position.set(railX, 0.7 + height / 2, at.z);
-      this.board.add(rail);
       const badges = Array.from({ length: container.capacity }, (_, slot) => {
         const badge = new THREE.Mesh(new THREE.PlaneGeometry(0.44, 0.44), this.badgeMaterials.get('red')!);
-        badge.position.set(railX, this.position(index, slot).y, at.z + 0.16);
+        // Tilted toward the camera, and far enough forward that its upper edge stays clear of the rail's face.
+        badge.position.set(railX, this.position(index, slot).y - TUBE_SEAT, 0.28);
         badge.rotation.x = -Math.atan2(1.35, 0.65);
-        this.board.add(badge);
+        cage.add(badge);
         return badge;
       });
       this.badges.push(badges);
       // A home sized for one colour carries that colour's pattern above its rail, so four reds in a short tube are not mistaken for done.
-      if (plaqueMaterials) plaques[index]?.forEach((color, stack) => {
+      plaques[index]!.forEach((color, stack) => {
         const group = new THREE.Group();
-        const frame = new THREE.Mesh(new RoundedBoxGeometry(0.74, 0.74, 0.08, 3, 0.08), plaqueMaterials.frame);
+        const frame = new THREE.Mesh(new RoundedBoxGeometry(0.74, 0.74, 0.08, 3, 0.08), plaqueFrame);
         frame.position.z = -0.03;
-        const plate = new THREE.Mesh(new RoundedBoxGeometry(0.62, 0.62, 0.12, 3, 0.06), plaqueMaterials.plate);
+        const plate = new THREE.Mesh(new RoundedBoxGeometry(0.62, 0.62, 0.12, 3, 0.06), plaquePlate);
         const mark = new THREE.Mesh(new THREE.PlaneGeometry(0.54, 0.54), this.badgeMaterials.get(color)!);
         // The mark lies on the plate's face and the whole plaque leans toward the camera; a tilted mark alone sank into the plate.
         mark.position.z = 0.07;
         group.add(frame, plate, mark);
         group.rotation.x = -Math.atan2(1.35, 0.65);
-        group.position.set(railX, 0.7 + height + 0.45 + stack * 0.7, at.z);
-        this.board.add(group);
+        group.position.set(railX, height + 0.45 + stack * 0.7, 0);
+        cage.add(group);
         this.plaques.push({ group, color, pulse: 0 });
       });
       if (isCup) {
-        const ribParts = [0.25, 0.5, 0.75].map((fraction) => {
-          const geometry = new THREE.TorusGeometry(0.9, 0.045, 6, 32);
-          geometry.rotateX(Math.PI / 2);
-          geometry.translate(0, (fraction - 0.5) * height, 0);
-          return geometry;
-        });
-        const ribGeometry = mergeGeometries(ribParts);
-        ribParts.forEach((geometry) => geometry.dispose());
-        if (!ribGeometry) throw new Error('Cup rib geometries do not match');
-        const ribs = new THREE.Mesh(ribGeometry, toyMaterial(0xe1d9bd));
-        ribs.position.copy(tube.position);
-        this.board.add(ribs);
         const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.88, 0.88, 0.08, 32), toyMaterial(0xe1d9bd));
-        lid.position.set(at.x, 0.7 + height, at.z);
         lid.visible = false;
-        this.board.add(lid);
-        this.cups.set(index, { parts: [backing, tube, rail, rim, ribs].map((mesh) => ({ mesh, y: mesh.position.y })), lid, height, progress: 0, spent: false });
+        cage.add(lid);
+        this.cups.set(index, { walls, lid, height, progress: 0, spent: false });
       }
       if (container.role === 'capped') {
         const color = container.opensOn;
         const badge = new THREE.Mesh(new THREE.PlaneGeometry(0.94, 0.94), this.badgeMaterials.get(color)!);
-        badge.rotation.x = -Math.atan2(1.35, 0.65);
+        badge.rotation.x = -Math.PI / 2;
         const cap = new THREE.Group();
         const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.79, 0.79, 0.2, 32), toyMaterial(0x3b4069));
         cap.add(lid);
-        badge.position.set(0, 0.21, 0.12);
+        badge.position.y = 0.12;
         cap.add(badge);
-        cap.position.set(at.x, 0.7 + height + 0.22, at.z);
-        this.board.add(cap);
+        cap.position.y = height + 0.22;
+        cage.add(cap);
         this.caps.set(index, { mesh: cap, y: cap.position.y, progress: 0, open: false });
       }
     });
-    // Fit tubes, pattern rails and labels; the decorative plinth can extend toward the screen edges.
-    this.framing = definition.tubes.flatMap((_, index) => {
-      const at = this.position(index, 0);
-      const points: Point3[] = [];
-      for (const x of [at.x - (tubeContainer(definition, index).role === 'cup' ? 1.12 : 0.95), at.x + (tubeContainer(definition, index).role === 'cup' ? 1.45 : 1.2)]) for (const y of [0.5, 0.7 + tubeContainer(definition, index).capacity * STEP + (tubeContainer(definition, index).role === 'capped' ? 1.2 : 0.8) + (plaqueSize(index) ? 0.85 + (plaqueSize(index) - 1) * 0.7 : 0)]) {
-        for (const z of [at.z - 0.95, at.z + 1.75]) points.push({ x, y, z });
-      }
-      return points;
+    // Fit the deck's edge and every tube with the group it can hold up; the hull's rolled lip may reach into the margin.
+    this.framing = [-halfWidth, halfWidth].flatMap((x) => [{ x, y: RACK_DECK, z: back }, { x, y: RACK_DECK, z: front + 0.1 }]);
+    this.rack.places.forEach(({ x, z }, index) => {
+      for (const side of [-0.8, 1.2]) this.framing.push({ x: x + side, y: tubeTop(definition, index), z: z - 0.74 },
+        { x: x + side, y: rimHeight(definition, index) + 0.6, z });
     });
     this.rebuild(state);
     this.resize();
@@ -237,7 +223,7 @@ export class TubeView extends BoardView {
 
   private position(tube: number, slot: number): Point3 {
     const { x, z } = this.rack.places[tube]!;
-    return { x, y: 1.25 + slot * STEP, z };
+    return { x, y: FIRST_SLOT + slot * STEP, z };
   }
 
   rebuild(state: TubeState): void {
@@ -249,9 +235,16 @@ export class TubeView extends BoardView {
     this.hops = [];
     this.arrivals.clear();
     this.flights.clear();
-    this.lift.fill(0);
     this.landings = [];
-    this.presses.forEach((press, index) => { press.reset(); this.pressed[index] = false; });
+    this.clearAt.fill(0);
+    this.presses.forEach((press, index) => {
+      press.reset();
+      this.leans[index]!.reset();
+      this.lifted[index]!.on = false;
+      this.posed[index] = true;
+      for (const slot of this.lifts[index]!) this.settleSlot(slot, false);
+      this.lids[index]!.age = completedTube(this.definition, state, index) ? Infinity : -1;
+    });
     for (const plaque of this.plaques) { plaque.pulse = 0; plaque.group.scale.setScalar(1); }
     this.identities = state.tubes.map((tube) => tube.map(() => String(this.nextIdentity++)));
     for (const [index, cap] of this.caps) { cap.progress = state.opened[index] ? 1 : 0; }
@@ -259,15 +252,14 @@ export class TubeView extends BoardView {
     this.layout(state);
     this.glow(state);
     this.commitmentPose(0);
+    for (let tube = 0; tube < this.presses.length; tube++) this.poseTube(tube);
   }
 
-  /** A tube holding one colour and one marble short of full gets the steady glow: it is about to finish. */
+  /** A tube holding one colour and one marble short of full is about to finish: its mouth lights up and stays lit. */
   private glow(state: TubeState): void {
     state.tubes.forEach((tube, index) => {
-      if (index >= 8) return;
-      const capacity = tubeContainer(this.definition, index).capacity;
-      const near = tube.length > 0 && tube.length === capacity - 1 && tube.every((color) => color === tube[0]);
-      this.sparks.halo(index, near ? this.position(index, (capacity - 1) / 2) : null);
+      const near = tube.length > 0 && tube.length === tubeContainer(this.definition, index).capacity - 1 && tube.every((color) => color === tube[0]);
+      this.rims[index]!.material.emissive.setHex(near ? COLORS[tube[0]!].hex : 0).multiplyScalar(0.55);
     });
   }
 
@@ -282,29 +274,31 @@ export class TubeView extends BoardView {
       while (first > 0 && tube[first-1] === tube.at(-1)) first--;
       this.groupStart[index] = first;
       this.jamStops[index]!.visible = state.status === 'jammed' && !!tube.length;
-      const at = this.position(index, 1.5);
-      const hit = new THREE.Mesh(new THREE.BoxGeometry(tubeContainer(this.definition, index).role === 'cup' ? 2.3 : 1.9, tubeContainer(this.definition, index).capacity * STEP + 1.2, 1.9), new THREE.MeshBasicMaterial({ visible: false }));
-      hit.position.set(at.x, 0.7 + tubeContainer(this.definition, index).capacity * STEP / 2, at.z);
+      // A finger's target is the tube from its foot to its rim, as wide as its share of the row.
+      const at = this.position(index, 0), top = rimHeight(this.definition, index) + 0.15;
+      const hit = new THREE.Mesh(new THREE.BoxGeometry(Math.min(2.6, this.rack.pitch), top - RACK_DECK, 1.9), new THREE.MeshBasicMaterial({ visible: false }));
+      at.y = (top + RACK_DECK) / 2;
+      hit.position.set(at.x + 0.16, at.y, at.z);
       this.actors.add(hit);
-      this.hit(hit, `tube${index}`, { ...at, y: 0.7 + tubeContainer(this.definition, index).capacity * STEP / 2 });
+      this.hit(hit, `tube${index}`, at);
       this.badges[index]?.forEach((badge, slot) => {
         const color = tube[slot];
         badge.visible = color !== undefined;
         if (color) badge.material = this.badgeMaterials.get(color)!;
       });
-      const rim = this.rims[index];
-      if (rim?.material instanceof THREE.MeshStandardMaterial) {
-        rim.userData['restColor'] = tube.at(-1) ? COLORS[tube.at(-1)!].hex : 0xe7f4f2;
-      }
-      const complete = completedTube(this.definition, state, index);
-      const light = this.lights[index];
-      if (light?.material instanceof THREE.MeshStandardMaterial) {
-        light.material.color.setHex(complete ? 0x30dfa5 : 0x938976);
-        light.material.emissive.setHex(complete ? 0x16b36b : 0);
+      this.rims[index]!.userData['restColor'] = tube.at(-1) ? COLORS[tube.at(-1)!].hex : 0xe7f4f2;
+      const lid = this.lids[index]!;
+      if (!completedTube(this.definition, state, index)) lid.age = -1;
+      else {
+        lid.disc.material.color.setHex(COLORS[tube[0]!].hex);
+        lid.mark.material = this.badgeMaterials.get(tube[0]!)!;
       }
     });
     for (const [index, cap] of this.caps) {
-      if (animate && state.opened[index] && !cap.open) this.sparks.burst(cap.mesh.position, 0xffefb8, 8);
+      if (animate && state.opened[index] && !cap.open) {
+        const { x, z } = this.rack.places[index]!;
+        this.sparks.burst({ x, y: TUBE_SEAT + cap.y, z }, 0xffefb8, 8);
+      }
       cap.open = Boolean(state.opened[index]);
     }
     for (const [index, cup] of this.cups) cup.spent = Boolean(state.spent[index]);
@@ -314,18 +308,12 @@ export class TubeView extends BoardView {
 
   select(index: number): void {
     this.selected = index;
-    this.rims.forEach((rim, slot) => {
-      if (rim.material instanceof THREE.MeshStandardMaterial) {
-        rim.material.color.setHex(slot === index ? 0xe0bb78 : rim.userData['restColor'] ?? 0xe7f4f2);
-      }
-    });
-    this.selectors.forEach((mesh, i) => {
-      mesh.scale.setScalar(1);
-      if (mesh.material instanceof THREE.MeshStandardMaterial) {
-        mesh.material.color.setHex(ARCADE.deck);
-        mesh.material.emissive.setHex(i === index ? 0x18120c : 0);
-      }
-    });
+    this.rims.forEach((rim, slot) => rim.material.color.setHex(slot === index ? 0xe0bb78 : rim.userData['restColor'] ?? 0xe7f4f2));
+  }
+
+  /** A move this tube cannot take part in: it rocks on its seat and stands still again. */
+  refuse(index: number): void {
+    if (!this.reducedMotion) this.leans[index]?.kick(ROCK / (rimHeight(this.definition, index) - TUBE_SEAT) * 55);
   }
 
   private pointOnPlane(point: ScreenPoint): THREE.Vector3 {
@@ -346,8 +334,8 @@ export class TubeView extends BoardView {
       const at = this.marblePosition(id);
       return new THREE.Vector3(at?.x, at?.y, at?.z);
     });
-    this.dragClearance = Math.max(...this.rims.map(rim => rim.position.y + .9),
-      ...this.plaques.map(plaque => plaque.group.position.y + 1.2));
+    this.dragClearance = Math.max(...this.rack.places.map((_, i) => tubeTop(this.definition, i) + .9));
+    this.dragSource = index;
     const anchor = this.dragStart.at(-1) ?? new THREE.Vector3();
     this.dragPlane.setFromNormalAndCoplanarPoint(this.camera.getWorldDirection(new THREE.Vector3()), anchor);
     this.dragOrigin = this.pointOnPlane(point);
@@ -372,7 +360,14 @@ export class TubeView extends BoardView {
 
   endDrag(): Point3[] {
     const positions = this.dragging.flatMap((id) => { const at = this.marblePosition(id); return at ? [at] : []; });
-    this.dragging.forEach((id) => this.restoreMarble(id));
+    // Put down over nothing, the group is back at the mouth of its own tube and drops in.
+    this.dragging.forEach((id) => {
+      this.restoreMarble(id);
+      const slot = this.identities[this.dragSource]!.indexOf(id);
+      this.settleSlot(this.lifts[this.dragSource]![slot]!, !this.reducedMotion);
+      if (!this.reducedMotion) this.squeeze(id, LIFT);
+    });
+    if (this.dragging.length) { this.lifted[this.dragSource]!.on = true; this.posed[this.dragSource] = true; }
     this.dragging = [];
     this.dragStart = [];
     return positions;
@@ -380,7 +375,7 @@ export class TubeView extends BoardView {
 
   private commitmentPose(delta: number): void {
     for (const cap of this.caps.values()) {
-      cap.progress = cap.open ? Math.min(1, cap.progress + delta * 3.5) : 0;
+      cap.progress = cap.open ? Math.min(1, cap.progress + delta * 5) : 0;
       if (this.reducedMotion && cap.open) cap.progress = 1;
       const lift = 1 - (1 - cap.progress) ** 3;
       cap.mesh.position.y = cap.y + lift * 1.4;
@@ -392,52 +387,92 @@ export class TubeView extends BoardView {
       cup.progress = cup.spent ? Math.min(1, cup.progress + delta * 3.5) : 0;
       if (this.reducedMotion && cup.spent) cup.progress = 1;
       const fold = 0.06 + 0.94 * (1 - cup.progress) ** 3;
-      cup.lid.position.y = 0.7 + cup.height * fold;
+      cup.lid.position.y = cup.height * fold;
       cup.lid.visible = cup.progress > 0.4;
-      for (const { mesh, y } of cup.parts) {
-        mesh.position.y = 0.7 + (y - 0.7) * fold;
-        // The rim stays round as the walls concertina down to the base.
-        if (!(mesh instanceof THREE.Mesh && this.rims.includes(mesh))) mesh.scale.y = fold;
-      }
+      cup.walls.scale.y = fold;
     }
   }
 
   /** Nothing on the board would move if it were drawn again. */
   get still(): boolean {
-    return this.lift.every((amount, i) => amount === this.targetLift(i)) && !this.busy && !this.sparks.active && !this.shake.active && !this.hops.length && this.presses.every((press) => press.resting) && !this.wave.active && this.pulses.every((pulse) => pulse === 0) && this.plaques.every((plaque) => plaque.pulse === 0)
+    return !this.posed.some(Boolean) && !this.presses.some((_, tube) => this.restless(tube)) && !this.busy && !this.sparks.active && !this.shake.active && !this.hops.length && !this.wave.active && this.pulses.every((pulse) => pulse === 0) && this.plaques.every((plaque) => plaque.pulse === 0)
       && [...this.caps.values()].every((cap) => cap.progress === (cap.open ? 1 : 0))
       && [...this.cups.values()].every((cup) => cup.progress === (cup.spent ? 1 : 0));
   }
 
-  private targetLift(index: number): number {
-    return this.selected === index && !this.dragging.length && this.identities[index]?.length ? .79 : 0;
+  /** Whether a tube's top group belongs up: not while the finger has it, nor before the last marble has joined it. */
+  private holds(tube: number): boolean {
+    return this.selected === tube && !this.dragging.length && this.identities[tube]!.length > 0 && !this.arrivals.has(tube);
+  }
+
+  private restless(tube: number): boolean {
+    if (!this.presses[tube]!.resting || !this.leans[tube]!.resting || this.holds(tube) !== this.lifted[tube]!.on) return true;
+    const lid = this.lids[tube]!;
+    if (lid.age >= 0 && lid.age < Infinity) return true;
+    const slots = this.lifts[tube]!, first = this.groupStart[tube]!;
+    for (let slot = 0; slot < slots.length; slot++) {
+      if (!slots[slot]!.spring.resting || slots[slot]!.up !== (this.lifted[tube]!.on && slot >= first && slot < this.identities[tube]!.length)) return true;
+    }
+    return false;
+  }
+
+  private settleSlot(slot: { up: boolean; spring: Spring }, up: boolean): void {
+    slot.up = up;
+    slot.spring.reset();
+  }
+
+  /** Raises or drops a tube's top group one marble after another: the top one leads out, the bottom one leads in. */
+  private stepLift(tube: number): void {
+    const state = this.lifted[tube]!, slots = this.lifts[tube]!, top = this.identities[tube]!.length - 1, first = this.groupStart[tube]!;
+    if (this.holds(tube) !== state.on) { state.on = !state.on; state.since = 0; }
+    state.since += FIXED_SECONDS;
+    let ceiling = Infinity;
+    for (let slot = slots.length - 1; slot >= 0; slot--) {
+      const { spring } = slots[slot]!, up = state.on && slot >= first && slot <= top;
+      if (slots[slot]!.up !== up && (this.reducedMotion || state.since > Math.max(0, up ? top - slot : slot - first) * LIFT_STAGGER)) {
+        slots[slot]!.up = up;
+        if (!this.reducedMotion) spring.value += up ? -LIFT : LIFT;
+      }
+      spring.step(FIXED_SECONDS);
+      const rest = slots[slot]!.up ? LIFT : 0;
+      // Never into the marble above, never through the one below: a dropped group lands and the column gives.
+      if (rest + spring.value > ceiling) { spring.value = ceiling - rest; spring.velocity = Math.min(0, spring.velocity); }
+      if (rest + spring.value < 0) {
+        spring.value = -rest;
+        if (spring.velocity < -4) this.presses[tube]!.kick(-PRESS_KICK * 0.5 * this.weight);
+        spring.velocity *= -0.2;
+      }
+      if (slot <= top) ceiling = rest + spring.value + 0.03;
+    }
+  }
+
+  private stepLid(tube: number, carried: number): void {
+    const lid = this.lids[tube]!, { group } = lid;
+    group.visible = lid.age >= LID_WAIT;
+    if (lid.age < 0) return;
+    if (lid.age < LID_WAIT) {
+      // It comes down only when nothing is in the air above the rack.
+      if (this.reducedMotion) lid.age = Infinity;
+      else if (lid.age + FIXED_SECONDS < LID_WAIT || !this.flying.length) lid.age += FIXED_SECONDS;
+    } else lid.age += FIXED_SECONDS;
+    const age = lid.age - LID_WAIT, since = age - LID_FALL;
+    if (since > LID_SETTLE) lid.age = Infinity;
+    group.visible = age >= 0;
+    if (!group.visible) return;
+    const fall = since >= 0 ? 0 : 1 - (age / LID_FALL) ** 2;
+    const squash = since >= 0 && since <= LID_SETTLE ? 0.45 * Math.exp(-since * 14) * Math.cos(since * 36) : 0;
+    if (since >= 0 && since < FIXED_SECONDS) this.presses[tube]!.kick(-PRESS_KICK * 0.6 * this.weight);
+    const size = Math.min(1, 0.5 + age * 6);
+    group.scale.set(size * (1 + squash * 0.12), size * (1 - squash), size * (1 + squash * 0.12));
+    group.position.y = rimHeight(this.definition, tube) - TUBE_SEAT + fall * 1.3 + Math.max(0, carried);
   }
 
   override step(): void {
     super.step();
+    this.clock += FIXED_SECONDS;
     if (this.weight === 1) for (const at of this.flying) this.sparks.trail(at, 0xffe2ab, .065, .105);
-    const lifts = new Map<number, number>();
-    this.hops = this.hops.filter((hop) => {
-      hop.age += FIXED_SECONDS;
-      const t = Math.min(1, hop.age / HOP_SECONDS);
-      lifts.set(hop.tube, Math.sin(t * Math.PI) * 0.3);
-      return t < 1;
-    });
-    this.presses.forEach((press, tube) => {
-      // Marbles rest on one another, so pressing each one flatter lowers every marble above it by what lies beneath.
-      const tall = 1 + Math.max(-0.16, Math.min(0.1, press.step(FIXED_SECONDS)));
-      const lift = lifts.get(tube);
-      const bow = this.wave.pulse(tube);
-      const target = this.targetLift(tube), previous = this.lift[tube]!;
-      const offset = this.reducedMotion || Math.abs(target-previous)<.004 ? target : previous + (target-previous)*.30;
-      this.lift[tube] = offset;
-      const moving = bow > 0 || tall !== 1 || lift !== undefined || offset !== 0 || previous !== offset;
-      if (!moving && !this.pressed[tube]) return;
-      this.pressed[tube] = moving;
-      (this.identities[tube] ?? []).forEach((id, slot) => {
-        if (!this.dragging.includes(id)) this.squeeze(id, bow * .55 + (lift ?? 0) + (slot >= this.groupStart[tube]! ? offset : 0) - (2 * slot + 1) * RADIUS * (1 - tall), tall);
-      });
-    });
+    if (this.hops.length) this.hops = this.hops.filter((hop) => (hop.age += FIXED_SECONDS) < HOP_SECONDS);
+    for (let tube = 0; tube < this.presses.length; tube++) this.poseTube(tube);
     if (!this.celebrating) this.sparks.step(FIXED_SECONDS);
     // The water drifts only on ticks the board is already moving for.
     this.yard.step(FIXED_SECONDS);
@@ -445,13 +480,36 @@ export class TubeView extends BoardView {
     this.rims.forEach((rim, index) => {
       const pulse = Math.max(0, (this.pulses[index] ?? 0) - FIXED_SECONDS * 3);
       this.pulses[index] = pulse;
-      if (!this.cups.has(index)) rim.position.y = this.rimHeight[index]! + this.lift[index]! * .20;
-      rim.scale.setScalar(1 + Math.sin(pulse * Math.PI) * .14 + this.lift[index]! * .075 + this.wave.pulse(index) * .085);
+      const cup = this.cups.get(index);
+      if (cup) rim.position.y = cup.lid.position.y;
+      rim.scale.setScalar(1 + Math.sin(pulse * Math.PI) * .12 + (this.selected === index ? .06 : 0) + this.wave.pulse(index) * .085);
     });
     for (const plaque of this.plaques) {
       plaque.pulse = Math.max(0, plaque.pulse - FIXED_SECONDS / 0.45);
       plaque.group.scale.setScalar(1 + Math.sin(plaque.pulse * Math.PI) * 0.3);
     }
+  }
+
+  /** One tube and its column for this tick: the lifted group, the press of a landing, the hop, the bow and the rock on its seat. */
+  private poseTube(tube: number): void {
+    const bow = this.wave.pulse(tube) * .55, hop = this.hops.find((entry) => entry.tube === tube);
+    if (!this.posed[tube] && !bow && !hop && !this.restless(tube)) return;
+    this.stepLift(tube);
+    const lean = this.leans[tube]!.step(FIXED_SECONDS), slots = this.lifts[tube]!, ids = this.identities[tube]!;
+    // It springs back taller only when nothing more is about to land on it.
+    const tall = 1 + Math.max(-0.18, Math.min(this.arrivals.has(tube) ? 0 : 0.06, this.presses[tube]!.step(FIXED_SECONDS)));
+    const rise = bow + (hop ? Math.sin(hop.age / HOP_SECONDS * Math.PI) * 0.3 : 0);
+    this.cages[tube]!.rotation.z = lean;
+    // Marbles rest on one another: each one's foot stands on the top of the one below, however flat that is drawn.
+    let sunk = 0, carried = 0;
+    for (let slot = 0; slot < ids.length; slot++) {
+      if (this.dragging.includes(ids[slot]!)) continue;
+      const at = slots[slot]!, y = FIRST_SLOT + slot * STEP;
+      carried = rise + (at.up ? LIFT : 0) + at.spring.value;
+      sunk = this.squeeze(ids[slot]!, sunk + carried, tall, -Math.sin(lean) * (y + sunk + carried - TUBE_SEAT)) - carried - y - RADIUS;
+    }
+    this.stepLid(tube, carried + sunk);
+    this.posed[tube] = bow > 0 || !!hop || this.restless(tube);
   }
 
   /** What reached its tube since this was last asked: the sounds follow contact, never the accepted move. */
@@ -469,7 +527,9 @@ export class TubeView extends BoardView {
     if (!this.reducedMotion) this.presses[tube]?.kick(-PRESS_KICK * this.weight);
     const arrival = this.arrivals.get(tube);
     if (!arrival) return;
-    if (arrival.left === arrival.count) {
+    if (!this.reducedMotion) this.leans[tube]!.kick(arrival.push * this.weight);
+    if (arrival.first) {
+      arrival.first = false;
       this.landings.push('seat');
       this.pulses[tube] = this.reducedMotion ? 0 : 1;
     }
@@ -482,6 +542,8 @@ export class TubeView extends BoardView {
     this.landings.push('complete');
     const top = this.position(tube, tubeContainer(this.definition, tube).capacity - 1);
     if (this.sparks.payoff({ ...top, y: top.y + 0.5 }, COLORS[arrival.color].hex) === 2 && this.weight === 1) this.shake.kick();
+    this.lids[tube]!.age = 0;
+    this.posed[tube] = true;
     if (!this.reducedMotion) this.hops.push({ tube, age: 0 });
   }
 
@@ -505,6 +567,8 @@ export class TubeView extends BoardView {
     this.identities.forEach((ids, tube) => {
       for (const id of ids) this.squeeze(id, 0);
       this.rims[tube]!.scale.setScalar(1);
+      this.cages[tube]!.rotation.z = 0;
+      if (this.lids[tube]!.age >= 0) { this.lids[tube]!.age = Infinity; this.stepLid(tube, 0); }
     });
   }
 
@@ -523,32 +587,40 @@ export class TubeView extends BoardView {
     const origins = starts?.slice(-result.count);
     moved.forEach((id, offset) => { const at = origins?.[offset]; if (at) this.placeMarble(id, at); });
     // A group is one colour, so which marble takes which place is free: the top one leaves first and lands deepest,
-    // and no marble has to pass through another on the way out or on the way in.
-    moved.reverse();
+    // and no marble has to pass through another on the way out or on the way in. Those still in the air already fly in order.
+    const airborne = origins?.length ? [] : moved.filter((id) => this.airborne(id));
+    moved.splice(0, moved.length, ...airborne, ...moved.filter((id) => !airborne.includes(id)).reverse());
     this.identities[result.to]?.push(...moved);
     const source = this.rack.places[result.from]!, destination = this.rack.places[result.to]!;
-    const dx = destination.x - source.x, dz = destination.z - source.z;
+    const dx = destination.x - source.x, dz = destination.z - source.z, distance = Math.hypot(dx, dz);
     let clearance = 0;
     for (const [i, at] of this.rack.places.entries()) {
       // Include the rim, the right-hand pattern rail, and the marble's stretched radius.
-      const t = Math.min(1, Math.max(0, ((at.x - source.x) * dx + (at.z - source.z) * dz) / (dx * dx + dz * dz)));
+      const t = Math.min(1, Math.max(0, ((at.x - source.x) * dx + (at.z - source.z) * dz) / (distance * distance)));
       if (Math.hypot(source.x + dx * t - at.x, source.z + dz * t - at.z) > 2.25) continue;
-      clearance = Math.max(clearance, this.rims[i]!.position.y + RIM_CLEARANCE);
-      for (const plaque of this.plaques) {
-        if (plaque.group.position.z === at.z && Math.abs(plaque.group.position.x - at.x) < 1.5) {
-          clearance = Math.max(clearance, plaque.group.position.y + 1.2);
-        }
-      }
+      const cap = this.caps.get(i);
+      clearance = Math.max(clearance, rimHeight(this.definition, i) + RIM_CLEARANCE,
+        cap && cap.progress === 1 ? 0 : tubeTop(this.definition, i) + 0.66);
     }
+    const duration = origins?.length ? 0.185 : flightSeconds(distance), stagger = origins?.length ? 0.045 : chainSeconds(distance);
+    // A group sent to a mouth that is still busy waits only as long as it needs to land behind the last marble there.
+    const wait = Math.max(0, this.clearAt[result.to]! + stagger - this.clock - duration), last = wait + (moved.length - 1) * stagger;
+    this.clearAt[result.to] = this.clock + last + duration;
+    this.clearAt[result.from] = Math.max(this.clearAt[result.from]!, this.clock + last + duration / 4);
     moved.forEach((id, order) => {
-      this.flights.set(id, { delay: order * GROUP_STAGGER, ...(origins?.length ? { duration: .185 } : {}),
+      const delay = wait + order * stagger, flies = order < airborne.length;
+      this.flights.set(id, { delay: flies ? 0 : delay, duration: flies ? duration + delay : duration,
         clear: clearance, bounce: order === moved.length - 1 ? 1 : 0 });
     });
-    this.lift[result.from] = 0;
+    // The marbles that leave take off from where they stand; any that found no room drop back.
+    for (let slot = result.fromSlot; slot < result.fromSlot + result.count; slot++) this.settleSlot(this.lifts[result.from]![slot]!, false);
+    this.posed[result.from] = true;
     this.layout(state, true);
     this.flights.clear();
     this.arrivals.delete(result.from);
-    this.arrivals.set(result.to, { left: result.count, count: result.count, completed: result.completedTube, color: result.color });
+    // A second group sent after one still in the air shares its landing: only the last marble of both finishes the tube.
+    this.arrivals.set(result.to, { left: result.count + (this.arrivals.get(result.to)?.left ?? 0), first: true, completed: result.completedTube, color: result.color,
+      push: -Math.sign(dx) * ROCK / (rimHeight(this.definition, result.to) - TUBE_SEAT) * 11 });
     this.glow(state);
     // Flecks where the group lifts off; everything the landing earns waits for contact.
     const lifted = origins?.[origins.length - 1] ?? this.position(result.from, result.fromSlot + result.count - 1);
