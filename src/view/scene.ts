@@ -25,7 +25,7 @@ import { BOX, CRATE, FUNNEL, funnelFaces, funnelHalfWidth, MARBLE_RADIUS, RACEWA
 import { shelfMarks, type ShelfMarks } from '../sim/shelf-marks';
 import type { Color } from '../sim/types';
 import { COLORS, containerHex, decal } from './art';
-import { ARCADE, ArcadeYard, bodyPlastic, fuse, plate, roundRect, hull, tinted } from './arcade';
+import { ARCADE, ArcadeYard, toyBody, plate, roundRect, hull, tinted } from './arcade';
 
 const DECK_TOP = RACEWAY.floorY;
 const RIM_TOP = RACEWAY.floorY + RACEWAY.wallHeight;
@@ -181,6 +181,7 @@ export class MachineScene {
   private warmth = 0;
   private readonly coolRim = new THREE.Color(ARCADE.rim);
   private readonly decals = new Map<Color, THREE.MeshBasicMaterial>();
+  private readonly slateDecals = new Map<Color, THREE.MeshBasicMaterial>();
   private previousCrates: ReturnType<Machine['readCrates']> = [];
   private currentCrates: ReturnType<Machine['readCrates']> = [];
   private previousBoxes: ReturnType<Machine['readBoxes']> = [];
@@ -190,9 +191,9 @@ export class MachineScene {
   private readonly lightOff = plastic(0x202636, 0.54);
   private readonly lightOn = new THREE.MeshStandardMaterial({ color: 0xfff1b0, emissive: 0xffd45e, emissiveIntensity: 1.6 });
   private readonly flash = Object.assign(shiny(0xfff4d6), { vertexColors: true });
-  private readonly glass = workshopGlass(new THREE.MeshStandardMaterial({ color: 0xd6ecff, transparent: true, opacity: 0.30, roughness: 0.10, metalness: 0, depthWrite: false, envMapIntensity: 1.6 }));
+  private readonly glass = workshopGlass(new THREE.MeshStandardMaterial({ color: 0xd6ecff, transparent: true, opacity: 0.30, roughness: 0.10, metalness: 0, depthWrite: false }));
   /** The chute is a pipe the eye should follow, so it is a little milkier than the dish. */
-  private readonly chuteGlass = workshopGlass(new THREE.MeshStandardMaterial({ color: 0xcfe9ff, transparent: true, opacity: 0.36, roughness: 0.12, metalness: 0, depthWrite: false, envMapIntensity: 1.8 }));
+  private readonly chuteGlass = workshopGlass(new THREE.MeshStandardMaterial({ color: 0xcfe9ff, transparent: true, opacity: 0.36, roughness: 0.12, metalness: 0, depthWrite: false }));
   /** Materials that outlive a level, shared by every level this scene draws. */
   private readonly kept = new Set<THREE.Material>([this.glass.back, this.glass.front, this.glass.flat, this.chuteGlass.back, this.chuteGlass.front, this.chuteGlass.flat, this.lightOff, this.lightOn, this.flash]);
   private readonly tempA = new THREE.Quaternion();
@@ -300,9 +301,7 @@ export class MachineScene {
       parts.push(plate(BOX.halfWidth + .095, depth + .09, -.02, .3, .34, .03, ARCADE.shell, mid).translate(x, 0, 0));
       parts.push(plate(BOX.halfWidth + .03, depth + .025, .01, .12, .27, .02, CHANNEL, mid).translate(x, 0, 0));
     }
-    const body = new THREE.Mesh(fuse(parts), bodyPlastic());
-    body.castShadow = true;
-    body.receiveShadow = true;
+    const body = toyBody(parts);
     this.level.add(body);
     const halfWidth = Math.max(half + .5, width) + .4;
     bakeOcclusion(this.stage.renderer, [body], { minX: -halfWidth, maxX: halfWidth, minZ: line.top.z - .6, maxZ: frontZ + .4 });
@@ -659,7 +658,7 @@ export class MachineScene {
       const group = new THREE.Group();
       const lid = rounded(BOX.halfWidth * 2 - 0.24, 0.08, BOX.halfDepth * 2 - 0.24, slate!, 0.04);
       lid.position.y = BOX.height + 0.09;
-      const badge = decal(color, 0.62, this.decals);
+      const badge = decal(color, 0.62, this.slateDecals, true);
       badge.rotation.x = -Math.PI / 2;
       badge.position.y = BOX.height + 0.14;
       const lock = new THREE.Group();
@@ -674,7 +673,7 @@ export class MachineScene {
       this.boxes.get(`${seal.dock}:0`)?.group.add(group);
       const key = new THREE.Group();
       const tab = rounded(0.6, 0.04, 0.6, slate!, 0.03);
-      const mark = decal(color, 0.48, this.decals);
+      const mark = decal(color, 0.48, this.slateDecals, true);
       mark.rotation.x = -Math.PI / 2;
       mark.position.y = 0.04;
       key.add(tab, mark);
@@ -723,6 +722,7 @@ export class MachineScene {
     this.hopper = this.rim = null;
     this.boxTints.clear();
     this.decals.clear();
+    this.slateDecals.clear();
     for (const target of this.hitTargets) {
       this.scene.remove(target);
       target.geometry.dispose();

@@ -43,3 +43,20 @@ export function studioEnvironment(renderer: THREE.WebGLRenderer): THREE.Texture 
   });
   return texture;
 }
+
+/** Roughness of the fused bodies: `STUDIO_LIGHT` holds for this one. */
+export const BODY_ROUGHNESS = 0.43;
+/**
+ * The same studio as a formula, for the wide decks: two reads of the environment on every pixel of a board that fills
+ * the screen cost a quarter of the frame. Soft light is a slope across the normal, never below none; a reflection is a slope with height
+ * and one soft spot where the softbox hangs. Fitted to the prefiltered environment above, so a changed dome or card
+ * needs a new fit: `render-hygiene.spec.ts` compares the two.
+ */
+export const STUDIO_LIGHT = /* glsl */`
+  vec3 studioSoft( vec3 up ) {
+    return max( vec3( 0.420, 0.431, 0.717 ) + up.x * vec3( -0.090, -0.084, -0.070 ) + up.y * vec3( 0.721, 0.777, 0.814 ) + up.z * vec3( 0.175, 0.160, 0.137 ), 0.0 );
+  }
+  vec3 studioGlow( vec3 back ) {
+    return vec3( 0.274, 0.310, 0.723 ) + max( back.y, 0.0 ) * vec3( 0.567, 0.616, 0.491 )
+      + pow( max( dot( back, vec3( -0.2246, 0.9307, 0.2888 ) ), 0.0 ), 13.0 ) * vec3( 3.609, 3.558, 3.390 );
+  }`;

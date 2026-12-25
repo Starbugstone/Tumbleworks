@@ -7,7 +7,7 @@ import { Sparks } from '../engine/sparks';
 import { Spring } from '../engine/arrival';
 import { workshopGlass } from '../engine/glass';
 import { COLORS, containerSymbolTexture, decal } from './art';
-import { ARCADE, ArcadeYard, bodyPlastic, fuse, hull, plate, tinted } from './arcade';
+import { ARCADE, ArcadeYard, toyBody, fuse, hull, plate, tinted } from './arcade';
 import type { Color } from '../sim/types';
 import { FIXED_SECONDS } from '../engine/physics';
 import { BoardView } from '../engine/board-view';
@@ -108,17 +108,14 @@ export class TubeView extends BoardView {
       parts.push(tinted(new THREE.CylinderGeometry(foot, foot + 0.05, 0.34, 32).translate(at.x, 0.58, at.z), WELL),
         tinted(new THREE.TorusGeometry(foot + 0.05, 0.055, 6, 32).rotateX(Math.PI / 2).translate(at.x, RACK_DECK + 0.07, at.z), ARCADE.rim));
     });
-    const plastic = bodyPlastic();
-    const machine = new THREE.Mesh(fuse(parts), plastic);
+    const machine = toyBody(parts), plastic = machine.material;
     machine.name = 'tube-rack';
-    machine.castShadow = true;
-    machine.receiveShadow = true;
     this.board.add(machine);
     bakeOcclusion(services.stage.renderer, [machine], { minX: -halfWidth - .5, maxX: halfWidth + .5, minZ: back - .4, maxZ: front + .4 });
     // The scene owns the worktop and the landscape beyond it.
     this.yard = new ArcadeYard(this.scene, halfWidth, back, front, RACK_DECK - .61);
     const glass = workshopGlass(new THREE.MeshStandardMaterial({ color: 0xe4f5ff, transparent: true,
-      opacity: 0.2, roughness: 0.08, depthWrite: false, envMapIntensity: 1.5 }));
+      opacity: 0.2, roughness: 0.08, depthWrite: false }));
     const lidShape = new THREE.LatheGeometry([[.61, -.05], [.61, .05], [.54, .11], [.34, .14], [0, .15]].map(([r, y]) => new THREE.Vector2(r, y)), 32);
     const plaques = homePlaques(definition);
     const plaqueFrame = toyMaterial(0xfff7e5), plaquePlate = toyMaterial(0x3b4069);
@@ -186,7 +183,7 @@ export class TubeView extends BoardView {
         const frame = new THREE.Mesh(new RoundedBoxGeometry(0.74, 0.74, 0.08, 3, 0.08), plaqueFrame);
         frame.position.z = -0.03;
         const plate = new THREE.Mesh(new RoundedBoxGeometry(0.62, 0.62, 0.12, 3, 0.06), plaquePlate);
-        const mark = new THREE.Mesh(new THREE.PlaneGeometry(0.54, 0.54), this.badgeMaterials.get(color)!);
+        const mark = new THREE.Mesh(new THREE.PlaneGeometry(0.54, 0.54), this.railMaterials.get(color)!);
         // The mark lies on the plate's face and the whole plaque leans toward the camera; a tilted mark alone sank into the plate.
         mark.position.z = 0.07;
         group.add(frame, plate, mark);
@@ -203,7 +200,7 @@ export class TubeView extends BoardView {
       }
       if (container.role === 'capped') {
         const color = container.opensOn;
-        const badge = new THREE.Mesh(new THREE.PlaneGeometry(0.94, 0.94), this.badgeMaterials.get(color)!);
+        const badge = new THREE.Mesh(new THREE.PlaneGeometry(0.94, 0.94), this.railMaterials.get(color)!);
         badge.rotation.x = -Math.PI / 2;
         const cap = new THREE.Group();
         const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.79, 0.79, 0.2, 32), toyMaterial(0x3b4069));

@@ -46,7 +46,8 @@ export function workshopGlass(material: THREE.MeshStandardMaterial): Glass<THREE
     // The far wall keeps only its edge: its own reflection would cross the near one.
     pane.customProgramCacheKey = () => `clear-plastic-${pane === glass.back}`;
     pane.onBeforeCompile = shader => {
-      shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
+      // A pane is all but invisible away from its edge: reading the studio's reflection for it bought nothing.
+      shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_maps>', '').replace('#include <opaque_fragment>', `
         vec3 toEye = normalize(vViewPosition);
         vec3 reflected = reflect(-toEye, normal);
         float windowX = reflected.x + reflected.y * .18;

@@ -1,5 +1,35 @@
 # Verification
 
+## Drawing cost of the arcade boards — 25 December 2026
+
+The arcade update (08ef8af) was slower than `main` (51d5653) on the busiest Funnel Sort board. The toy's body fills 37% of
+that screen, 23% before, in the most expensive material on it; without the body both versions took the same time. Now:
+
+- the fused bodies are lit the plain way (`GROUND_LIGHT` in `src/engine/candy.ts`): one lamp with its shadow and highlight,
+  the sky, and a formula fitted to the studio (`STUDIO_LIGHT`), in place of three's physical model;
+- clear plastic no longer reads the studio environment;
+- the body is drawn after the pieces standing on it and the island table last, so hidden parts are never painted.
+
+`performance.spec.ts`, `board-89` ×1, typical tick and draw in ms. Both versions were served by Vite from their own checkout,
+run in turn behind the spec's idle wait; a run counts only if the host is still at least 70% idle in the six seconds after it.
+
+| Version | Counted runs | Median |
+| --- | --- | --- |
+| `main` beside 42d4408 | 24.9, 22.4 | 23.7 |
+| 42d4408, before the plain light | 19.6, 28.2, 30.6, 31.9 | 29.4 |
+| `main` beside 400624c | 27.0, 28.9, 27.9, 17.7, 33.0 | 27.9 |
+| 400624c, with all of the above | 36.4, 19.3, 22.7, 28.9 | 25.8 |
+
+The spread is wide: the comparison found no clear slowdown left, and it does not show a gain. `main` itself passed the recorded limit of 21 in only one of
+its seven counted runs: today's host is slower than the one the limit was recorded on. The limit is unchanged.
+
+Fastest of 28 identical moving frames in the software renderer at 412×839, ratio 1, `main` / 42d4408 / 400624c:
+`board-89` 271 / 263 / 263 ms, `loop-61` 219 / 224 / 225, `tube-32` 150 / 194 / 174. Tube Sort still costs about 15% more
+than `main`, because its rack is larger on screen; it remains the cheapest of the three and is not redrawn at rest.
+Against 42d4408, 99% of pixels move by at most 4 of 255 on `board-89` and `tube-32`.
+
+Tried and left out: a coarser sphere for marble shadows, which did not help. Physical-phone frame times are not measured.
+
 ## Preprod target and the ad preview — 24 December 2026
 
 The [ad preview](breaks.md) was played with real touches at 375×690 in Chromium, from the map through a stop's last

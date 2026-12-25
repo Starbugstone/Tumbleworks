@@ -149,6 +149,8 @@ export function boardCounter(halfWidth: number, back: number, front: number, top
   };
   const mesh = new THREE.Mesh(counterGeometry(halfWidth, back, front, top), material);
   mesh.name = 'island-work-surface';
+  // It fills the screen behind the toy: drawn after every solid piece, only what still shows is painted.
+  mesh.renderOrder = 3;
   mesh.receiveShadow = true;
   mesh.userData['top'] = top;
   return { mesh, surround };

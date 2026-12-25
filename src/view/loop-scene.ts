@@ -20,7 +20,7 @@ import type { LoopMachine, LoopMachineEvent, UnitPose } from '../loop/machine';
 import { CrownTrack, DECK_TOP, LOOP, MARBLE_RADIUS, RoundedTrack, trackBounds, TRUCK, TUB, TICK_SECONDS, STREAM, laneSpacing } from '../loop/layout';
 import type { Color } from '../sim/types';
 import { COLORS, decal } from './art';
-import { ARCADE, ArcadeYard, bodyPlastic, fuse, hull, tinted } from './arcade';
+import { ARCADE, ArcadeYard, toyBody, hull, tinted } from './arcade';
 
 const CAMERA_DIRECTION = new THREE.Vector3(0, 0.84, 0.54).normalize();
 const PLATFORM = ARCADE.deck;
@@ -99,6 +99,7 @@ export class LoopScene {
   private weight = 1;
   /** One printed pattern material per colour for every lorry on the level. */
   private readonly decals = new Map<Color, THREE.MeshBasicMaterial>();
+  private readonly slateDecals = new Map<Color, THREE.MeshBasicMaterial>();
   private perUnit = 3;
   private previous = new Map<number, UnitPose[]>();
   private current = new Map<number, UnitPose[]>();
@@ -188,9 +189,7 @@ export class LoopScene {
         color: truck.finalColor };
     }), DECK_TOP+.045, this.decals);
     this.level.add(this.dispatch);
-    const base = new THREE.Mesh(fuse(parts), bodyPlastic());
-    base.castShadow = true;
-    base.receiveShadow = true;
+    const base = toyBody(parts);
     this.level.add(base);
     bakeOcclusion(this.stage.renderer, [base], { minX: -halfWidth - 0.4, maxX: halfWidth + 0.4, minZ: back - 0.4, maxZ: edge + 0.4 });
   }
@@ -208,7 +207,7 @@ export class LoopScene {
 
   private truckVisual(color: Color, bedLength: number, latchColor: Color | null, materials: LorryMaterials): TruckVisual {
     const group = new THREE.Group();
-    const shell = lorry(color, bedLength, materials, latchColor, this.decals);
+    const shell = lorry(color, bedLength, materials, latchColor, this.decals, this.slateDecals);
     group.add(shell.wheels, shell.sprung);
     const blocks: Block[] = [];
     for (let i = 0; i < MAX_BLOCKS; i++) {
@@ -288,6 +287,7 @@ export class LoopScene {
 
   private clearLevel(): void {
     this.decals.clear();
+    this.slateDecals.clear();
     this.jamStops.length = 0;
     this.yard?.dispose();
     this.yard = null;

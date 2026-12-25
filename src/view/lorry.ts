@@ -161,7 +161,7 @@ export interface LorryShell {
 }
 
 /** A lorry standing on y = 0, its bed centred on the origin: the cab faces the player at +z, the open tail the loop at -z. */
-export function lorry(target: Color, length: number, materials: LorryMaterials, latchColor: Color | null, decals: Map<Color, THREE.MeshBasicMaterial>): LorryShell {
+export function lorry(target: Color, length: number, materials: LorryMaterials, latchColor: Color | null, decals: Map<Color, THREE.MeshBasicMaterial>, slateDecals: Map<Color, THREE.MeshBasicMaterial>): LorryShell {
   const w = TRUCK.bedWidth, h = TRUCK.bedHeight;
   const sprung = new THREE.Group();
   const add = (parts: THREE.BufferGeometry[], parent: THREE.Object3D = sprung): THREE.Mesh => {
@@ -226,7 +226,7 @@ export function lorry(target: Color, length: number, materials: LorryMaterials, 
   if (latchColor) {
     add([tinted(box(0.62, 0.12, 0.52, 0, 0, 0, 0.04), RUBBER),
       tinted(new THREE.TorusGeometry(0.19, 0.045, 6, 12, Math.PI).rotateX(-Math.PI / 2).translate(0, 0, -0.24), CHROME)], latch);
-    const mark = decal(latchColor, 0.43, decals);
+    const mark = decal(latchColor, 0.43, slateDecals, true);
     mark.rotation.x = -Math.PI / 2;
     mark.position.y = 0.075;
     latch.add(mark);
