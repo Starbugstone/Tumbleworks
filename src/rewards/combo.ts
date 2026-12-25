@@ -21,7 +21,7 @@ export class Combo {
   }
 
   /** A finish now would still link: the end of the window counts, so the second move after a finish does too. */
-  alive(now: number): boolean { return this.count > 0 && now - this.last <= this.window; }
+  alive(now: number): boolean { return this.count > 0 && now - this.last <= this.window + 1e-6; } // seconds made of ticks carry rounding
   /** How much of the window is left, from 1 to 0. */
   left(now: number): number { return this.alive(now) ? 1 - (now - this.last) / this.window : 0; }
   clear(): void { this.count = 0; }

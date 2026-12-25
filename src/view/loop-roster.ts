@@ -69,7 +69,7 @@ const STYLE = `
 .lr-link { position:absolute; right:5px; bottom:4px; height:16px; padding:0 3px; box-sizing:border-box; border-radius:3px; background:#20243a; color:#fff7e5; display:flex; align-items:center; gap:2px; }
 .lr-link svg { width:10px; height:10px; }
 .lr-link b { font-size:11px; font-weight:600; line-height:16px; }
-@media (prefers-reduced-motion: reduce) { .lr-backplate, .lr-tag, .lr-card, .lr-fill, .lr-number, .lr-fold { transition: none; animation: none; } .lr-card.off { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .lr-backplate, .lr-tag, .lr-card, .lr-fill, .lr-number, .lr-fold { transition: none; animation: none; } .lr-card:is(.off, .pouring) { animation: none; } .lr-card.off { opacity: 0; } }
 `;
 
 /** Two interlocking links, ivory on the dark chip: readable by shape in grayscale. */
@@ -163,6 +163,9 @@ export class LoopRoster {
       });
     });
   }
+
+  /** After an undo or a jump: cards still driving off are gone at once, so none lies over the lorry that came back. */
+  settle(): void { for (const card of this.element.querySelectorAll('.lr-card.leaving')) card.remove(); }
 
   sync(trucks?: ReturnType<LoopMachine['readTrucks']>): void {
     const finished = this.machine.rules.status === 'won';

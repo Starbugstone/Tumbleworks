@@ -44,7 +44,11 @@
 .map-dots { position: absolute; bottom: 4px; left: 0; right: 0; display: flex; justify-content: center; gap: 3px; }
 .map-dots i { width: 4px; height: 4px; background: #234a4f45; border-radius: 50%; }
 .map-dots i.done { background: #234a4f; }
-.map-stop:not([data-status='available']) .map-dots { display: none; }
+.map-stop[data-status='locked'] .map-dots { display: none; }
+.map-stop[data-status='built'] .map-dots { bottom: -10px; left: -6px; right: -6px; gap: 2px; }
+.map-stop[data-status='built'] .map-dots i { width: 6px; height: 6px; background: #16282d; border: 1px solid #f6ebd4; box-sizing: border-box; }
+.map-stop[data-status='built'] .map-dots i.done { background: #ffd25c; border-color: #16282d; }
+.map-stop[data-gold] .wv-stop-face { background: #ffd25c; }
 .wv-footer { position: absolute; bottom: max(13px, env(safe-area-inset-bottom)); left: 12px; right: 12px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .wv-primary { display: flex; justify-content: center; align-items: center; gap: 8px; width: min(100%, 340px); }
 #world .wv-play { flex: 1; min-width: 0; min-height: 48px; padding: 10px 14px; border-radius: 14px; background: #ffcf79; color: #1b3a40; box-shadow: 0 3px 0 #a27d43; font-size: 17px; font-weight: 600; white-space: nowrap; }

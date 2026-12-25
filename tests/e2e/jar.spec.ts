@@ -34,17 +34,17 @@ test('the jar opens a finish by touch, refuses one that is not earned, and keeps
   // Marked as disabled for a screen reader, yet a finger can still land on it.
   await sheet.locator('[data-trim=silver]').tap({ force: true });
   expect((await saved(page)).trim).toBeUndefined();
+  await expect(sheet.locator('[data-trim=brass]')).toHaveAttribute('aria-pressed', 'false');
+  await sheet.locator('[data-trim=brass]').tap();
   await expect(sheet.locator('[data-trim=brass]')).toHaveAttribute('aria-pressed', 'true');
-  await sheet.locator('[data-trim=copper]').tap();
-  await expect(sheet.locator('[data-trim=copper]')).toHaveAttribute('aria-pressed', 'true');
-  expect((await saved(page)).trim).toBe('copper');
+  expect((await saved(page)).trim).toBe('brass');
   await sheet.getByRole('button', { name: 'Close' }).tap();
   await expect(sheet).toBeHidden();
   await page.reload();
   await expect(page.locator('body')).toHaveAttribute('data-screen', 'map', { timeout: 90_000 });
   await expect(page.locator('#journey-transition')).toBeHidden();
   await jar.tap();
-  await expect(sheet.locator('[data-trim=copper]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(sheet.locator('[data-trim=brass]')).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('the jar leaves with the map and covers none of its controls', async ({ page }) => {

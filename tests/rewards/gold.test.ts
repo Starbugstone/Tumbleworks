@@ -55,7 +55,8 @@ describe('one attempt', () => {
     attempt.hinted = true;
     actions.push(undo(1)); attempt.observe(0);
     actions.push(tap(2)); attempt.observe(2);
-    expect(attempt.gold).toBe(1);
+    // The hint costs its own marble; the chain made on this line still earns its one.
+    expect([attempt.gold, attempt.seats]).toEqual([2, [0, 2]]);
   });
 
   it('takes back a chain with the tap that made it, and keeps the one before', () => {

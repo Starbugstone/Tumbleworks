@@ -9,10 +9,11 @@ import { COLORS } from '../../src/view/art';
 
 afterEach(() => { chooseTrim('brass'); dressMachine(0); });
 
-it('opens one trim after another, and the last with every gold marble of the registered campaign', () => {
+it('opens one trim after another, and the last short of a perfect registered campaign', () => {
   expect(TRIMS[0]!.at).toBe(0);
   for (let index = 1; index < TRIMS.length; index++) expect(TRIMS[index]!.at).toBeGreaterThan(TRIMS[index - 1]!.at);
-  expect(TRIMS.at(-1)!.at).toBeLessThanOrEqual(3 * Object.values(PLAY_ORDER).flat().length);
+  // Every level solved with two marbles and a few with three opens them all: a perfect campaign is not asked for.
+  expect(TRIMS.at(-1)!.at).toBeLessThanOrEqual(0.9 * 3 * Object.values(PLAY_ORDER).flat().length);
   expect(new Set(TRIMS.map((trim) => trim.id)).size).toBe(TRIMS.length);
   expect(nextTrim(14)!.id).toBe('copper');
   expect(nextTrim(15)!.id).toBe('silver');
@@ -21,9 +22,10 @@ it('opens one trim after another, and the last with every gold marble of the reg
 
 it('dresses the machine only in a trim the jar has opened', () => {
   chooseTrim('silver');
-  expect(trimFor(39).id).toBe('brass');
+  expect(trimFor(39).id).toBe('copper');
   expect(trimFor(40).id).toBe('silver');
-  expect(trimFor(720, 'no-such-trim').id).toBe('brass');
+  expect(trimFor(720, 'no-such-trim').id).toBe('midnight');
+  expect([0, 14, 15, 40].map((gold) => trimFor(gold, null).id)).toEqual(['brass', 'brass', 'copper', 'silver']);
   const { deck, edge, track, shell } = ARCADE;
   dressMachine(40);
   const silver = TRIMS.find((trim) => trim.id === 'silver')!;
@@ -50,6 +52,6 @@ it('keeps every rim paler than any coloured marble, so a rim never reads as carg
 
 it('never empties the jar when a trim opens', () => {
   expect(jarFill(0)).toBe(0);
-  for (let gold = 1; gold <= 720; gold++) expect(jarFill(gold), String(gold)).toBeGreaterThan(jarFill(gold - 1));
+  for (let gold = 1; gold <= TRIMS.at(-1)!.at; gold++) expect(jarFill(gold), String(gold)).toBeGreaterThan(jarFill(gold - 1));
   expect(jarFill(720)).toBe(1);
 });

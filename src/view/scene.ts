@@ -9,10 +9,11 @@ import { BeltSurface } from './belt-surface';
 import * as THREE from 'three';
 import { bakeOcclusion, candy, moulded } from '../engine/candy';
 import { Shake } from '../engine/shake';
+import { CHAIN_SECONDS } from '../rewards/combo';
 import { landingWeight, seat, SEAT_SECONDS, Spring } from '../engine/arrival';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { Sparks } from '../engine/sparks';
+import { dust, Sparks } from '../engine/sparks';
 import { workshopGlass } from '../engine/glass';
 import { FIXED_SECONDS } from '../engine/physics';
 import { MarbleCrowd } from '../engine/crowd';
@@ -215,7 +216,7 @@ export class MachineScene {
 
   constructor(private readonly stage: Stage) {
     this.scene = stage.createScene('arcade');
-    this.sparks = new Sparks(this.scene, BOX.halfWidth * 2);
+    this.sparks = new Sparks(this.scene, BOX.halfWidth * 2, CHAIN_SECONDS.funnel);
     this.scene.add(this.level);
   }
 
@@ -763,6 +764,7 @@ export class MachineScene {
       box.shakeAge = BOX_SHAKE_SECONDS; box.jostleAge = BOX_JOSTLE_SECONDS;
       box.dip.reset(); box.rock.reset();
     }
+    for (const entry of this.tracked.values()) entry.seatAge = SEAT_SECONDS;
     this.wave.clear();
     this.dispatch?.pulse(this.wave);
     this.sparks.clear();
@@ -816,7 +818,7 @@ export class MachineScene {
       if (!box) continue;
       const visual = this.boxes.get(`${box.dock}:${box.index}`);
       const streak = this.sparks.payoff({ x: box.x, y: box.y + BOX.height + 0.3, z: box.z }, COLORS[box.color].hex);
-      if (visual) { visual.shakeAge = 0; visual.jostleAge = 0; visual.gain = visual.shared || this.weight < 1 ? 0 : streak; }
+      if (visual) { visual.shakeAge = 0; visual.jostleAge = 0; visual.gain = visual.shared || this.weight < 1 ? 0 : Math.min(2, streak); }
       // The slam runs through the rack: every other box jumps a little on its well.
       if (!this.reducedMotion) for (const other of this.boxes.values()) if (other !== visual) other.dip.kick(-BOX_DIP_KICK * 0.4 * this.weight);
       // The top of a streak, three finishes in quick succession, is the one moment the camera jolts; never under held fast forward.
@@ -860,7 +862,7 @@ export class MachineScene {
         for (let grain = 0; grain < 6; grain++) {
           const f = grain / 6, turn = visual.leapAge * 977 + grain * 2.4, reach = 0.75 * scale.x;
           this.sparks.trail({ x: visual.trail.x + (at.x - visual.trail.x) * f + reach * Math.cos(turn), y: visual.trail.y + (at.y - visual.trail.y) * f + 0.3 * reach * Math.sin(turn * 1.7), z: visual.trail.z + (at.z - visual.trail.z) * f + reach * Math.sin(turn) },
-            grain % 3 ? COLORS[box.color].hex : 0xffd76a, 0.045 + 0.02 * (grain % 3) + 0.015 * visual.gain, 0.5);
+            grain % 3 ? COLORS[box.color].hex : dust.gold, 0.045 + 0.02 * (grain % 3) + 0.015 * visual.gain, 0.5);
         }
         visual.trail.copy(visual.group.position);
         if (Math.abs(visual.leapAge - 0.5) < FIXED_SECONDS / 2) this.sparks.burst(visual.trail, COLORS[box.color].hex, 12 + 8 * visual.gain);

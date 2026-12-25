@@ -5,9 +5,10 @@ import { BeltSurface } from './belt-surface';
 import * as THREE from 'three';
 import { bakeOcclusion, candy } from '../engine/candy';
 import { Shake } from '../engine/shake';
+import { CHAIN_SECONDS } from '../rewards/combo';
 import { landingWeight, Spring } from '../engine/arrival';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { Sparks } from '../engine/sparks';
+import { dust, Sparks } from '../engine/sparks';
 import { cargoBrick, couplingBar, lorry, lorryMaterials, type LorryMaterials, type LorryShell } from './lorry';
 import { arrival, departure, DOCKED_AT, GATE, SHORTEST_RUN, SWAP_AT, TIP, underway } from './lorry-motion';
 import { LoopRoster, type RosterPick } from './loop-roster';
@@ -118,7 +119,7 @@ export class LoopScene {
   constructor(private readonly stage: Stage) {
     this.scene = stage.createScene('arcade');
     this.scene.add(this.level);
-    this.sparks = new Sparks(this.scene);
+    this.sparks = new Sparks(this.scene, 2, CHAIN_SECONDS.loop);
     for (const color of Object.keys(COLORS) as Color[]) {
       // Matt enough that the top keeps its palette colour wherever the light falls; the brick's own sides give it depth.
       this.blockMaterials.set(color, candy(new THREE.MeshStandardMaterial({ color: COLORS[color].hex, roughness: 0.5, vertexColors: true })));
@@ -341,6 +342,8 @@ export class LoopScene {
     this.wave.clear();
     this.dispatch?.pulse(this.wave);
     this.dispatch?.children.forEach((_, lane) => this.roster?.bow(lane, 0));
+    // The board stops being drawn after this, so no lorry may be left rocking or swollen.
+    for (const visual of this.trucks.values()) for (const spring of [visual.recoil, visual.squat, visual.pitch, visual.roll, visual.swell]) spring.reset();
     this.sparks.clear();
   }
 
@@ -370,7 +373,7 @@ export class LoopScene {
         // and the pattern on the cargo that took it swells; a stream of loads keeps both up until it ends.
         if (!this.reducedMotion) { visual.recoil.kick(RECOIL_KICK * weight); visual.swell.kick(SWELL_KICK * weight); }
         // Every third load glints where it landed; held fast forward brings them too often for that.
-        if (event.fill % 3 === 0 && weight === 1 && visual.leg === 'docked') this.sparks.land(machine.intakeSeat(truck.lane, truck.index, event.fill), 0xffd76a);
+        if (event.fill % 3 === 0 && weight === 1 && visual.leg === 'docked') this.sparks.land(machine.intakeSeat(truck.lane, truck.index, event.fill), dust.gold);
       } else if (event.type === 'pour') {
         // The tap lands on this very frame: the tailgate falls open, the lorry is thrown back on its springs and rocks.
         if (!this.reducedMotion) { visual.recoil.kick(4.6 * weight, 9); visual.roll.kick(2.2 * weight); visual.squat.kick(1.2 * weight); }
@@ -378,7 +381,7 @@ export class LoopScene {
         if (weight === 1) this.sparks.burst({ x: truck.x, y: DECK_TOP + 0.45, z: tail - 0.1 }, color, 9);
       } else {
         this.wave.last = event.lane;
-        if (this.sparks.payoff({ x: truck.x, y: DECK_TOP + 1.1, z: dock }, color) === 2) this.shake.kick();
+        if (this.sparks.payoff({ x: truck.x, y: DECK_TOP + 1.1, z: dock }, color) === 2 && weight === 1) this.shake.kick();
         // The last marble: the whole load thumps down. The winning lorry stays; any other is off, and the next follows.
         if (!this.reducedMotion) { visual.squat.kick(1.8 * weight); visual.swell.kick(16 * weight); }
         if (truck.retained) continue;
@@ -515,6 +518,7 @@ export class LoopScene {
 
   syncAfterJump(): void {
     this.finishCelebration();
+    this.roster?.settle();
     this.restingWin = false;
     if (this.dispatch) this.dispatch.visible = false;
     for (const stop of this.jamStops) stop.visible = false;
