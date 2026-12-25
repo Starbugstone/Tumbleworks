@@ -173,9 +173,8 @@ export class MachineScene {
   private readonly leap: Leap = { x: 0, y: 0, z: 0, spin: 0, tilt: 0, size: 1, squash: 0 };
   private readonly toss: Toss = { y: 0, z: 0, tilt: 0, size: 1 };
   private hopper: THREE.Group | null = null;
-  /** The hopper gives under a pour and leans toward the side it lands on; the pile inside goes with it. */
+  /** The hopper gives under a pour, and the pile inside goes with it. */
   private readonly jolt = new Spring(5, 0.32);
-  private readonly sway = new Spring(5, 0.32);
   /** The belt's rim, throat and chute lip share one enamel, which warms as the belt fills. */
   private rim: THREE.MeshStandardMaterial | null = null;
   private warmth = 0;
@@ -779,10 +778,8 @@ export class MachineScene {
         if (crate) this.sparks.burst({ x: crate.x, y: crate.y + CRATE.wallHeight + 0.3, z: crate.z }, COLORS[crate.color].hex, 14);
       }
       if (event.type === 'impact' && !this.reducedMotion && event.strength > 0.25) {
-        // The load lands: the hopper gives under it and leans to the side that took the blow.
-        const x = this.tracked.get(event.marbleId)?.current.x ?? 0;
+        // The load lands and the hopper gives under it.
         this.jolt.kick(-HOPPER_KICK * event.strength * this.weight, HOPPER_KICK * 1.4);
-        this.sway.kick(-0.16 * x * event.strength * this.weight, 0.7);
       }
       if (event.type === 'captured' && !this.reducedMotion) {
         // Contact, never the earlier reservation: the marble arrives flat and large and springs back round.
@@ -888,7 +885,7 @@ export class MachineScene {
     if (this.dispatch) this.dispatch.visible = false;
     for (const stop of this.jamStops) stop.visible = false;
     for (const box of this.boxes.values()) { box.shakeAge = BOX_SHAKE_SECONDS; box.jostleAge = BOX_JOSTLE_SECONDS; box.dip.reset(); box.rock.reset(); box.leapAge = -1; box.offsetX = box.offsetY = box.offsetZ = box.roll = box.bounce = 0; }
-    this.jolt.reset(); this.sway.reset();
+    this.jolt.reset();
     for (const entry of this.tracked.values()) { entry.seatAge = SEAT_SECONDS; entry.flight = entry.flightBefore = 0; }
     const machine = this.machine;
     if (!machine) return;
@@ -940,10 +937,8 @@ export class MachineScene {
     const machine = this.machine;
     if (!machine || !this.crowd) return;
     for (const [index, crate] of this.currentCrates.entries()) this.renderCrate(crate, this.previousCrates[index] ?? crate, alpha, seconds);
-    const dip = this.jolt.step(seconds), lean = this.sway.step(seconds);
-    // It leans about its own mouth, not about the floor.
-    this.hopper?.position.set(FUNNEL.mouthY * lean, dip, 0);
-    this.hopper?.rotation.set(0, 0, lean);
+    const dip = this.jolt.step(seconds);
+    if (this.hopper) this.hopper.position.y = dip;
     for (const target of this.hitTargets) {
       const action = Number(target.userData['supply']);
       const at = machine.frontCrate(action);
@@ -1004,7 +999,7 @@ export class MachineScene {
       const preview = !box.docked && box.departure === null && box.fill === 0;
       visual.badge.position.set(0, (BOX.height + 0.07) * (1 - dock) + 0.276 * dock + 0.3 * Math.sin(Math.PI * dock), 0.778 * dock);
       visual.badge.rotation.x = -Math.PI / 2 + (Math.PI / 2 + APRON.lean) * dock;
-      visual.badge.scale.setScalar((visual.shared ? 3 : 2.1) * (1 - dock) + 1.4 * dock);
+      visual.badge.scale.setScalar((visual.shared ? 3 : 2.1) * (1 - dock) + 1.55 * dock);
       visual.shakeAge = Math.min(BOX_SHAKE_SECONDS, visual.shakeAge + Math.max(0, seconds));
       visual.offsetX = !this.reducedMotion && visual.shakeAge < BOX_SHAKE_SECONDS
         ? 0.157 * Math.sin(visual.shakeAge * Math.PI * 22) * Math.exp(-visual.shakeAge * 13) : 0;
@@ -1089,8 +1084,7 @@ export class MachineScene {
         z += entry.crate.z;
       } else if (y > FUNNEL.neckY - 0.7 && !box) {
         // The pile gives with the hopper that holds it.
-        const held = Math.min(1, (y - FUNNEL.neckY + 0.7) / 0.6, Math.max(0, (FUNNEL.rimY + 0.6 - y) / 0.6));
-        y += (dip + x * lean) * held;
+        y += dip * Math.min(1, (y - FUNNEL.neckY + 0.7) / 0.6, Math.max(0, (FUNNEL.rimY + 0.6 - y) / 0.6));
       }
       if (entry.landed && box) {
         // A seated marble rides its box: down with the dip, up and down with the rock.
