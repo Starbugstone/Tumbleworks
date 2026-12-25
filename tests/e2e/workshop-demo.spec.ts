@@ -115,7 +115,7 @@ test('the staggered five-tube rack accepts a cross-row drag and its complete sol
     }
   }
   await expect(page.locator('#load')).toHaveText(/4\s*\/\s*4/);
-  await expect(page.locator('#card[data-kind="win"]')).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator('#win')).toBeVisible({ timeout: 60_000 });
   expect(await page.evaluate(() =>
     JSON.parse(localStorage.getItem('tumbleworks.progress.v1.demo') ?? '{}').completed
   )).toContain('tube-41');

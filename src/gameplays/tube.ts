@@ -70,13 +70,14 @@ export class TubeRuntime implements GameRuntime {
   get status() { return this.rules.status; }
   get busy() { return this.view.busy; }
   get canUndo() { return this.rules.canUndo; }
+  get measure() { return this.rules.state.moves; }
+  readonly measureLimit = null;
+  readonly comboWindow = 2;
   get counter() {
     const complete = this.rules.state.tubes.filter((_, index) => completedTube(this.board, this.rules.state, index)).length;
     const colors = new Set(this.board.tubes.flat()).size;
     return { label: t('Sorted', 'Triés'), value: `${complete} / ${colors}` };
   }
-  readonly preview = [];
-  readonly previewLabel = '';
   get jamSummary() { return t('No matching tube has room', 'Aucun tube compatible'); }
   get jamReason() { return t('No top marble can move. Undo a move to make room, or restart this board.', 'Aucune bille du haut ne peut bouger. Annulez un déplacement ou recommencez.'); }
 

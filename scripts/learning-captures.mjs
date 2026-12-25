@@ -81,14 +81,14 @@ for (const [name, viewport, locale] of [
       await page.touchscreen.tap(at.x, at.y);
       await page.evaluate(() => { for (let i = 0; i < 45; i++) window.tumbleworks.app.advance(1 / 60, i === 44); });
     }
-    await page.locator('#card').waitFor({ state: 'visible' });
-    if (await page.locator('#card-title').textContent() !== 'Bien trié !') throw new Error('French completion title missing');
-    const card = await page.locator('#card').boundingBox(), button = await page.locator('#card-action').boundingBox();
+    await page.locator('#win').waitFor({ state: 'visible' });
+    if (!(await page.locator('#win').getAttribute('aria-label')).startsWith('Bien trié !')) throw new Error('French completion title missing');
+    const card = await page.locator('#win').boundingBox(), button = await page.locator('#win-next').boundingBox();
     if (button.x < card.x || button.x + button.width > card.x + card.width) throw new Error('French card action overflowed');
     await page.screenshot({ path: `${output}/french-complete.png` });
     await page.locator('#levels-toggle').click();
     await page.locator('#language-en').click();
-    if (await page.locator('#card-title').textContent() !== 'Nicely sorted!') throw new Error('Open completion card did not change language');
+    if (!(await page.locator('#win').getAttribute('aria-label')).startsWith('Nicely sorted!')) throw new Error('Open completion card did not change language');
   }
   await page.close();
 }

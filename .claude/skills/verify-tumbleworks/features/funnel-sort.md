@@ -24,7 +24,7 @@ Preconditions:
 - `scripts/doctor.sh` passes.
 - The level has an entry in `FUNNEL_WITNESSES` / `FUNNEL_JAMS` in `tests/witnesses.ts`, or `VARIETY_FUNNEL_WITNESSES` / `VARIETY_FUNNEL_JAMS` in `tests/variety-witnesses.ts`. Exported Workshop levels require `--workshop`.
 
-- **Win.** Run `tw win board-1 --run <id>`. The screenshots sample the pours. The `won` step records `status: "won"`, the card offers `Next level`, and the menu row is completed after reload. Completing the stop returns to the map.
+- **Win.** Run `tw win board-1 --run <id>`. The screenshots sample the pours. The `won` step records `status: "won"`, the win sheet shows the gold marbles and offers `Play next`, and the menu row shows its marbles after reload. Completing the stop offers `Build`, which opens the map.
 - **Jam.** Run `tw jam board-1 --run <id>`. The `jammed` step shows the card and Undo draws attention. The `after-undo` step records `playing`.
 - **Settled scene census.** Run `tw render board-57 --run <id>` for draw calls and triangles after up to three pours, settling after each (`render.json`). It does not measure moving marbles or frame time.
 - **Landing payoff.** Run `tw payoff board-31 --run <id>` for touch-driven screenshots of the first three landings and the departure. Check the front box in the middle dock: left, then right, then middle. `tests/e2e/funnel-payoff.spec.ts` checks rendered positions, contact-time audio events, reduced motion and cancellation on Undo.

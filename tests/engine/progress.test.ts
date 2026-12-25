@@ -96,4 +96,33 @@ describe('shared campaign progress', () => {
     expect(progress.currentLevel()).toBe('tube-1');
     expect(progress.isMuted()).toBe(true);
   });
+
+  it('counts old completions as one gold marble and keeps the best result per level', async () => {
+    const storage = localStorageStub({ [KEY]: JSON.stringify({ completed: ['board-1', 'loop-1'], muted: false, current: 'tube-1' }) });
+    vi.stubGlobal('localStorage', storage);
+    const progress = await import('../../src/progress');
+    expect([progress.goldFor('board-1'), progress.goldFor('tube-1')]).toEqual([1, 0]);
+    progress.markCompleted('tube-1', 3);
+    progress.markCompleted('tube-1', 2);
+    progress.markCompleted('board-1', 2);
+    progress.markCompleted('loop-1');
+    expect(['board-1', 'loop-1', 'tube-1'].map(progress.goldFor)).toEqual([2, 1, 3]);
+    expect(progress.goldTotal(['board-1', 'loop-1', 'tube-1', 'board-2'])).toBe(6);
+    expect(JSON.parse(storage.getItem(KEY) ?? '{}')).toEqual({ completed: ['board-1', 'loop-1', 'tube-1'], muted: false, current: 'tube-1', best: { 'tube-1': 3, 'board-1': 2 } });
+  });
+
+  it.each([null, [3], 'best', { 'board-1': 4 }, { 'board-1': '3' }, { 'board-1': 2.5 }, { 'board-1': null }])('ignores malformed best results: %j', async (best) => {
+    vi.stubGlobal('localStorage', localStorageStub({ [KEY]: JSON.stringify({ completed: ['board-1'], best }) }));
+    const progress = await import('../../src/progress');
+    expect(progress.goldFor('board-1')).toBe(1);
+  });
+
+  it('gives no gold for a best result without its completion, and keeps fields it does not know', async () => {
+    const storage = localStorageStub({ [KEY]: JSON.stringify({ completed: ['board-1'], best: { 'board-1': 3, 'board-9': 3 }, trim: 'brass' }) });
+    vi.stubGlobal('localStorage', storage);
+    const progress = await import('../../src/progress');
+    expect(progress.goldTotal(['board-1', 'board-9'])).toBe(3);
+    progress.setMuted(true);
+    expect(JSON.parse(storage.getItem(KEY) ?? '{}')).toMatchObject({ trim: 'brass', muted: true, best: { 'board-1': 3 } });
+  });
 });

@@ -57,7 +57,7 @@ export default defineConfig({
   test: {
     include: research ? ['tests/world/**/*.test.ts'] : [
       'tests/rules/**/*.test.ts', 'tests/loop/**/*.test.ts', 'tests/machine/**/*.test.ts',
-      'tests/puzzles/**/*.test.ts', 'tests/engine/**/*.test.ts', 'tests/levelling/**/*.test.ts',
+      'tests/puzzles/**/*.test.ts', 'tests/engine/**/*.test.ts', 'tests/levelling/**/*.test.ts', 'tests/rewards/**/*.test.ts',
       ...shippingWorldTests,
     ],
     exclude: research ? shippingWorldTests : [],
