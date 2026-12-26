@@ -49,8 +49,8 @@ type Snapshot = Awaited<ReturnType<typeof snapshot>>;
 
 async function seedAndOpen(page: Page, chapter: number, reduced = false) {
   await page.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' });
-  // Seed completed campaign progress to exercise the finished machines.
-  await page.addInitScript(ids => localStorage.setItem('tumbleworks.progress.v1', JSON.stringify({ completed: ids, muted: true })), CAMPAIGN.map(level => level.id));
+  // Seed completed campaign progress to exercise the finished machines, with a full jar: marbles still flying in would write the save.
+  await page.addInitScript(ids => localStorage.setItem('tumbleworks.progress.v1', JSON.stringify({ completed: ids, muted: true, poured: 3 * ids.length })), CAMPAIGN.map(level => level.id));
   await page.goto('/');
   await expect(page.locator('#boot')).toBeHidden({ timeout: 120_000 });
   await expect(page.locator('body')).toHaveAttribute('data-screen', 'map');

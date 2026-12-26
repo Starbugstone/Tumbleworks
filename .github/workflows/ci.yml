@@ -154,9 +154,9 @@ jobs:
       - name: Play every campaign level by touch
         if: matrix.suite == 'campaign'
         run: docker compose --profile e2e run --rm e2e npx playwright test tests/e2e/journey.spec.ts --grep "complete and record" --project game --workers=2 --fully-parallel --shard=${{ matrix.part }}/10
-      - name: Run every other browser check
+      - name: Run the other browser checks
         if: matrix.suite == 'screens'
-        # The viewport sweep loads all levels twice in one test and outlasts a job.
+        # Two stay local: the viewport sweep loads all levels twice in one test and outlasts a job, and frame timings need a machine alone.
         run: docker compose --profile e2e run --rm e2e npx playwright test --grep-invert "complete and record|keep targets and controls inside" --project game --workers=1 --fully-parallel --shard=${{ matrix.part }}/10
       - name: Keep the pictures
         if: always()

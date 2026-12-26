@@ -123,6 +123,29 @@ describe('the flat belts above the lorry row', () => {
     }
   });
 
+  // Rows close up on the inside of a bend. Two colours pressed into each other there read as one smeared marble.
+  it.each(PLAY_ORDER.loop.slice(80))('%s: marbles of different colours keep apart round every bend of the opening', (id) => {
+    const machine = new LoopMachine(LOOP_BOARDS.find((board) => board.id === id)!);
+    const pose = (): UnitPose => ({ x: 0, y: 0, z: 0, roll: 0, visible: false, flight: 0 });
+    let closest = Infinity;
+    for (let tick = 1; tick <= 900; tick++) {
+      machine.step();
+      if (tick % 6) continue;
+      const units = machine.rules.state.marbles.map(({ id: unit, color }) => {
+        const poses = Array.from({ length: machine.marblesPerUnit }, pose);
+        machine.readUnit(unit, poses);
+        return { color, riding: poses.filter((one) => one.visible && one.flight === 0) };
+      }).filter((unit) => unit.riding.length);
+      units.forEach((unit, i) => {
+        for (const other of units.slice(i + 1)) if (other.color !== unit.color) for (const a of unit.riding) for (const b of other.riding) {
+          closest = Math.min(closest, Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z));
+        }
+      });
+    }
+    // Rounds 1 to 80 come as near as 0.164. Two figure eights here once came to 0.097.
+    expect(closest).toBeGreaterThan(0.17);
+  });
+
   it.each(campaign)('$id: marbles meet the lanes in order and ride between the walls the scene draws from the same track', { timeout: 120_000 }, (board) => {
     const machine = new LoopMachine(board);
     const track = machine.track as CrownTrack;

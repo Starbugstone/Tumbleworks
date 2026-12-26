@@ -800,8 +800,7 @@ export const LOOP_ISLAND_BOARDS: readonly LoopBoardDef[] = [
       ],
       [{"segments": [{"color": "blue", "count": 20}]}]
     ],
-    "loop": [{"color": "red", "count": 10}, {"color": "green", "count": 2}],
-    "trackShape": "eight"
+    "loop": [{"color": "red", "count": 10}, {"color": "green", "count": 2}]
   },
   {
     "id": "loop-126",
@@ -896,8 +895,7 @@ export const LOOP_ISLAND_BOARDS: readonly LoopBoardDef[] = [
       ]
     ],
     "loop": [{"color": "green", "count": 2}, {"color": "blue", "count": 10}],
-    "couplings": [["0:0", "1:0"]],
-    "trackShape": "eight"
+    "couplings": [["0:0", "1:0"]]
   },
   {
     "id": "loop-130",
