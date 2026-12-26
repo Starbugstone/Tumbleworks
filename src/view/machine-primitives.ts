@@ -77,6 +77,11 @@ export function mechanismPorts(mechanism: VillageMechanism, anchor: VillageVec3)
   };
   return { entry: port(0, edges[0]), exit: port(1, edges[1]) };
 }
+/** A carriage, bucket or lift hangs from a counterweight, except on the last island, whose carriage runs on a bed beneath it. */
+export function hasCounterweight(chapter: number, { kind }: VillageMechanism): boolean {
+  return kind === 'wheelbucket' || kind === 'suspended' || kind === 'translating' && chapter !== 9;
+}
+
 export function hasVillageCarrier(mechanism: VillageMechanism): boolean {
   return !isVillageTrack(mechanism) && mechanism.kind !== 'escapement' && mechanism.kind !== 'striker' && mechanism.kind !== 'receiver';
 }
@@ -283,7 +288,9 @@ export function villageChannelGeometry(points: readonly VillagePort[], style: Vi
   const geometry = new THREE.BufferGeometry(); geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geometry.setIndex(indices);
   if (style === 'plank') geometry.userData.plankRingVertices = points.length * profile.length;
+  if (style === 'steel') geometry.userData.steelRingVertices = points.length * profile.length;
   if (style === 'stoneware') geometry.userData.stonewareRingVertices = points.length * profile.length;
+  if (style === 'girder') geometry.userData.girderRingVertices = points.length * profile.length;
   if (lip) {
     try { trimChannelLip(geometry, points, points.map(p => originalPoints.indexOf(p)), originalPoints.length, lip, refineFloor); }
     catch (error) { geometry.dispose(); throw error; }

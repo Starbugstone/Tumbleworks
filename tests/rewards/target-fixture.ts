@@ -13,10 +13,10 @@ const SAME_CHAIN: readonly string[] = [
   'board-88',
   'loop-47', 'loop-55', 'loop-56', 'loop-60', 'loop-63', 'loop-64', 'loop-65', 'loop-73', 'loop-74', 'loop-79', 'loop-81',
   'loop-82', 'loop-84', 'loop-90', 'loop-93', 'loop-95', 'loop-97', 'loop-99', 'loop-101', 'loop-106', 'loop-109', 'loop-112',
-  'loop-115',
+  'loop-115', 'loop-117', 'loop-118', 'loop-123', 'loop-124', 'loop-128', 'loop-130', 'loop-131', 'loop-135',
 ];
 /** Only one recorded win beats the calmest here. A target two wins reach comes before one that is not automatic. */
-const ONE_BETTER_WIN: readonly string[] = ['board-49', 'board-57', 'board-62', 'board-86'];
+const ONE_BETTER_WIN: readonly string[] = ['board-49', 'board-57', 'board-62', 'board-86', 'board-124'];
 export const AUTOMATIC = [...SAME_CHAIN, ...ONE_BETTER_WIN];
 
 /** Split over several files so that vitest plays the physical boards side by side. */

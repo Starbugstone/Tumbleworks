@@ -8,7 +8,7 @@ export interface WorldLocation {
   readonly backdropFocus: readonly [number,number];
   readonly roof: number;
   readonly accent: number;
-  readonly kind: 'harbour' | 'garden' | 'mill' | 'clock' | 'bridge' | 'glass' | 'saltworks' | 'pottery';
+  readonly kind: 'harbour' | 'garden' | 'mill' | 'clock' | 'bridge' | 'glass' | 'saltworks' | 'pottery' | 'ridge' | 'observatory';
 }
 
 export function worldLocation(chapter: number): WorldLocation {

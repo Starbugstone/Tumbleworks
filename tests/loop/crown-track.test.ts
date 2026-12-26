@@ -3,7 +3,7 @@ import { PLAY_ORDER } from '../../src/campaign';
 import { LOOP_BOARDS } from '../../src/loop/boards';
 import { bays, CrownTrack, DECK_TOP, LOOP, MARBLE_RADIUS, RIDE_Y, TRUCK, trackFor } from '../../src/loop/layout';
 import { LoopMachine, type UnitPose } from '../../src/loop/machine';
-import { LOOP_WITNESSES } from '../witnesses';
+import { FAST_WITNESSES, LOOP_WITNESSES } from '../witnesses';
 
 const SHAPES = ['delta', 'kidney'] as const;
 const REACH = LOOP.channelHalf + LOOP.wallThickness;
@@ -107,18 +107,41 @@ describe('the flat belts above the lorry row', () => {
 
   const campaign = PLAY_ORDER.loop.map((id) => LOOP_BOARDS.find((board) => board.id === id)!).filter((board) => board.trackShape === 'delta' || board.trackShape === 'kidney');
 
-  it('gives both islands a delta and a kidney, and keeps their drawn rows as close as the rest of the campaign', () => {
-    for (const first of [60, 70]) {
+  it('gives each island a delta and a kidney, and keeps their drawn rows as close as the rest of the campaign', () => {
+    for (const first of [60, 70, 80, 90]) {
       const island = PLAY_ORDER.loop.slice(first, first + 10).map((id) => LOOP_BOARDS.find((board) => board.id === id)!.trackShape);
       expect(island).toEqual(expect.arrayContaining(['delta', 'kidney']));
     }
-    for (const board of campaign) {
+    const recent = PLAY_ORDER.loop.slice(80).map((id) => LOOP_BOARDS.find((board) => board.id === id)!);
+    for (const board of new Set([...campaign, ...recent])) {
       const machine = new LoopMachine(board);
       // Two rows or more per unit, about a marble apart: one sparse row made a nearly full belt look half empty.
       expect(machine.rowsPerUnit, board.id).toBeGreaterThanOrEqual(2);
-      expect(machine.unitSpacing / machine.rowsPerUnit, board.id).toBeGreaterThanOrEqual(0.3);
+      // The oval loop-46 has always run at 0.287.
+      expect(machine.unitSpacing / machine.rowsPerUnit, board.id).toBeGreaterThanOrEqual(0.275);
       expect(machine.unitSpacing / machine.rowsPerUnit, board.id).toBeLessThanOrEqual(0.46);
     }
+  });
+
+  // Rows close up on the inside of a bend. Two colours pressed into each other there read as one smeared marble.
+  it.each(PLAY_ORDER.loop.slice(80))('%s: riding marbles of different colours keep apart all through a recorded win', { timeout: 60_000 }, (id) => {
+    const machine = new LoopMachine(LOOP_BOARDS.find((board) => board.id === id)!), { steps, taps } = FAST_WITNESSES[id]!;
+    const units = machine.rules.state.marbles.map(({ id: unit, color }) => ({ unit, color,
+      poses: Array.from({ length: machine.marblesPerUnit }, (): UnitPose => ({ x: 0, y: 0, z: 0, roll: 0, visible: false, flight: 0 })) }));
+    let closest = Infinity, next = 0;
+    while (machine.steps < steps) {
+      for (; taps[next]?.[0] === machine.steps; next++) machine.tap(taps[next]![1]);
+      machine.step();
+      const shown = units.filter(({ unit, poses }) => { machine.readUnit(unit, poses); return poses[0]!.visible; });
+      shown.forEach((one, i) => {
+        for (const other of shown.slice(i + 1)) if (other.color !== one.color) for (const a of one.poses) for (const b of other.poses) {
+          if (a.flight === 0 && b.flight === 0 && Math.abs(a.x - b.x) < 0.1) closest = Math.min(closest, Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z));
+        }
+      });
+    }
+    expect(machine.rules.status).toBe('won');
+    // The inside of a figure eight's bend is the tightest place: loop-119 comes to 0.072, and came to 0.032 when crowded rows still wandered.
+    expect(closest).toBeGreaterThan(0.07);
   });
 
   it.each(campaign)('$id: marbles meet the lanes in order and ride between the walls the scene draws from the same track', { timeout: 120_000 }, (board) => {

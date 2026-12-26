@@ -174,6 +174,8 @@ test('finishing the third real puzzle builds the second stop and unlocks its pro
   await expect(page.locator('.map-stop[data-status="built"]')).toHaveCount(2);
   await expect(page.locator('#world-workshop .wv-project-notice')).toHaveCount(1);
   expect(await completed(page)).toEqual(campaignIds(6));
+  // The Workshop button stands near where Build was, and ignores the second half of a double tap (src/view/second-tap.ts).
+  await page.waitForTimeout(450);
   await openWorkshop(page);
   const card = projectCard(page, 'board-210');
   await expect(card).toHaveAttribute('data-status', 'available');

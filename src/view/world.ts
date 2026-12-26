@@ -7,6 +7,7 @@ import type { GameLevel } from '../engine/contracts';
 import { t } from '../i18n';
 import { worldLocation } from '../world/locations';
 import type { WorldChapter, WorldProgress } from '../world/progression';
+import { campaignBuilt, GoldTrail, type GoldGoal } from '../world/gold-trail';
 import { WorldScene } from './world-scene';
 import { WorldFilm } from './world-film';
 import { SceneBuild } from './scene-build';
@@ -16,11 +17,14 @@ import { ValleyOverview } from './valley-overview';
 import { completedLevels, goldFor, goldTotal } from '../progress';
 import { MarbleJar } from '../rewards/jar';
 import { sfx } from '../audio';
+import { GAME_NAMES } from '../gameplays/names';
 import { WORKSHOP_PROJECTS, projectState } from '../world/workshop-projects';
 
 interface WorldActions {
   screen(mode: 'map' | 'overview' | 'workshop' | 'film'): void;
   enter(round: number): void;
+  /** Plays this one campaign level again, then comes back to its island. */
+  replay(index: number): void;
   map(): void;
   projectVillage(chapter: number): void;
   workshop(): void;
@@ -42,6 +46,26 @@ function lockIcon(): HTMLElement {
 function constructionCaption(chapter: WorldChapter): string {
   const built = chapter.stops.filter(stop => stop.status === 'built').length;
   return t(`${built} of ${chapter.stops.length} stops built`, `Étapes construites · ${built}/${chapter.stops.length}`);
+}
+
+interface IslandGold { readonly earned: number; readonly max: number }
+function islandGold(chapter: WorldChapter): IslandGold {
+  const ids = chapter.stops.flatMap(stop => stop.levels.map(level => level.id));
+  return { earned: goldTotal(ids), max: 3 * ids.length };
+}
+const goldCount = ({ earned, max }: IslandGold): readonly [HTMLElement, string] => {
+  const dot = document.createElement('i'); dot.className = 'wv-gold-dot'; dot.setAttribute('aria-hidden', 'true');
+  return [dot, ` ${t('Gold', 'Or')} ${earned}/${max}`];
+};
+/** The line under the island's name: the stops built, or its gold once the whole campaign stands and none is missing. */
+function writeCaption(line: HTMLElement, chapter: WorldChapter, progress: WorldProgress): void {
+  const gold = islandGold(chapter);
+  if (campaignBuilt(progress) && gold.earned === gold.max) {
+    const seen = document.createElement('span'), heard = document.createElement('span');
+    seen.setAttribute('aria-hidden', 'true'); seen.append('✓ ', ...goldCount(gold));
+    heard.className = 'wv-heard'; heard.textContent = t(`All ${gold.max} gold marbles on this island`, `Les ${gold.max} billes d’or de cette île`);
+    line.replaceChildren(seen, heard);
+  } else line.textContent = constructionCaption(chapter);
 }
 
 /** Map controls live in the DOM; its miniature shares the game's renderer and rests between interactions. */
@@ -89,6 +113,7 @@ export class WorldView {
   private transitionFrame = 0;
   private earnedFilm = false;
   private readonly seenProjects = new Set<string>();
+  private readonly goldTrail = new GoldTrail();
   private projectNoticeInitialized = false;
 
   constructor(private readonly stage: Stage, private readonly actions: WorldActions) {
@@ -132,7 +157,7 @@ export class WorldView {
     if (!current) return;
     const location = worldLocation(this.chapter);
     const title = document.createElement('h1'); title.textContent = location.name;
-    const subtitle = document.createElement('p'); subtitle.textContent = this.scene ? constructionCaption(current) : t('Getting the village ready…', 'Préparation du village…');
+    const subtitle = document.createElement('p'); if (this.scene) writeCaption(subtitle, current, progress); else subtitle.textContent = t('Getting the village ready…', 'Préparation du village…');
     if (!this.scene) subtitle.setAttribute('role', 'status');
     this.heading.replaceChildren(title, subtitle);
     this.nodes.replaceChildren(...current.stops.map(stop => {
@@ -157,15 +182,17 @@ export class WorldView {
       if (stop.status === 'built' && goldTotal(stop.levels.map((level) => level.id)) === 9) button.dataset['gold'] = 'all';
       face.append(dots); button.append(face); return button;
     }));
-    this.jar.show(goldTotal(progress.stops.flatMap((stop) => stop.levels.map((level) => level.id))));
+    const every = progress.stops.flatMap((stop) => stop.levels.map((level) => level.id));
+    this.jar.show(goldTotal(every), 3 * every.length);
     const primary = document.createElement('div'); primary.className = 'wv-primary';
-    const hasNext = progress.frontier < progress.stops.length;
+    const hasNext = !campaignBuilt(progress), goal = hasNext ? null : this.goldTrail.next(current, goldFor);
     if (current.complete) {
-      const film = makeButton(hasNext ? 'Film' : t('▶ Watch your machine', '▶ Voir votre machine'), () => this.playFilm(this.chapter), hasNext ? 'wv-soft' : 'wv-film-button');
-      if (hasNext) film.setAttribute('aria-label', t('Film · Watch your machine', 'Film · Voir votre machine'));
+      const film = makeButton(hasNext || goal ? 'Film' : t('▶ Watch your machine', '▶ Voir votre machine'), () => this.playFilm(this.chapter), hasNext || goal ? 'wv-soft' : 'wv-film-button');
+      if (hasNext || goal) film.setAttribute('aria-label', t('Film · Watch your machine', 'Film · Voir votre machine'));
       primary.append(film);
     }
     if (hasNext) primary.append(makeButton(t('▶ Play next level', '▶ Jouer le niveau suivant'), () => this.actions.enter(progress.frontier), 'wv-play'));
+    if (goal) primary.append(this.goldButton(goal, current));
     const nav = document.createElement('div'); nav.className = 'wv-nav';
     const previous = makeButton('‹', () => this.show(progress, this.chapter - 1), 'wv-arrow');
     previous.setAttribute('aria-label', t('Previous location', 'Lieu précédent')); previous.disabled = this.chapter === 0;
@@ -193,6 +220,15 @@ export class WorldView {
     this.nodes.hidden = !this.scene;
     this.resetView.hidden=!this.scene?.orbit.changed;this.positions(); this.dirty = true;
     if (this.scene) this.scene.draw(); else this.drawBlank();
+  }
+  private goldButton(goal: GoldGoal, chapter: WorldChapter): HTMLButtonElement {
+    const button = makeButton('▶ ', () => { this.goldTrail.take(goal, chapter); this.actions.replay(goal.index); }, 'wv-play wv-gold');
+    const gold = islandGold(chapter), island = worldLocation(chapter.index).name, game = GAME_NAMES[goal.level.kind as keyof typeof GAME_NAMES];
+    button.append(...goldCount(gold));
+    button.setAttribute('aria-label', t(
+      `Replay for gold: ${island}, stop ${goal.stop.local + 1}, ${game}, best ${goal.gold} of 3. ${gold.earned} of ${gold.max} gold marbles on this island.`,
+      `Rejouer pour l’or : ${island}, étape ${goal.stop.local + 1}, ${game}, record ${goal.gold} sur 3. ${gold.earned} billes d’or sur ${gold.max} sur cette île.`));
+    return button;
   }
   private explainLockedStop(button: HTMLButtonElement, chapter: WorldChapter): void {
     const next = this.progress?.stops[this.progress.frontier];
@@ -225,7 +261,7 @@ export class WorldView {
       return;
     }
     scene.resize(); scene.update(current, this.pendingConstruct);scene.inspect();
-    if (subtitle) { subtitle.removeAttribute('role'); subtitle.textContent = constructionCaption(current); }
+    if (subtitle) { subtitle.removeAttribute('role'); writeCaption(subtitle, current, this.progress); }
     this.nodes.hidden = false; this.stage.canvas.dataset['worldScene'] = 'ready';
     this.resetView.hidden=!scene.orbit.changed;this.positions(); this.dirty = true; scene.draw(); this.releaseBuildCover(); this.reveal();
   }
@@ -260,7 +296,7 @@ export class WorldView {
     oldList?.remove();
     const list = document.createElement('nav'); list.className = 'wv-locations'; list.setAttribute('aria-label', t('Islands', 'Îles'));
     for (const target of this.valley.targets()) {
-      const chapter = this.progress.chapters[target.chapter]!;
+      const chapter = this.progress.chapters[target.chapter]!, gold = islandGold(chapter);
       const item = makeButton('', () => this.enterVillage(chapter.index), 'wv-location');
       item.dataset['chapter'] = String(chapter.index); item.setAttribute('aria-disabled', String(!chapter.available));
       item.setAttribute('aria-current', chapter.index === this.chapter ? 'location' : 'false');
@@ -268,9 +304,9 @@ export class WorldView {
       const name = document.createElement('strong'); name.textContent = worldLocation(chapter.index).name;
       if (!chapter.available) item.prepend(lockIcon());
       else if (chapter.complete) {
-        const tick = document.createElement('i'); tick.className = 'wv-island-check'; tick.textContent = '✓'; tick.setAttribute('aria-hidden', 'true'); item.append(tick);
+        const tick = document.createElement('i'); tick.className = 'wv-island-check'; tick.classList.toggle('perfect', gold.earned === gold.max); tick.textContent = '✓'; tick.setAttribute('aria-hidden', 'true'); item.append(tick);
       }
-      item.append(name); item.setAttribute('aria-label', `${name.textContent}, ${chapter.available ? constructionCaption(chapter) : t('locked', 'verrouillée')}`);
+      item.append(name); item.setAttribute('aria-label', `${name.textContent}, ${chapter.available ? `${constructionCaption(chapter)}, ${t(`${gold.earned} of ${gold.max} gold marbles`, `${gold.earned} billes d’or sur ${gold.max}`)}` : t('locked', 'verrouillée')}`);
       list.append(item);
       item.addEventListener('keydown', event => {
         if (event.key === 'Escape') { event.preventDefault(); this.show(this.progress!, this.chapter); return; }

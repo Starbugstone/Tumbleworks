@@ -14,7 +14,9 @@ import { CLOCKMAKERS_HILL } from './villages/clockmakers-hill';
 import { CLOUD_BRIDGE } from './villages/cloud-bridge';
 import { SALTWORKS } from './villages/saltworks';
 import { POTTERS_REACH } from './villages/potters-reach';
+import { WINDWARD_RIDGE } from './villages/windward-ridge';
 import { HIGH_GLASSWORKS } from './villages/high-glassworks';
+import { STARWATCH_TERRACE } from './villages/starwatch-terrace';
 
 /** One kit template instance. Only uniform scale, so corrected proportions and surface gaps survive. */
 export interface VillageSceneryPiece {
@@ -50,10 +52,13 @@ export interface VillageScenePlan {
   readonly rewards: readonly VillageRewardSlot[];
   /** Pieces for the wider-world miniature; the overview draws them over the 8 × 8 terrain sample. */
   readonly overview: readonly VillageSceneryPiece[];
+  /** The miniature also carries the run itself, as a broad pale ribbon, where the run is the island's landmark. */
+  readonly overviewRun?: boolean;
 }
 
 export const VILLAGE_SCENE_PLANS: readonly VillageScenePlan[] = [
   LITTLE_HARBOUR, GLASSHOUSE_GARDENS, WILLOW_MILL, CLOCKMAKERS_HILL, CLOUD_BRIDGE, HIGH_GLASSWORKS, SALTWORKS, POTTERS_REACH,
+  WINDWARD_RIDGE, STARWATCH_TERRACE,
 ];
 
 /** Explicit lookup by registered chapter index. There is no modulo or kind fallback. */

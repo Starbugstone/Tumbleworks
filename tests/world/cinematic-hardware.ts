@@ -51,17 +51,21 @@ export class CinematicHardwareAudit {
   private fixed:SurfaceTriangle[]=[];
   private moving:SurfaceTriangle[]=[];
   private bodies=new Map<Mesh,Object3D>();
-  private dynamic:{mesh:Mesh;matrix:number[];faces:{face:SurfaceTriangle;local:Vector3[]}[]}[]=[];
+  private dynamic:{mesh:Mesh;matrix:number[];version:number;faces:{face:SurfaceTriangle;local:Vector3[]}[]}[]=[];
   private index:Grid;
   constructor(private machine:VillageMachine,root:Object3D){
     const movers=(machine as unknown as{movers:{group:Object3D}[]}).movers.map(m=>m.group);
     for(const f of surfaceTriangles(root).filter(f=>visible(f.mesh))){let body:Object3D|undefined;for(let p:Object3D|null=f.mesh;p;p=p.parent)if(movers.includes(p)){body=p;break;}if(body){this.moving.push(f);this.bodies.set(f.mesh,body);}else this.fixed.push(f);}
-    for(const mesh of this.bodies.keys()){const inverse=mesh.matrixWorld.clone().invert();this.dynamic.push({mesh,matrix:[],faces:this.moving.filter(f=>f.mesh===mesh).map(face=>({face,local:[face.a,face.b,face.c].map(p=>p.clone().applyMatrix4(inverse))}))});}
+    for(const mesh of this.bodies.keys()){const inverse=mesh.matrixWorld.clone().invert();this.dynamic.push({mesh,matrix:[],version:-1,faces:this.moving.filter(f=>f.mesh===mesh).map(face=>({face,local:[face.a,face.b,face.c].map(p=>p.clone().applyMatrix4(inverse))}))});}
     this.index=new Grid(this.fixed);
   }
   check(){
     const changed=new Set<Mesh>();
-    for(const d of this.dynamic){d.mesh.updateWorldMatrix(true,false);if(d.mesh.matrixWorld.elements.every((v,i)=>v===d.matrix[i]))continue;changed.add(d.mesh);d.matrix=d.mesh.matrixWorld.toArray();for(const{face:f,local}of d.faces){f.a.copy(local[0]!).applyMatrix4(d.mesh.matrixWorld);f.b.copy(local[1]!).applyMatrix4(d.mesh.matrixWorld);f.c.copy(local[2]!).applyMatrix4(d.mesh.matrixWorld);f.normal.subVectors(f.b,f.a).cross(new Vector3().subVectors(f.c,f.a)).normalize();f.bounds.setFromPoints([f.a,f.b,f.c]);}}
+    for(const d of this.dynamic){d.mesh.updateWorldMatrix(true,false);const position=d.mesh.geometry.getAttribute('position') as import('three').BufferAttribute,deformed=d.mesh.userData.deforms===true&&position.version!==d.version;
+      if(!deformed&&d.mesh.matrixWorld.elements.every((v,i)=>v===d.matrix[i]))continue;
+      // A deforming body moves its vertices: read every triangle again.
+      if(deformed){d.version=position.version;const index=d.mesh.geometry.getIndex();for(const{face,local}of d.faces)local.forEach((p,k)=>{const at=face.index*3+k;p.fromBufferAttribute(position,index?index.getX(at):at);});}
+      changed.add(d.mesh);d.matrix=d.mesh.matrixWorld.toArray();for(const{face:f,local}of d.faces){f.a.copy(local[0]!).applyMatrix4(d.mesh.matrixWorld);f.b.copy(local[1]!).applyMatrix4(d.mesh.matrixWorld);f.c.copy(local[2]!).applyMatrix4(d.mesh.matrixWorld);f.normal.subVectors(f.b,f.a).cross(new Vector3().subVectors(f.c,f.a)).normalize();f.bounds.setFromPoints([f.a,f.b,f.c]);}}
     if(!changed.size)return[];
     const dynamicIndex=new Grid(this.moving),failures:{a:string;b:string;points:number[][]}[]=[];
     const inspect=(a:SurfaceTriangle,b:SurfaceTriangle)=>{if(a.mesh===b.mesh||this.bodies.get(a.mesh)===this.bodies.get(b.mesh))return;if(triangleCrossing(a,b)&&!intendedCinematicJoint(this.machine,a,b))failures.push({a:a.mesh.name,b:b.mesh.name,points:crossingSegment(a,b).map(p=>p.toArray())});};

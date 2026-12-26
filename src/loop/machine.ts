@@ -78,6 +78,8 @@ export class LoopMachine implements Replayable {
   readonly unitSpacing: number;
   readonly rowsPerUnit: number;
   readonly marblesPerUnit: number;
+  /** How far a marble strays along the belt from its row: rows that already touch have no room for it, least of all inside a bend. */
+  private readonly wander: number;
   private control: Control;
   private readonly history: Saved[] = [];
   readonly actions: ReplayAction[] = [];
@@ -97,6 +99,7 @@ export class LoopMachine implements Replayable {
     this.unitSpacing = this.track.length / board.loopCapacity;
     this.rowsPerUnit = Math.max(1, Math.round(this.unitSpacing / ROW_PITCH));
     this.marblesPerUnit = this.rowsPerUnit * ROW_WIDTH;
+    this.wander = Math.max(0, Math.min(0.1, 2 * (this.unitSpacing / this.rowsPerUnit - 2 * MARBLE_RADIUS)));
     // Mouths open on the back straight of an oval, whose travel runs from lane 0 up, the order the rules take marbles
     // in. An eight lies above its columns, so they open on its near edge, where the lower pass wins the crossing.
     // A delta and a kidney lie above them too, and open on their one straight, which also runs from lane 0 up.
@@ -215,7 +218,7 @@ export class LoopMachine implements Replayable {
       const across = k % ROW_WIDTH;
       const rowIndex = Math.floor(k / ROW_WIDTH);
       const row = Math.max(-ROW_REACH, Math.min(ROW_REACH, (across - (ROW_WIDTH - 1) / 2) * LOOP.rowOffset + (unit.jitter[k]! - 0.5) * 0.08));
-      const along = (rowIndex - (this.rowsPerUnit - 1) / 2) * (this.unitSpacing / this.rowsPerUnit) + (unit.jitter[k + this.marblesPerUnit]! - 0.5) * 0.1;
+      const along = (rowIndex - (this.rowsPerUnit - 1) / 2) * (this.unitSpacing / this.rowsPerUnit) + (unit.jitter[k + this.marblesPerUnit]! - 0.5) * this.wander;
       const distance = this.control.belt + unit.offset + along;
       const point = this.track.point(distance, row);
       pose.roll = distance / 0.17;

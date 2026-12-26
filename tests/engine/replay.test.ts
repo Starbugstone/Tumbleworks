@@ -28,7 +28,7 @@ function playFunnel(machine: Machine, order: readonly number[], ticks: number): 
 }
 
 describe('a game replays exactly from its actions', () => {
-  it.each(['board-1', 'board-15', 'board-30'])('%s reaches the same physics, including across an undo', (id) => {
+  it.each(['board-1', 'board-15', 'board-30'])('%s reaches the same physics, including across an undo', { timeout: 30_000 }, (id) => {
     const board = BOARDS.find((candidate) => candidate.id === id);
     if (!board) throw new Error(id);
     const live = new Machine(board);

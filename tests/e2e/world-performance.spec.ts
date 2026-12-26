@@ -36,8 +36,10 @@ const SOURCE_FILES = [
   'src/view/machine-primitives.ts', 'src/view/village-terrain.ts', 'src/world/village-terrain.ts',
   'src/world/village-plan.ts', 'src/world/village-program.ts', 'src/world/village-plans.ts',
   'src/view/island-hoists.ts', 'src/view/inland-craft.ts', 'src/view/village-artisan.ts', 'src/world/village-themes.json',
+  'src/view/ridge-craft.ts', 'src/view/avalanche.ts', 'src/view/observatory-craft.ts', 'src/view/starwatch-ground.ts',
+  'src/view/starwatch-star.ts', 'src/world/starwatch-star.ts',
   'src/world/villages/author.ts', 'src/world/village-motion.ts', 'src/world/village-rolling.ts', 'src/view/village-film-shots.ts',
-  ...['little-harbour', 'glasshouse-gardens', 'willow-mill', 'clockmakers-hill', 'cloud-bridge', 'high-glassworks', 'saltworks', 'potters-reach'].map(name => `src/world/villages/${name}.ts`),
+  ...['little-harbour', 'glasshouse-gardens', 'willow-mill', 'clockmakers-hill', 'cloud-bridge', 'high-glassworks', 'saltworks', 'potters-reach', 'windward-ridge', 'starwatch-terrace'].map(name => `src/world/villages/${name}.ts`),
 ];
 const sourceHashes = () => Object.fromEntries(SOURCE_FILES.map(path => [path, createHash('sha256').update(readFileSync(path)).digest('hex')]));
 const SOURCES = sourceHashes();

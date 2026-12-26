@@ -76,11 +76,11 @@ test('marbles the jar has not shown yet pour in once, also after another screen 
   await expect.poll(async () => (await saved(page)).poured, { timeout: 30_000 }).toBe(16);
   expect(await page.evaluate(() => (window as unknown as { pouredBehindBoot: number }).pouredBehindBoot)).toBe(0);
   const flight = await page.evaluate(() => {
-    const { jar } = (window as unknown as { tumbleworks: { app: { world: { jar: { show(gold: number): void; hide(): void } } } } }).tumbleworks.app.world;
+    const { jar } = (window as unknown as { tumbleworks: { app: { world: { jar: { show(gold: number, most: number): void; hide(): void } } } } }).tumbleworks.app.world;
     const flying = () => document.querySelectorAll('.jar-marble').length;
-    jar.show(20); const first = flying(); jar.hide(); // a film takes over the map
-    jar.show(20); const again = flying(); jar.hide();
-    jar.show(16);
+    jar.show(20, 900); const first = flying(); jar.hide(); // a film takes over the map
+    jar.show(20, 900); const again = flying(); jar.hide();
+    jar.show(16, 900);
     return { first, again, none: flying() };
   });
   expect(flight).toEqual({ first: 4, again: 4, none: 0 });
@@ -91,12 +91,12 @@ test('a new finish glows until the jar is opened, which also puts the marbles st
   await map(page);
   await expect.poll(async () => (await saved(page)).poured, { timeout: 30_000 }).toBe(16);
   const seen = await page.evaluate(() => {
-    const { jar } = (window as unknown as { tumbleworks: { app: { world: { jar: { show(gold: number): void; hide(): void } } } } }).tumbleworks.app.world;
+    const { jar } = (window as unknown as { tumbleworks: { app: { world: { jar: { show(gold: number, most: number): void; hide(): void } } } } }).tumbleworks.app.world;
     const button = document.querySelector<HTMLElement>('.jar')!, glow = () => button.classList.contains('opened');
     const flying = () => document.querySelectorAll('.jar-marble').length;
     const first = glow(); // copper, never looked at
-    jar.hide(); jar.show(16); const again = glow();
-    jar.show(20); const before = [flying(), button.textContent];
+    jar.hide(); jar.show(16, 900); const again = glow();
+    jar.show(20, 900); const before = [flying(), button.textContent];
     button.click();
     return { first, again, before, after: [flying(), button.textContent, glow()] };
   });
@@ -123,9 +123,9 @@ test('a new finish glows until the jar is opened, which also puts the marbles st
   expect(stale).toEqual({ poured: 45, looked: 45, glow: false });
   // Nor does a marble that lands here after the other tab has moved on.
   await page.evaluate((key) => {
-    const { jar } = (window as unknown as { tumbleworks: { app: { world: { jar: { show(gold: number): void } } } } }).tumbleworks.app.world;
+    const { jar } = (window as unknown as { tumbleworks: { app: { world: { jar: { show(gold: number, most: number): void } } } } }).tumbleworks.app.world;
     const write = (poured: number): void => localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)!), poured }));
-    write(16); jar.show(18); write(45);
+    write(16); jar.show(18, 900); write(45);
   }, KEY);
   await expect(page.locator('.jar')).toContainText('18');
   await expect(page.locator('.jar-marble')).toHaveCount(0);

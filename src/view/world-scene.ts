@@ -1,6 +1,7 @@
 import{bindNativeTerrain}from'./village-terrain';
 import { markVillageArtisan, villageArtisans } from './village-artisan';
 import villageThemes from '../world/village-themes.json';
+import { starwatchDial } from './starwatch-star';
 import { buildTimber } from './harbour-craft';
 import * as THREE from 'three';
 import { HarbourLaunch } from './harbour-life';
@@ -138,7 +139,7 @@ export class WorldScene {
     for (const piece of scenery) {
       const model = this.model(piece.model);
       model.position.fromArray(piece.position); model.rotation.y = piece.yaw; model.scale.setScalar(piece.scale);
-      if (chapter > 0 && ['gardener','miller','horologist','shepherd','glassworker','salt-raker','potter','salt-windpump'].includes(piece.model) && typeof Image !== 'undefined') {
+      if (chapter > 0 && ['gardener','miller','horologist','shepherd','glassworker','salt-raker','potter','salt-windpump','ridge-warden'].includes(piece.model) && typeof Image !== 'undefined') {
         markVillageArtisan(model, artisans.length);
         artisans.push(piece);
       }
@@ -201,7 +202,8 @@ export class WorldScene {
     const beachCount=(beach.geometry.index?.count??beach.geometry.getAttribute('position').count);
     const palmCount=palms?.geometry.getAttribute('position').count??0;
     const dressingStart=bakedLand.geometry.getAttribute('position').count;
-    appendWorldGeometry(bakedLand,[beach.geometry,...(palms?[palms.geometry]:[])]);
+    const dial=chapter===9?starwatchDial():null;
+    appendWorldGeometry(bakedLand,[beach.geometry,...(palms?[palms.geometry]:[]),...(dial?[dial]:[])]);dial?.dispose();
     bakedLand.geometry.userData['coastalDressing']={first:dressingStart,beachCount,palmCount};Object.assign(this.coastalDressing,{beachCount,palmCount});
     const mapBounds=bakedLand.geometry.boundingBox!.clone();
     if(beach.geometry.getAttribute('position').count)mapBounds.union(new THREE.Box3().setFromObject(beach));

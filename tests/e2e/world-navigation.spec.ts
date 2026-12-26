@@ -214,6 +214,7 @@ test('returning players can pan the island chart and enter the new campaign stop
 
 for (const [wins, previous, next] of [
   [180, 'high-glassworks', 'saltmere-pans'], [210, 'saltmere-pans', 'potters-reach'],
+  [240, 'potters-reach', 'windward-ridge'], [270, 'windward-ridge', 'starwatch-terrace'],
 ] as const) test(`a returning player with ${wins} wins can finish the pending film and resume the next island`, async ({ page }) => {
   const completed = CAMPAIGN.slice(0, wins).map(level => level.id);
   const filmKeys = completed.filter((_, i) => i % 30 === 0).map((first, chapter) => `valley:${first}:${completed[chapter * 30 + 29]}`);

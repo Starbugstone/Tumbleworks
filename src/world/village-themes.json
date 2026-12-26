@@ -297,13 +297,17 @@
       "La crête des vents"
     ],
     "creation": [
-      "The wind chimes",
-      "Les carillons du vent"
+      "The avalanche run",
+      "La descente de l’avalanche"
     ],
     "terrain": "#92a2a1",
     "roof": "#688594",
     "accent": "#f1d29b",
-    "kind": "bridge",
+    "backdropFocus": [
+      2,
+      6
+    ],
+    "kind": "ridge",
     "counter": {
       "stock": "timber",
       "stain": "#CFB0D6",
@@ -311,7 +315,15 @@
       "patch": "#C5DE86",
       "water": "#62B4DA",
       "bank": "#F3F0CF"
-    }
+    },
+    "print": "islands/windward-ridge/workshop.webp",
+    "demo": [
+      {
+        "level": "village",
+        "name": "Windward Ridge",
+        "image": "islands/windward-ridge/workshop.webp"
+      }
+    ]
   },
   {
     "id": "starwatch-terrace",
@@ -326,7 +338,11 @@
     "terrain": "#89949f",
     "roof": "#636d99",
     "accent": "#ffd78a",
-    "kind": "clock",
+    "kind": "observatory",
+    "backdropFocus": [
+      1.7,
+      1.4
+    ],
     "counter": {
       "stock": "slate",
       "stain": "#F0B47F",
@@ -334,7 +350,15 @@
       "patch": "#A3D386",
       "water": "#5AAAD6",
       "bank": "#FBEBC4"
-    }
+    },
+    "print": "islands/starwatch-terrace/workshop.webp",
+    "demo": [
+      {
+        "level": "village",
+        "name": "Starwatch Terrace",
+        "image": "islands/starwatch-terrace/workshop.webp"
+      }
+    ]
   },
   {
     "id": "summit-workshop",

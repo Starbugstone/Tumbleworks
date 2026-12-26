@@ -17,12 +17,22 @@ campaign puzzle through that same stop-entry path. It also resumes a paused
 puzzle in-page. Numbered stops remain available for a specific stop or replay.
 When viewing an earlier completed location, Play continues the campaign and
 **Film** replays that location's machine. With the whole campaign complete,
-film replay becomes the sole primary action. The local built count sits beside
+the primary action becomes the gold trail described below, and film replay
+when the location in view has every gold marble. The local built count sits beside
 the location's subtitle.
 
 This hierarchy was agreed with Claude Opus 5.5 at high effort on 6 November 2026:
 one primary action, compact secondary Film, no added footer row or animation,
 and no scene/camera change unless phone captures demonstrate an overlap.
+
+**Gold trail:** with every stop built, the button reads **Gold n/90** for the
+location in view and opens a level that still misses gold, those one
+marble short first, then in campaign order. It plays that level alone and returns to the map, where newly won marbles fly into
+the jar. A level already visited in the session waits until the others had their
+turn, so one stubborn target never blocks the row. Film stays beside it. The
+valley overview marks a location holding all 90. `world/gold-trail.ts` decides
+from saved gold only; it stores nothing and unlocks nothing. The layout and
+wording were agreed with Claude Opus 5.5 at high effort on 26 December 2026.
 
 **Ownership:** `CAMPAIGN` owns ordering and membership. `world/progression.ts`
 projects its IDs into rounds and chapters without interpreting bank numbers.
@@ -60,8 +70,8 @@ hammer sign responds near the marble's route-derived closest approach. This is
 a restrained proximity response, without a physical cord or invented impact;
 reduced motion uses a smaller swing without overshoot.
 
-**Integration:** the calibrated campaign expansion owns the 240 registered levels
-(80 rounds, eight locations). The seven approved variety boards have separate stable
+**Integration:** the calibrated campaign expansion owns the 300 registered levels
+(100 rounds, ten locations). The seven approved variety boards have separate stable
 Workshop IDs. Their winning fixtures, hints and undo use the same runtime contract.
 No campaign difficulty ceiling is raised to fit an optional experiment.
 

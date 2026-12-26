@@ -16,8 +16,8 @@ test.use({viewport:{width:375,height:690},deviceScaleFactor:1});
 for(let chapter=0;chapter < CAMPAIGN.length / (STOPS_PER_CHAPTER * LEVELS_PER_STOP);chapter++)for(const reduced of[false,true])test(`cinematic ${chapter}: phone ${reduced?'reduced':'normal'} and desktop replay`,async({page})=>{
  test.setTimeout(240000);mkdirSync(output,{recursive:true});const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
  await page.emulateMedia({reducedMotion:reduced?'reduce':'no-preference'});
- // Disposable presentation fixture; this does not claim actual puzzle or project wins.
- await page.addInitScript(ids=>localStorage.setItem('tumbleworks.progress.v1',JSON.stringify({completed:ids,muted:true})),CAMPAIGN.map(l=>l.id));
+ // Disposable presentation fixture; this does not claim actual puzzle or project wins. The jar is already full: marbles still flying in would write the save.
+ await page.addInitScript(ids=>localStorage.setItem('tumbleworks.progress.v1',JSON.stringify({completed:ids,muted:true,poured:3*ids.length})),CAMPAIGN.map(l=>l.id));
  await page.goto('/');await expect(page.locator('#boot')).toBeHidden({timeout:120000});await expect(page.locator('#scene')).toHaveAttribute('data-world-scene','ready',{timeout:120000});await expect(page.locator('#journey-transition')).toBeHidden();
  let shown=(await read(page)).chapter!;while(shown>chapter){await page.getByRole('button',{name:'Previous location',exact:true}).tap();await expect.poll(async()=> (await read(page)).chapter,{timeout:30000}).toBe(shown-1);shown--;await expect(page.locator('#journey-transition')).toBeHidden();}
  const baseline=await read(page);const label=`${chapter}-${reduced?'reduced':'normal'}`,snapshots=[];

@@ -1,12 +1,14 @@
 import { Uint8BufferAttribute, Vector3 } from 'three';
 import { PaintedFaces } from './harbour-craft';
 import { ARTISAN_SURFACE } from './village-artisan';
+import { observatoryCraft } from './observatory-craft';
+import { ridgeCraft } from './ridge-craft';
 
 const stone = 0x766d60, plaster = 0xe5d3aa, oak = 0x835636, window = 0x34545a;
 const slate = 0x454c61, brick = 0x9d5139, cream = 0xe6dfbd;
 type Section = readonly [radius: number, height: number, paint: number];
 
-class WorkshopFaces extends PaintedFaces {
+export class WorkshopFaces extends PaintedFaces {
   movingStart = Infinity;
   private readonly curved: {start:number; end:number; x:number; y:number; z:number; rx:number; ry:number; rz:number}[]=[];
   /** Shape the coarse silhouette and shade each crown as continuous foliage. */
@@ -412,7 +414,7 @@ function potteryShed(g: WorkshopFaces) {
 
 /** One work gesture per island, driven by the existing village frame. The feet remain planted. */
 function artisan(job:number,g:WorkshopFaces) {
-  const coat=[0x6f8861,0xd3b57d,0x6b8491,0x947558,0x637f83,0x7c8f88,0xa16b52][job]!;
+  const coat=[0x6f8861,0xd3b57d,0x6b8491,0x947558,0x637f83,0x7c8f88,0xa16b52,0xd8402c][job]!;
   for(const x of [-.085,.085])g.block(x,-.04,0,.12,.35,.17,0x3f4645);
   g.block(0,.31,0,.32,.34,.21,coat);
   g.block(0,.65,.02,.20,.17,.17,0xb98059);
@@ -431,6 +433,11 @@ function artisan(job:number,g:WorkshopFaces) {
     g.block(.18,.08,.40,.48,.035,.08,0x665d51);
   } else if(job===6){
     g.turn(.19,.36,[[.055,.45,0],[.075,.50,0xc98c64],[.052,.58,0xb67856],[.035,.59,0x665444]],8);
+  } else if(job===7) {
+    // The ridge warden works a long probe pole with a signal pennant.
+    g.block(.186,.02,.25,.045,1.12,.045,0x4a5257);
+    g.triangle([.186,1.12,.275],[.186,.86,.275],[.186,.99,.64],0xe0a23c);
+    g.triangle([.180,.99,.64],[.180,.86,.275],[.180,1.12,.275],0xe0a23c);
   } else if(job===3) {
     g.block(.186,.03,.24,.045,.85,.045,oak);
   } else {
@@ -452,12 +459,13 @@ export const inlandCraft = {
   'beehive-kiln':beehiveKiln, 'pottery-shed':potteryShed, 'ware-rack':wareRack,
   'salt-raker':artisan.bind(null,5), potter:artisan.bind(null,6),
   gardener:artisan.bind(null,0), miller:artisan.bind(null,1), horologist:artisan.bind(null,2),
-  shepherd:artisan.bind(null,3), glassworker:artisan.bind(null,4), 'glass-rack':glassRack,
+  shepherd:artisan.bind(null,3), glassworker:artisan.bind(null,4), 'glass-rack':glassRack, 'ridge-warden':artisan.bind(null,7),
   'pollard':pollard, 'clock-court':court, 'fell-scrub':scree, 'glass-packing-house':packhouse,
   'palm-house':palmHouse, 'civic-clock':civicClock, 'potting-house':pottingHouse, 'planting-bed':flowerBed, 'grain-barn':granary, 'timber-yard':woodYard,
   'dial-atelier':atelier, 'brick-watchshop':courtHouse.bind(null,'brick'), 'plaster-terrace':courtHouse.bind(null,'plaster'),
   'stone-croft':courtHouse.bind(null,'stone'), 'fell-cottage':bothy, sheepfold, 'bottle-kiln':furnace, 'annealing-shed':lehr,
   'glass-sorting-yard':sortingYard, 'civic-planter':civicPlanter,
+  ...ridgeCraft, ...observatoryCraft,
 };
 
 export function inlandGeometry(name:keyof typeof inlandCraft) {

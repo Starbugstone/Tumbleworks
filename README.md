@@ -1,6 +1,6 @@
 # Tumbleworks
 
-Tumbleworks is a browser marble game with 240 campaign levels across Funnel Sort, Loop Sort and Tube Sort. A valley map groups them into 80 construction stops. Each stop plays one level of each game in that order. Finishing a stop builds part of the local marble machine; ten stops finish a location. The first 180 levels keep their IDs, content and order. Saltmere Pans and Potters’ Reach add 30 levels each. The target is 360 levels; later rounds are not registered yet.
+Tumbleworks is a browser marble game with 300 campaign levels across Funnel Sort, Loop Sort and Tube Sort. A valley map groups them into 100 construction stops. Each stop plays one level of each game in that order. Finishing a stop builds part of the local marble machine; ten stops finish a location. The first 240 levels keep their IDs, content and order. Windward Ridge and Starwatch Terrace add 30 levels each. Once every stop is built, the map leads back to the levels whose gold marbles are still missing. The target is 360 levels; later rounds are not registered yet.
 
 Funnel Sort uses physics for the fall from a crate and for the pile in the funnel. A script moves marbles through the neck, along the belt and into the boxes. Loop Sort is fully scripted. Tube Sort uses the shared physics landing for its transfers.
 
@@ -40,7 +40,7 @@ Choose **English** or **Français** in the level menu. The first launch follows 
 
 Every type accepts the next legal action while earlier animation runs. Marbles are plain, glossy and naturally colored, and every pair of colors differs in brightness. Crates, boxes, cargo blocks, truck cabs and tube slot rails carry ring, diamond, triangle, star, cross, three-dot or heart marks, and the level picker shows the legend.
 
-The first two Loop Sort boards start with an empty belt and room for the intended pours. The registered campaign includes Funnel Sort figure-eights; Loop Sort eights remain in the bank. The full target campaign's final two levels of each conveyor type should be eights, an outstanding assembly target.
+The first two Loop Sort boards start with an empty belt and room for the intended pours. The registered campaign includes figure-eights in both conveyor games. The full target campaign's final two levels of each conveyor type should be eights, an outstanding assembly target.
 
 Funnel Sort and Loop Sort use calm teal platforms with steady lighting. Funnel Sort boxes fill left, right, then middle; the final capture gives the completed box a brief shake and sound. Reduced motion suppresses the shake. Trucks leave across raised exit pads and stay above the platform as they disappear.
 

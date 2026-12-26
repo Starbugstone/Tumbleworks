@@ -45,7 +45,7 @@ it('rejects degenerate and mismatched spatial inputs instead of declaring them d
 
 it('requires an explicit independent plan for every registered chapter, with no fallback for unknown chapters', () => {
   const chapters = worldProgress(CAMPAIGN, new Set()).chapters;
-  expect(chapters).toHaveLength(8); expect(VILLAGE_SCENE_PLANS).toHaveLength(chapters.length);
+  expect(chapters).toHaveLength(CAMPAIGN.length / 30); expect(VILLAGE_SCENE_PLANS).toHaveLength(chapters.length);
   const plans = chapters.map(chapter => villageScenePlan(chapter.index));
   expect(new Set(plans).size).toBe(chapters.length);
   expect(new Set(plans.map(scene => scene.plan)).size).toBe(chapters.length);

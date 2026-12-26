@@ -59,7 +59,7 @@ All games share one table of S. No band builds in a ranking of the games.
 | 111-118 | 76-92 | 60-74 | 99 | 30 | 50% |
 | 119-120 | 80-94 | 64-76 | 100 | 30 | 50% |
 
-The registered campaign has 80 rounds, 240 levels. The target is 120 rounds, 360 levels: rounds 1-40 continue the accepted
+The registered campaign has 100 rounds, 300 levels. The target is 120 rounds, 360 levels: rounds 1-40 continue the accepted
 opening's feel and rounds 41-120 climb to the ending (see the tracked [3 November decision](levelling-decision-2026-11-03.md)). Bands
 from round 41 are provisional until the strong planner's H is calibrated. From round 13 a lesson is held to the +20 rise like
 any other level, G stops at 30, and Funnel Sort's ceiling binds spam as well as cheese.
@@ -127,7 +127,7 @@ docker compose exec -T dev npx tsx scripts/level-score.ts merge            # fol
 docker compose exec -T dev npx tsx scripts/level-author.ts run <id> <want> <minutes>   # search one target, resumable
 docker compose exec -T dev npx tsx scripts/level-emit.ts <id:seed[:capacity]>...       # writes chosen candidates into the banks
 docker compose exec -T dev npx tsx scripts/gold-targets.ts play <shard> <shards> <dir>     # plays each level's orders, settled and tapped ahead, for the third gold marble's targets
-docker compose exec -T dev npx tsx scripts/gold-targets.ts emit <dir>                      # writes src/rewards/targets.ts once every shard is there
+docker compose exec -T dev npx tsx scripts/gold-targets.ts emit <dir>                      # writes src/rewards/targets.ts; levels not played again keep their target (play … new covers only fresh ones)
 ```
 
 `npm run build` carries only the boards in `src/play-order.ts` (`scripts/registered-boards.ts`). The development server, tests and scripts see the whole banks, so `/?try=<id>` works in development only; demos use campaign boards and the Workshop has its own. A saved ID that is not in the campaign is kept and ignored.
@@ -276,12 +276,32 @@ shortest solution beside each board. The closing-cup lesson and its practice
 boards each have a reachable move that spends the cup and makes the board
 unwinnable.
 
-## Later combinations
+## Rounds 81 to 100
 
-Round 81 is the proposed mixed-height-home lesson in Tube Sort, followed by
-practice. Round 83 is the proposed shared-pallet lesson in Funnel Sort. The
-Workshop examples are `tube-211` and `board-212`. A campaign version needs its
-own completion ID and must pass the slot and joint-curve checks.
+Windward Ridge (81 to 90) and Starwatch Terrace (91 to 100) add twenty stops.
+The first 240 IDs and boards are unchanged, and a save that finished them
+opens round 81.
+
+| Round | Island | What the player learns |
+| --- | --- | --- |
+| 81 | Windward Ridge | Tube Sort introduces homes of mixed heights on `tube-114`. A plaque carries the pattern of the colour a home is sized for. The Workshop example is `tube-211`. |
+| 83 | Windward Ridge | Funnel Sort introduces the shared pallet on `board-115`: two docks whose boxes leave together. Tube Sort practises mixed heights. The Workshop example is `board-212`. |
+| 85 | Windward Ridge | Practise the pallet beside an independent dock on `board-117`. |
+| 86, 88 | Windward Ridge | A short truck meets a latch on `loop-122`, then a coupled truck on `loop-124`. |
+| 92 | Starwatch Terrace | Paired release with a sealed dock on `board-124`; a capped spare with a closing cup on `tube-125`. |
+| 94 | Starwatch Terrace | A pallet with a sealed dock on `board-126`; two short trucks on `loop-130`. |
+| 98 | Starwatch Terrace | Two seals in a chain on `board-130`. |
+| 99 | Starwatch Terrace | A pair of unequal crates, six and nine marbles, on the bean belt of `board-131`; coupled beds of unequal length on `loop-135`. |
+| 100 | Starwatch Terrace | The finale: `board-132`, `loop-136` at the top of Loop Sort's curve, and one last mixed-height rack on `tube-133`. |
+
+Each board was chosen for one decision: a first or early tap that looks right
+and loses, and the reason it loses. The
+[placement fixture](../tests/fixtures/campaign-81-100.json) records that
+decision with the round, slot, source and hash. S, H and the seeded win rates are in the
+score table. As before, H is measured and not a gate.
+
+Rounds 101 to 120 are not authored. They need their own bands checked against
+players who finished round 100.
 
 ## Retirements, confirmed at n=200
 
