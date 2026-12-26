@@ -7,7 +7,7 @@ import type { Stage } from '../../src/engine/stage';
 import * as progress from '../../src/progress';
 import { VillageMachine } from '../../src/view/village-machine';
 import { WorldScene } from '../../src/view/world-scene';
-import { worldProgress } from '../../src/world/progression';
+import { builtChapter } from './built-chapter';
 import type{VillageProgram}from'../../src/world/village-program';
 import type { VillagePlan } from '../../src/world/village-plan';
 import { WORKSHOP_PROJECTS } from '../../src/world/workshop-projects';
@@ -38,7 +38,7 @@ export function villageWorld(chapter: number, unbatched = false, proof: 'inline'
   let world: WorldScene;
   try {
     if(construction==='sync')world = new WorldScene(stage, chapter, { proof: backend, scheduler, sliceMs: 0 });else{const run=cooperate(WorldScene.construct(stage,chapter,{proof:backend,scheduler,sliceMs:0}),scheduler,0,()=>{});scheduler.drain();if(run.state!=='done')throw run.error;world=run.result!;}
-    world.update(worldProgress(CAMPAIGN, new Set(ids)).chapters[chapter]!, false);
+    world.update(builtChapter(chapter), false);
   } finally { completed.mockRestore(); batching?.mockRestore(); }
   const probe = world as unknown as WorldProbe;
   if (!(probe.machine instanceof VillageMachine)) { world.dispose(); throw new Error('Village guards require the new integrated VillageMachine, never legacy WorldRube'); }

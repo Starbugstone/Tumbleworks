@@ -327,6 +327,10 @@
     "roof": "#636d99",
     "accent": "#ffd78a",
     "kind": "observatory",
+    "backdropFocus": [
+      1.7,
+      1.4
+    ],
     "counter": {
       "stock": "slate",
       "stain": "#F0B47F",

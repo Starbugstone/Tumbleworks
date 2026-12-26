@@ -1,5 +1,6 @@
 import { SALTMERE_DIKE } from '../world/villages/saltworks';
 import * as THREE from 'three';
+import { starwatchGround } from './starwatch-ground';
 import{mergePaintedFlatLand}from'./village-painted-land';
 import{mergeFlatLand,type LandFace}from'./village-flat-land';
 import { cellDiagonal, compileTerrain, type TerrainPalette, type VillageTerrain, type VillageTerrainSpec } from '../world/village-terrain';
@@ -272,7 +273,7 @@ const inlandFinish = [
 /** Illustrate only geometry marked as terrain. Other pieces can share this material and its cached draw. */
 export function illustrateInlandTerrain(material: THREE.Material, terrain: VillageTerrainSpec, chapter: number): void {
   rockContour(material, sunny(terrain.palette.rock, new THREE.Color()));
-  const finish = inlandFinish[chapter - 1];
+  const finish = chapter === 9 ? starwatchGround : inlandFinish[chapter - 1];
   if (!finish || typeof Image === 'undefined') return;
   const grain = terrainGrain(material), contour = material.onBeforeCompile;
   material.onBeforeCompile = (shader, renderer) => {

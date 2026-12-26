@@ -15,6 +15,7 @@ import { CLOUD_BRIDGE } from './villages/cloud-bridge';
 import { SALTWORKS } from './villages/saltworks';
 import { POTTERS_REACH } from './villages/potters-reach';
 import { HIGH_GLASSWORKS } from './villages/high-glassworks';
+import { STARWATCH_TERRACE } from './villages/starwatch-terrace';
 
 /** One kit template instance. Only uniform scale, so corrected proportions and surface gaps survive. */
 export interface VillageSceneryPiece {
@@ -54,6 +55,7 @@ export interface VillageScenePlan {
 
 export const VILLAGE_SCENE_PLANS: readonly VillageScenePlan[] = [
   LITTLE_HARBOUR, GLASSHOUSE_GARDENS, WILLOW_MILL, CLOCKMAKERS_HILL, CLOUD_BRIDGE, HIGH_GLASSWORKS, SALTWORKS, POTTERS_REACH,
+  STARWATCH_TERRACE,
 ];
 
 /** Explicit lookup by registered chapter index. There is no modulo or kind fallback. */
