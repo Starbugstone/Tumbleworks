@@ -33,14 +33,6 @@ const island = async (page: Page, chapter: number): Promise<void> => {
 test('a finished campaign offers the exact puzzle whose gold is missing, and comes back to its island', async ({ page }) => {
   await map(page, { 'loop-1': 2 });
   await island(page, 0);
-  // Another island's film may still be waiting; a replay for gold must not start it.
-  await page.evaluate(() => localStorage.setItem('tumbleworks.valley.v1', JSON.stringify({ ...JSON.parse(localStorage.getItem('tumbleworks.valley.v1')!), seen: [] })));
-  await page.reload();
-  await expect(page.locator('body')).toHaveAttribute('data-screen', 'film', { timeout: 120_000 });
-  await expect(page.locator('#scene')).toHaveAttribute('data-world-film', 'ready', { timeout: 60_000 });
-  await page.locator('#film-skip').tap();
-  await ready(page);
-  await island(page, 0);
   const gold = page.locator('.wv-gold');
   await expect(gold).toHaveText('▶  Gold 89/90');
   await expect(gold).toHaveAccessibleName(/^Replay for gold: Little Harbour, stop 1, Loop Sort, best 2 of 3\. 89 of 90 gold marbles/);
@@ -54,6 +46,8 @@ test('a finished campaign offers the exact puzzle whose gold is missing, and com
   await expect(page.locator('body')).toHaveAttribute('data-screen', 'game');
   await expect(page.locator('#journey-transition')).toBeHidden();
   await page.locator('#restart').tap(); // a second try keeps the way back
+  // Films still waiting on other islands must not start when a replay for gold comes home.
+  await page.evaluate((key) => localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)!), seen: [] })), 'tumbleworks.valley.v1');
   await page.evaluate((lanes) => {
     const { app } = (window as unknown as GameWindow).tumbleworks;
     app.manualClock = true;

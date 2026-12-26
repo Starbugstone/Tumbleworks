@@ -95,7 +95,8 @@ test('level 300 places the last piece, plays the closing film and turns the map 
   await ready(page);
   await expect(page.locator('.wv-gold')).toBeVisible();
   await page.getByRole('button', { name: 'Islands', exact: true }).tap();
-  await expect(page.locator('.wv-location')).toHaveCount(10);
+  // The overview shows a window of the valley around the island the player came from.
+  await expect(page.locator('.wv-location[data-chapter="9"]')).toBeInViewport();
   await expect(page.locator('.wv-location[aria-disabled=true]')).toHaveCount(0);
   await page.screenshot({ path: 'output/current/continuation/islands.png' });
   expect(away).toEqual([]);
