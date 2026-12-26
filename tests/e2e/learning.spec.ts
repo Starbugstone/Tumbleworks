@@ -96,6 +96,7 @@ test('the written instruction shows only during onboarding and stays readable be
   for (const index of [3, 24, 35]) {
     await select(page, index);
     await expect(instruction).toBeHidden();
+    await expect(page.locator('#guide-text'), 'nor does the last guide speak on').toBeEmpty();
     await page.getByRole('button', { name: 'Restart', exact: true }).click();
     await expect(instruction).toBeHidden();
   }
@@ -109,6 +110,7 @@ test('the written instruction shows only during onboarding and stays readable be
   await expect(instruction).toBeVisible();
   await page.locator('#guide-skip').click();
   await expect(instruction).toBeHidden();
+  await expect(page.locator('#guide-text')).toBeEmpty();
   await page.clock.resume();
   await page.reload();
   await page.waitForFunction(() => Boolean((window as unknown as Partial<GameWindow>).tumbleworks?.app?.runtime));
