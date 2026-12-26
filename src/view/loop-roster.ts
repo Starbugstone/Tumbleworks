@@ -47,11 +47,11 @@ const STYLE = `
 .lr-card.now .lr-cab::after { content: ""; position: absolute; left: 1px; right: 0; bottom: -7px; height: 10px; background: radial-gradient(circle at 26% 50%, #bccbdc 1.6px, #20243a 2px 4.4px, transparent 4.9px), radial-gradient(circle at 76% 50%, #bccbdc 1.6px, #20243a 2px 4.4px, transparent 4.9px); }
 .lr-load { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .lr-rail { flex: none; background: #10182e; border-radius: 6px; padding: 2px; box-shadow: inset 0 2px 3px rgb(0 0 0 / 0.55), 0 1px 0 rgb(255 255 255 / 0.5); display: flex; gap: ${ROSTER.stretchGap}px; }
-.lr-fill { flex: none; box-sizing: border-box; border-radius: 4px; display: grid; place-items: center; transition: width 0.18s linear; overflow: hidden; }
+.lr-fill { flex: 1 1 0; min-width: 0; box-sizing: border-box; border-radius: 4px; display: grid; place-items: center; transition: flex-grow 0.18s linear; overflow: hidden; }
 .lr-fill img { width: var(--pattern); height: var(--pattern); max-width: 100%; object-fit: contain; }
 .lr-fill.free { border: 1.5px dashed #8fa3b5; }
 .lr-numbers { display: flex; gap: ${ROSTER.stretchGap}px; padding: 0 2px; }
-.lr-number { flex: none; box-sizing: border-box; text-align: center; white-space: nowrap; font-weight: 600; transition: width 0.18s linear; }
+.lr-number { flex: 1 1 0; min-width: 0; box-sizing: border-box; text-align: center; white-space: nowrap; font-weight: 600; transition: flex-grow 0.18s linear; }
 .lr-number small { font-size: 0.68em; font-weight: 500; opacity: 0.8; }
 .lr-number.free { opacity: 0.75; }
 .lr-state { position: absolute; right: 7px; top: 6px; width: 12px; height: 12px; }
@@ -316,7 +316,7 @@ export class LoopRoster {
     }
     view.cab.style.width = `${cab}px`;
     // The rail ends where the bed does; a dark strip behind the chip would read as free room.
-    view.rail.style.marginRight = `${rule}px`;
+    view.rail.style.marginRight = view.numbers.style.marginRight = `${rule}px`;
     const stretches = lorry.stretches;
     const signature = stretches.map((stretch) => stretch.color ?? 'free').join();
     if (signature !== view.signature) {
@@ -339,10 +339,11 @@ export class LoopRoster {
       const fill = view.rail.children.item(index) as HTMLElement | null;
       const number = view.numbers.children.item(index) as HTMLElement | null;
       if (!fill || !number) return;
-      fill.style.width = `${spans[index]}px`;
+      // Shares of the rail, not widths: a card still growing into its place keeps its cargo inside the rail.
+      fill.style.flexGrow = `${spans[index]}`;
       fill.style.height = `${layout.fillHeight}px`;
       fill.style.setProperty('--pattern', `${Math.round(layout.fillHeight * 0.76)}px`);
-      number.style.width = `${spans[index]}px`;
+      number.style.flexGrow = `${spans[index]}`;
       number.style.fontSize = `${layout.numberSize}px`;
       number.style.lineHeight = `${layout.numberSize + 2}px`;
       const percent = String(sharePercent(stretch.units, capacity));

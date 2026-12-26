@@ -9,7 +9,7 @@
  * Journeys: doctor | win <level> | jam <level> | controls <level> | picker | map | workshop <level> | render <level> | payoff board-31 | continue | gold <level> | jar
  * Use --workshop with win/jam/controls/render for the exported Workshop source rather than a bank route.
  * <level> is a stable ID (board-31, loop-41, tube-1) or a 1-based campaign number (12). A bank board outside
- * the campaign (board-202, loop-201, tube-201…) opens through the game's own development route, /?try=<id>.
+ * the campaign (loop-201, tube-201…) opens through the game's own development route, /?try=<id>.
  */
 import { chromium, devices, type Browser, type Page } from 'playwright';
 import { mkdirSync, writeFileSync, appendFileSync, existsSync } from 'node:fs';
@@ -525,6 +525,9 @@ const journeys: Record<string, (browser: Browser) => Promise<void>> = {
     const level = target(levelArg);
     if (level.index === null) throw new Error('The gold trail replays registered campaign levels');
     const chapter = Math.floor(level.index / (LEVELS_PER_STOP * STOPS_PER_CHAPTER)), all = CAMPAIGN.map(item => item.id);
+    // Islands opens on the last six cards and this journey does not swipe.
+    const first = CAMPAIGN.length / (LEVELS_PER_STOP * STOPS_PER_CHAPTER) - 6;
+    if (chapter < first) throw new Error(`gold needs a level from ${CAMPAIGN[first * LEVELS_PER_STOP * STOPS_PER_CHAPTER]!.id} on: Islands opens on the last six islands`);
     const page = await open(browser, undefined, undefined, { purpose: `Finished campaign; only ${level.id} misses gold`,
       completed: all, best: { ...Object.fromEntries(all.map(id => [id, 3])), [level.id]: 1 } });
     await mapReady(page);
