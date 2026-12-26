@@ -15,6 +15,7 @@
 .jar-sheet p { position:relative; height:22px; margin:6px 2px 12px; overflow:hidden; border-radius:11px; background:#34122f; color:#fff4d9; text-align:center; font:600 13px/22px Fredoka,system-ui,sans-serif; font-variant-numeric:tabular-nums; z-index:0; }
 /* On its own dark plate: the count crosses the gold. */
 .jar-sheet p b { display:inline-block; padding:0 9px; border-radius:11px; background:#34122f; font:inherit; }
+.jar-sheet p b.all::before { content:''; display:inline-block; width:11px; height:11px; margin-right:6px; vertical-align:-1px; border-radius:50%; background:var(--gold-marble); }
 .jar-sheet p::before { content:''; position:absolute; z-index:-1; inset:0; width:calc(var(--full)*100%); border-radius:11px; background:linear-gradient(#ffd873,#e59716 60%,#b56c0c); }
 .jar-trims { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
 #world .jar-trims button { display:grid; justify-items:center; gap:6px; min-width:0; padding:9px 2px 8px; border:0; border-radius:15px; color:inherit; background:#fffaf0; box-shadow:inset 0 0 0 1.5px #e5c890; font:600 12px/1.05 Fredoka,system-ui,sans-serif; }

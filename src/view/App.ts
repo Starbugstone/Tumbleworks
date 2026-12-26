@@ -20,7 +20,7 @@ import { COLORS, cargoInk, drawSymbol } from './art';
 import { COLORS as PALETTE } from '../sim/types';
 import { colorName, difficultyName, patternName, t } from '../i18n';
 import { guideSeen, locale, onLocaleChange, setGuideSeen, setLocale } from '../preferences';
-import { enterStop, nextInStop, worldProgress, type WorldProgress } from '../world/progression';
+import { enterStop, LEVELS_PER_STOP, nextInStop, worldProgress, type WorldProgress } from '../world/progression';
 import { filmSeen, initializeValley, markFilmSeen } from '../world/film-progress';
 import { WorldView } from './world';
 import { showVillageTheme, worldLocation } from '../world/locations';
@@ -118,7 +118,7 @@ export class App {
   /** The menu was closed by its button; the browser reports the step back a moment later. */
   private leavingLevels = false;
   private source: 'campaign' | 'workshop' = 'campaign';
-  private activeStop: { index: number; replay: boolean } | null = null;
+  private activeStop: { index: number; replay: boolean; alone?: boolean } | null = null;
   /** The optional break after a finished stop. Undefined for every player: only a tester's preview loads it. */
   private breaks?: StopBreaks;
   /** A window of the break covers the game: no input, sound or drawing under it. */
@@ -169,6 +169,7 @@ export class App {
         }
       },
       enter: index => this.startStop(index),
+      replay: index => this.replayLevel(index),
       map: () => this.showMap(this.world.currentChapter),
       projectVillage: chapter => this.showMap(chapter),
       workshop: () => this.showWorkshop(),
@@ -470,7 +471,15 @@ export class App {
     this.loadBoard(entry.index, 'campaign');
   }
 
+  /** One built level again for its gold: its win leads back to the island, not on to the next puzzle. */
+  private replayLevel(index: number): void {
+    if (this.screen !== 'map') return;
+    sfx.unlock(); this.activeStop = { index: Math.floor(index / LEVELS_PER_STOP), replay: true, alone: true };
+    this.loadBoard(index, 'campaign');
+  }
+
   private nextRoundLevel(): number | null {
+    if (this.activeStop?.alone) return null;
     const index = this.activeStop?.index ?? Math.floor(this.boardIndex / 3);
     const stop = this.worldProgress().stops[index];
     // A stop that has just been finished is built first, also after one of its levels was played again from the menu.

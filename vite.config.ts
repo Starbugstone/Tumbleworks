@@ -10,7 +10,7 @@ const shippingWorldTests = [
   'harbour-shoreline', 'inland-settlements', 'island-hoists', 'tropical-island', 'village-orbit', 'app-film-clock', 'assets', 'asset-surfaces', 'cooperative-diagnostics',
   'film-lifecycle', 'film-progress', 'house-surfaces', 'overview-layout',
   'painted-land', 'painted-land-oracle', 'painted-land-resource',
-  'progression', 'project-rewards', 'render-lifecycle', 'scene-3d',
+  'gold-trail', 'progression', 'project-rewards', 'render-lifecycle', 'scene-3d',
   'startup-lifecycle', 'valley-overview', 'village-flat-land',
   'village-identity', 'village-terrain', 'workshop-building',
   'workshop-marker', 'workshop-projects', 'workshop-site',

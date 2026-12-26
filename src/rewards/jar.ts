@@ -17,6 +17,7 @@ export class MarbleJar {
   readonly sheet = document.createElement('section');
   private readonly count = document.createElement('b');
   private gold = 0;
+  private most = 0;
   private timers: number[] = [];
   private held = false;
 
@@ -33,8 +34,9 @@ export class MarbleJar {
     this.sheet.addEventListener('keydown', (event) => { if (event.key === 'Escape') { event.stopPropagation(); this.open(false); this.button.focus(); } });
   }
 
-  /** The map is on screen with this many gold marbles earned; new ones fly in. */
-  show(gold: number): void {
+  /** The map is on screen with this many gold marbles earned, of all the campaign holds; new ones fly in. */
+  show(gold: number, most: number): void {
+    this.most = most;
     this.cancel();
     this.button.hidden = false;
     const before = Math.min(gold, pouredGold());
@@ -74,7 +76,7 @@ export class MarbleJar {
   }
 
   /** The loading screen is gone: what waited behind it pours in now. */
-  arrive(): void { if (this.held) this.show(this.gold); }
+  arrive(): void { if (this.held) this.show(this.gold, this.most); }
 
   /** Any other screen: marbles still in the air wait for the next visit. */
   hide(): void { this.cancel(); this.open(false); this.button.hidden = true; }
@@ -93,8 +95,9 @@ export class MarbleJar {
     const unseen = nextTrim(lookedGold());
     this.button.classList.toggle('opened', unseen !== undefined && unseen.at <= gold);
     this.button.style.setProperty('--full', String(jarFill(gold)));
-    this.button.setAttribute('aria-label', t(`Marble jar, ${gold} gold marbles`, `Bocal à billes, ${gold} billes d’or`)
-      + (next ? t(`, next finish at ${next.at}`, `, prochaine finition à ${next.at}`) : ''));
+    this.button.setAttribute('aria-label', next
+      ? t(`Marble jar, ${gold} gold marbles, next finish at ${next.at}`, `Bocal à billes, ${gold} billes d’or, prochaine finition à ${next.at}`)
+      : t(`Marble jar, ${gold} of ${this.most} gold marbles`, `Bocal à billes, ${gold} billes d’or sur ${this.most}`));
   }
 
   private open(open: boolean): void {
@@ -115,9 +118,12 @@ export class MarbleJar {
     close.setAttribute('aria-label', t('Close', 'Fermer'));
     close.addEventListener('click', () => { this.open(false); this.button.focus(); });
     const goal = document.createElement('p'), far = document.createElement('b');
-    far.textContent = next ? `${this.gold} / ${next.at}` : String(this.gold);
+    // Past the last finish the line counts the campaign's own marbles: a marble before the number, never a thirteenth tile.
+    const all = !next && this.gold >= this.most;
+    far.textContent = next ? `${this.gold} / ${next.at}` : all ? `✓ ${this.gold}` : `${this.gold} / ${this.most}`;
+    far.classList.toggle('all', !next);
     goal.append(far);
-    goal.style.setProperty('--full', String(next ? this.gold / next.at : 1));
+    goal.style.setProperty('--full', String(this.gold / (next?.at ?? this.most)));
     const grid = document.createElement('div');
     grid.className = 'jar-trims';
     grid.append(...TRIMS.map((entry) => {
