@@ -297,13 +297,13 @@
       "La crête des vents"
     ],
     "creation": [
-      "The wind chimes",
-      "Les carillons du vent"
+      "The avalanche run",
+      "La descente de l’avalanche"
     ],
     "terrain": "#92a2a1",
     "roof": "#688594",
     "accent": "#f1d29b",
-    "kind": "bridge",
+    "kind": "ridge",
     "counter": {
       "stock": "timber",
       "stain": "#CFB0D6",
@@ -326,7 +326,7 @@
     "terrain": "#89949f",
     "roof": "#636d99",
     "accent": "#ffd78a",
-    "kind": "clock",
+    "kind": "observatory",
     "counter": {
       "stock": "slate",
       "stain": "#F0B47F",

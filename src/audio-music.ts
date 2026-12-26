@@ -43,6 +43,14 @@ const SCORES: Record<MusicTheme, Score> = {
     [[50, 57, 65, 69, 'lilt'], [53, 60, 69, 72, 'lilt'], [48, 55, 64, 67, 'steady'], [50, 57, 65, 62, 'hold']],
     [[55, 62, 70, 74, 'lilt'], [53, 60, 69, 65, 'steady'], [48, 55, 67, 72, 'lilt'], [45, 57, 64, 61, 'cadence']],
   ] },
+  ridge: { beat: .89, phrases: [
+    [[45, 52, 61, 64, 'lilt'], [42, 54, 61, 69, 'steady'], [38, 50, 62, 66, 'lilt'], [40, 52, 59, 68, 'hold']],
+    [[47, 54, 62, 74, 'lilt'], [49, 56, 64, 73, 'steady'], [50, 57, 66, 69, 'lilt'], [40, 56, 62, 71, 'cadence']],
+  ] },
+  observatory: { beat: 1.14, phrases: [
+    [[51, 58, 67, 74, 'hold'], [48, 55, 63, 70, 'hold'], [44, 56, 63, 67, 'steady'], [46, 56, 65, 72, 'hold']],
+    [[53, 60, 68, 75, 'hold'], [43, 58, 65, 70, 'steady'], [44, 55, 63, 72, 'hold'], [46, 58, 62, 68, 'cadence']],
+  ] },
 };
 
 const ENTRANCES: Record<Rhythm, readonly [inner: number, top: number, answer: number, echo: number]> = {

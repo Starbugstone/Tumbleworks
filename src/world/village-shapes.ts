@@ -98,4 +98,6 @@ export const VILLAGE_SHAPES: Readonly<
   "5": {},
   "6": {},
   "7": {},
+  "8": {},
+  "9": {},
 };

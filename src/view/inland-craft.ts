@@ -1,12 +1,14 @@
 import { Uint8BufferAttribute, Vector3 } from 'three';
 import { PaintedFaces } from './harbour-craft';
 import { ARTISAN_SURFACE } from './village-artisan';
+import { observatoryCraft } from './observatory-craft';
+import { ridgeCraft } from './ridge-craft';
 
 const stone = 0x766d60, plaster = 0xe5d3aa, oak = 0x835636, window = 0x34545a;
 const slate = 0x454c61, brick = 0x9d5139, cream = 0xe6dfbd;
 type Section = readonly [radius: number, height: number, paint: number];
 
-class WorkshopFaces extends PaintedFaces {
+export class WorkshopFaces extends PaintedFaces {
   movingStart = Infinity;
   private readonly curved: {start:number; end:number; x:number; y:number; z:number; rx:number; ry:number; rz:number}[]=[];
   /** Shape the coarse silhouette and shade each crown as continuous foliage. */
@@ -458,6 +460,7 @@ export const inlandCraft = {
   'dial-atelier':atelier, 'brick-watchshop':courtHouse.bind(null,'brick'), 'plaster-terrace':courtHouse.bind(null,'plaster'),
   'stone-croft':courtHouse.bind(null,'stone'), 'fell-cottage':bothy, sheepfold, 'bottle-kiln':furnace, 'annealing-shed':lehr,
   'glass-sorting-yard':sortingYard, 'civic-planter':civicPlanter,
+  ...ridgeCraft, ...observatoryCraft,
 };
 
 export function inlandGeometry(name:keyof typeof inlandCraft) {
