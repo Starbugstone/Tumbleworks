@@ -6,8 +6,15 @@ import type { Stage } from "../../src/engine/stage";
 import * as progress from "../../src/progress";
 import { VillageMachine } from "../../src/view/village-machine";
 import { WorldScene } from "../../src/view/world-scene";
-import { worldProgress } from "../../src/world/progression";
+import { worldProgress, type WorldLevel } from "../../src/world/progression";
+import { VILLAGE_SCENE_PLANS } from "../../src/world/village-plans";
 import { WORKSHOP_PROJECTS } from "../../src/world/workshop-projects";
+
+/** The registered campaign, extended with stand-in levels up to the last authored village: a plan is proved before its rounds are registered. */
+export const AUTHORED_CAMPAIGN: readonly WorldLevel[] = [
+  ...CAMPAIGN,
+  ...Array.from({ length: Math.max(0, VILLAGE_SCENE_PLANS.length * 30 - CAMPAIGN.length) }, (_, i) => ({ id: `unregistered-${i}`, kind: ["conveyor", "loop", "tube"][i % 3]! })),
+];
 
 /** Native route and envelopes from the normal construction, before unrelated coastal dressing. */
 export function cinematicMachine(chapter: number) {
@@ -43,7 +50,7 @@ export function cinematicMachine(chapter: number) {
 /** Actual production scene/earned additions; no WebGL renderer or physical certificate. */
 export function cinematicWorld(chapter: number, unbatched = false) {
   const ids = [
-    ...CAMPAIGN.map((l) => l.id),
+    ...AUTHORED_CAMPAIGN.map((l) => l.id),
     ...WORKSHOP_PROJECTS.map((p) => p.id),
   ];
   const complete = vi.spyOn(progress, "completedLevels").mockReturnValue(ids);
@@ -81,7 +88,7 @@ export function cinematicWorld(chapter: number, unbatched = false) {
   try {
     world = new WorldScene(stage, chapter, { motion: "cinematic" });
     world.update(
-      worldProgress(CAMPAIGN, new Set(ids)).chapters[chapter]!,
+      worldProgress(AUTHORED_CAMPAIGN, new Set(ids)).chapters[chapter]!,
       false,
     );
   } finally {

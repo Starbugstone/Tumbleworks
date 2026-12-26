@@ -6,7 +6,7 @@ import type { ScreenPoint } from '../engine/contracts';
 import type { WorldProgress } from '../world/progression';
 import { worldLayout, type ValleyLayout } from '../world/overview-layout';
 import { villageScenePlan } from '../world/village-plans';
-import { miniatureLand, paintIslandChart } from './island-miniature';
+import { miniatureLand, miniatureRun, paintIslandChart } from './island-miniature';
 import { bakeWorldGroup } from './world-bake';
 import { completedLevels } from '../progress';
 import { earnedProjects } from '../world/workshop-projects';
@@ -125,7 +125,7 @@ export class ValleyOverview {
       village.add(ground);
       for (const piece of source.overview) {
         const model = this.assets.model(piece.model, material);
-        model.position.fromArray(piece.position); model.rotation.y = piece.yaw; const landmark = ['harbour-beacon','mill','palm-house','civic-clock','bridge','bottle-kiln','salt-windpump','beehive-kiln'].includes(piece.model);
+        model.position.fromArray(piece.position); model.rotation.y = piece.yaw; const landmark = ['harbour-beacon','mill','palm-house','civic-clock','bridge','bottle-kiln','salt-windpump','beehive-kiln','weather-mast'].includes(piece.model);
         model.scale.setScalar(piece.scale * (landmark ? 1.93 : 1.26));
         if (piece.model !== 'boat') {
           const foot=seatMiniature(model,ground,material);if(foot)feet.push(foot);
@@ -145,6 +145,12 @@ export class ValleyOverview {
         const disc = new THREE.Mesh(signature, material);
         disc.position.set(wheel.anchor[0], wheel.anchor[1] + wheel.mechanism.radius - 0.4, wheel.anchor[2] - 0.65);
         village.add(disc);
+      } else if (source.overviewRun) {
+        const ordered = [...source.plan.stations].sort((a, b) => b.stop - a.stop);
+        const path = ordered.flatMap(station => 'points' in station.mechanism
+          ? station.mechanism.points.filter((_, i, all) => i % 8 === 0 || i === all.length - 1).map(point => point.position) : [station.anchor]);
+        signature = miniatureRun(path, 1.35);
+        village.add(new THREE.Mesh(signature, material));
       }
       for (const project of rewards.filter(project => project.chapter === chapter.index)) {
         const slot = source.rewards.find(slot => slot.project === project.id);

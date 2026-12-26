@@ -42,9 +42,10 @@ describe('the authored villages', () => {
   const report: Record<string, unknown> = {};
 
   it('registers one explicit plan per chapter and no fallback', () => {
-    expect(VILLAGE_SCENE_PLANS.map(scene => scene.chapter)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+    expect(VILLAGE_SCENE_PLANS.map(scene => scene.chapter)).toEqual(VILLAGE_SCENE_PLANS.map((_, chapter) => chapter));
     for (const scene of VILLAGE_SCENE_PLANS) expect(scene.plan.chapter).toBe(scene.chapter);
-    expect(() => villageScenePlan(8)).toThrow('no authored village plan');
+    expect(() => villageScenePlan(VILLAGE_SCENE_PLANS.length)).toThrow('no authored village plan');
+    // Eight track profiles exist; the snow chute shares the glassworks' steel section.
     expect(new Set(VILLAGE_SCENE_PLANS.map(scene => scene.plan.profile)).size).toBe(8);
   });
 

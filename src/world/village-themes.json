@@ -303,6 +303,10 @@
     "terrain": "#92a2a1",
     "roof": "#688594",
     "accent": "#f1d29b",
+    "backdropFocus": [
+      2,
+      6
+    ],
     "kind": "ridge",
     "counter": {
       "stock": "timber",

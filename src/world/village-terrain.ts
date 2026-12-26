@@ -17,6 +17,9 @@ export interface TerrainPalette {
   readonly cliff: number;
 }
 
+/** A surveyed point on a line of ground: world x, world z, height. */
+export type TerrainVec3 = readonly [number, number, number];
+
 export type TerrainFeature =
   /** Raise the ground to at least `height` inside the polygon, sloping back down over `skirt` outside it. */
   | { readonly kind: 'plateau'; readonly polygon: readonly TerrainVec2[]; readonly height: number; readonly skirt?: number }
@@ -26,6 +29,13 @@ export type TerrainFeature =
   | { readonly kind: 'mound'; readonly centre: TerrainVec2; readonly radii: TerrainVec2; readonly height: number }
   /** Lower the ground to at most `depth` inside the polygon, blending over `skirt` outside it. */
   | { readonly kind: 'cut'; readonly polygon: readonly TerrainVec2[]; readonly depth: number; readonly skirt?: number }
+  /**
+   * Raise a line of peaks. The ground falls from it at `grades[0]` to the right of the line's travel and
+   * `grades[1]` to the left; `gullies` scores each side with `depth`-deep runnels every `spacing` units.
+   */
+  | { readonly kind: 'crest'; readonly line: readonly TerrainVec3[]; readonly grades: TerrainVec2; readonly gullies?: { readonly spacing: number; readonly depth: number } }
+  /** Cut or fill a level shelf `width` wide along a line, meeting the slope again over `skirt`. */
+  | { readonly kind: 'bench'; readonly line: readonly TerrainVec3[]; readonly width: number; readonly skirt: number }
   /** Remove the land in the polygon; water at the spec's level shows through. */
   | { readonly kind: 'hole'; readonly polygon: readonly TerrainVec2[] }
   /** Paint the faces whose cell centre lies inside the polygon. */
@@ -42,6 +52,8 @@ export interface VillageTerrainSpec {
   readonly mergePaintedFlatLand?: boolean;
   /** Render-only: unpainted slopes carry their grade per vertex (`grade`), and the material draws rock along its contour. */
   readonly rockContour?: boolean;
+  /** Render-only: the wider-world miniature whitens ground above this height. */
+  readonly snowline?: number;
   /** Render-only lighting normals from the surveyed height field. */
   readonly smoothLandNormals?: boolean;
   /** Grid extent in world units, centred on the origin: width along x, depth along z. */
@@ -104,6 +116,25 @@ export function distanceToPolygon(polygon: readonly TerrainVec2[], x: number, z:
 
 const smooth = (t: number): number => { const u = Math.max(0, Math.min(1, t)); return u * u * (3 - 2 * u); };
 
+interface LinePass { distance: number; height: number; along: number; side: number }
+/** Nearest pass of a surveyed line: its height there, the distance walked, and -1 (left) to 1 (right) of travel. */
+function nearestOnLine(line: readonly TerrainVec3[], x: number, z: number): LinePass {
+  const best: LinePass = { distance: Infinity, height: 0, along: 0, side: 0 };
+  let walked = 0;
+  for (let i = 1; i < line.length; i++) {
+    const [ax, az, ay] = line[i - 1]!, [bx, bz, by] = line[i]!;
+    const dx = bx - ax, dz = bz - az, length = Math.hypot(dx, dz);
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (length * length)));
+    const distance = Math.hypot(x - ax - dx * t, z - az - dz * t);
+    if (distance < best.distance) {
+      best.distance = distance; best.height = ay + (by - ay) * t; best.along = walked + length * t;
+      best.side = distance > 1e-9 ? (dx * (z - az) - dz * (x - ax)) / (length * distance) : 0;
+    }
+    walked += length;
+  }
+  return best;
+}
+
 /** Pure evaluation of the authored height field at a world point, before gridding. */
 export function terrainFieldHeight(spec: VillageTerrainSpec, x: number, z: number): number {
   let height = spec.base;
@@ -141,6 +172,22 @@ export function terrainFieldHeight(spec: VillageTerrainSpec, x: number, z: numbe
           const distance = distanceToPolygon(feature.polygon, x, z);
           if (distance < skirt) height = Math.min(height, height + (feature.depth - height) * (1 - smooth(distance / skirt)));
         }
+        break;
+      }
+      case 'crest': {
+        const pass = nearestOnLine(feature.line, x, z);
+        const grade = feature.grades[1] + (feature.grades[0] - feature.grades[1]) * (pass.side + 1) / 2;
+        let peak = pass.height - grade * pass.distance;
+        if (feature.gullies) {
+          const phase = pass.along / feature.gullies.spacing, fold = 2 * Math.abs(phase - Math.floor(phase + .5));
+          peak -= feature.gullies.depth * (1 - fold) * Math.min(1, pass.distance / 2.5);
+        }
+        height = Math.max(height, peak);
+        break;
+      }
+      case 'bench': {
+        const pass = nearestOnLine(feature.line, x, z), beyond = pass.distance - feature.width / 2;
+        if (beyond < feature.skirt) height += (pass.height - height) * (1 - smooth(beyond / feature.skirt));
         break;
       }
       case 'hole': case 'paint': break;
@@ -182,19 +229,25 @@ function validate(spec: VillageTerrainSpec, cells: TerrainVec2): void {
   if (spec.skirtDepth <= 0) throw new Error('Terrain skirt depth must be positive');
   for (const feature of spec.features) {
     if ('polygon' in feature && feature.polygon.length < 3) throw new Error(`Terrain ${feature.kind} needs a polygon`);
+    if ('line' in feature && (feature.line.length < 2 || feature.line.some((point, i) => i > 0 && point[0] === feature.line[i - 1]![0] && point[1] === feature.line[i - 1]![1]))) throw new Error(`Terrain ${feature.kind} needs a line of distinct points`);
+    if (feature.kind === 'crest' && (!finite(...feature.grades) || Math.min(...feature.grades) <= 0)) throw new Error('Terrain crest grades must be positive');
+    if (feature.kind === 'bench' && (feature.width <= 0 || feature.skirt <= 0)) throw new Error('Terrain bench needs a positive width and skirt');
     if (feature.kind === 'mound' && (feature.radii[0] <= 0 || feature.radii[1] <= 0)) throw new Error('Terrain mound radii must be positive');
   }
 }
 
 /** Limit height sampling to the authored features that can affect a row, retaining their order. */
 export function terrainHeightRows(spec: VillageTerrainSpec): (z: number) => VillageTerrainSpec {
-  const zBand = (points: readonly TerrainVec2[], margin: number) => {
+  const zBand = (points: readonly (TerrainVec2 | TerrainVec3)[], margin: number) => {
     let min = Infinity, max = -Infinity;
     for (const point of points) { min = Math.min(min, point[1]); max = Math.max(max, point[1]); }
     return { min: min - margin, max: max + margin };
   };
   const bands = spec.features.map(feature => {
     if (feature.kind === 'mound') return { feature, min: feature.centre[1] - feature.radii[1], max: feature.centre[1] + feature.radii[1] };
+    // A crest falls away without a fixed reach, so every row reads it.
+    if (feature.kind === 'crest') return { feature, min: -Infinity, max: Infinity };
+    if (feature.kind === 'bench') return { feature, ...zBand(feature.line, feature.width / 2 + feature.skirt) };
     const margin = feature.kind === 'hole' ? spec.beachWidth ?? 0 : 'skirt' in feature ? feature.skirt ?? 0 : 0;
     return { feature, ...zBand(feature.polygon, Math.max(0, margin)) };
   });
