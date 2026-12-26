@@ -7,8 +7,8 @@ import { SWITCH_BOARDS } from '../../src/switch/boards';
 import { FORKS, type Program } from '../../src/switch/rules';
 import { openSwitch } from '../fixtures/switch-stage';
 
-beforeEach(() => SwitchRuntime.shown.clear());
-afterEach(() => { setLocale('en'); vi.unstubAllGlobals(); });
+beforeEach(() => { setLocale('en'); SwitchRuntime.shown.clear(); });
+afterEach(() => vi.unstubAllGlobals());
 
 const WAYS = ['L', 'l', 'r', 'R'] as const;
 const every = WAYS.flatMap((a) => WAYS.flatMap((b) => WAYS.flatMap((c) => WAYS.map((d): Program => [a, b, c, d]))));
