@@ -142,7 +142,7 @@ export function measure(view: RelayProbe, into: Rooms, where: () => string): voi
   const balls = drawn.map((id, i) => { mesh.getMatrixAt(i, matrix); return { id, at: new THREE.Vector3().setFromMatrixPosition(matrix), radius: matrix.getMaxScaleOnAxis() * RADIUS, seen: view.seen[id]! }; });
   if (mesh.count !== drawn.length) throw new Error(`${mesh.count} drawn, ${drawn.length} noted`);
   const moving: { part: Part; box: THREE.Box3; matrix: THREE.Matrix4 }[] = [];
-  for (const [part, many, split] of [['gate', view.gates, false], ['lid', view.lids, false], ['rail', view.rails, true]] as const) for (let i = 0; i < many.count; i++) {
+  for (const [part, many, split] of [['gate', view.gates, false], ['lid', view.lids, false], ['rail', view.rails, false]] as const) for (let i = 0; i < many.count; i++) {
     const at = new THREE.Matrix4();
     many.getMatrixAt(i, at);
     for (const box of shapes(many, split)) moving.push({ part, box, matrix: at });

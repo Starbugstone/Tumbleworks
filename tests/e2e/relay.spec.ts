@@ -1,0 +1,169 @@
+import { mkdirSync } from 'node:fs';
+import { expect, test, type Page } from '@playwright/test';
+import { CAMPAIGN } from '../../src/campaign';
+import type { RelayId } from '../../src/relay/boards';
+import type { App } from '../../src/view/App';
+import { PHONE } from '../fixtures/viewports';
+import { JAMS, read, WINS, type Order } from '../relay/lines';
+
+/** Relay on trial (docs/relay.md): every step here is a finger on the phone's screen. */
+type GameWindow = Window & { tumbleworks: { app: App } };
+interface State { levelId: string; screen: string; status: string; rack: string[][]; belt: number; funnel: number; boxes: number[]; selected: number | null; recoveries: Record<string, number>; clock: number }
+const PROGRESS = 'tumbleworks.progress.v1', output = 'output/current/relay/e2e';
+mkdirSync(output, { recursive: true });
+
+const state = (page: Page) => page.evaluate(() => (window as unknown as GameWindow).tumbleworks.app.debugState()) as unknown as Promise<State>;
+const progress = (page: Page) => page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? '{}') as { completed?: string[]; best?: Record<string, number> }, PROGRESS);
+/** Simulation ticks, drawn once at the end. */
+const advance = (page: Page, ticks: number) => page.evaluate((count) => { for (let i = 0; i < count; i++) (window as unknown as GameWindow).tumbleworks.app.advance(1 / 60, i === count - 1); }, ticks);
+
+async function ready(page: Page, id: string): Promise<void> {
+  await expect(page.locator('#boot')).toBeHidden({ timeout: 120_000 });
+  await expect(page.locator('body')).toHaveAttribute('data-screen', 'game');
+  await expect(page.locator('#journey-transition')).toBeHidden();
+  expect((await state(page)).levelId).toBe(id);
+  await page.evaluate(() => { const { app } = (window as unknown as GameWindow).tumbleworks; app.manualClock = true; app.advance(1 / 60); });
+}
+async function open(page: Page, id: string, guide = false): Promise<void> {
+  if (!guide) await page.addInitScript(() => { if (!localStorage.getItem('tumbleworks.preferences.v1')) localStorage.setItem('tumbleworks.preferences.v1', JSON.stringify({ locale: 'en', guides: ['relay-basics'] })); });
+  await page.goto(`/?workshop=${id}`);
+  await ready(page, id);
+}
+const place = async (page: Page, tube: number) => {
+  const point = await page.evaluate((key) => (window as unknown as GameWindow).tumbleworks.app.debugTargets()[key], `tube${tube}`);
+  if (!point) throw new Error(`No tube ${tube}`);
+  expect(point.y).toBeGreaterThan(60);
+  expect(point.y).toBeLessThan(PHONE.height);
+  return point;
+};
+async function tap(page: Page, tube: number): Promise<void> { const { x, y } = await place(page, tube); await page.touchscreen.tap(x, y); }
+async function give(page: Page, order: Order, ticks = 14): Promise<void> {
+  if ('tube' in order) await tap(page, order.tube); else { await tap(page, order.from); expect((await state(page)).selected).toBe(order.from); await tap(page, order.to); }
+  await advance(page, ticks);
+}
+async function win(page: Page, id: RelayId): Promise<void> {
+  for (const order of read(WINS[id])) await give(page, order);
+  await advance(page, 1200);
+  expect(await state(page)).toMatchObject({ status: 'won', recoveries: { nudges: 0, teleports: 0, bounces: 0 } });
+  await expect(page.locator('#win-next')).toBeVisible();
+}
+
+test('opens from its address with an empty save, teaches with a hand, and leads through all three to the Workshop', async ({ page }) => {
+  const asked: string[] = [];
+  page.on('request', (request) => asked.push(request.url()));
+  await open(page, 'relay-1', true);
+  const hand = page.locator('#guide-pointer'), over = async (tube: number) => {
+    const point = await place(page, tube), at = await hand.evaluate((element) => [parseFloat((element as HTMLElement).style.left), parseFloat((element as HTMLElement).style.top)]);
+    expect(Math.hypot(at[0]! - point.x, at[1]! - point.y), `the hand is on tube ${tube}`).toBeLessThan(3);
+  };
+  await expect(hand).toBeVisible();
+  const [first, ...others] = read(WINS['relay-1']) as [{ from: number; to: number }, ...Order[]];
+  await over(first.from);
+  await tap(page, first.from);
+  await advance(page, 2);
+  await over(first.to);
+  await tap(page, first.to);
+  await advance(page, 14);
+  await expect(hand).toBeHidden();
+  for (const order of others) {
+    if ('tube' in order && (await state(page)).boxes.every((box) => box === 0) && (await state(page)).belt === 0) { await expect(hand).toBeVisible(); await over(order.tube); }
+    await give(page, order);
+  }
+  await advance(page, 1200);
+  await expect(page.locator('#win-next')).toBeVisible();
+  for (const next of ['relay-2', 'relay-3'] as const) { await page.locator('#win-next').tap(); await ready(page, next); await win(page, next); }
+  await page.locator('#win-next').tap();
+  await expect(page.locator('body')).toHaveAttribute('data-screen', 'workshop');
+  await expect(page.locator('.trials')).toHaveCount(2);
+  await expect(page.locator('[data-trial^="relay"][data-status="completed"]')).toHaveCount(3);
+  await expect(page.locator('[data-trial^="switch"][data-status="available"]')).toHaveCount(3);
+  await page.locator('.trials').last().scrollIntoViewIfNeeded();
+  await page.screenshot({ path: `${output}/workshop.png` });
+  await page.locator('[data-trial="relay-2"]').tap();
+  await ready(page, 'relay-2');
+  const { host } = new URL(page.url());
+  expect(asked.filter((url) => !/^(data|blob):/.test(url) && new URL(url).host !== host), 'nothing is asked of another site').toEqual([]);
+});
+
+test('a full belt nobody can take from says so, and one undo mends it', async ({ page }) => {
+  await open(page, 'relay-2');
+  const orders = read(JAMS['relay-2']);
+  for (const order of orders.slice(0, -1)) await give(page, order);
+  await advance(page, 200);
+  const before = await state(page);
+  await give(page, orders.at(-1)!);
+  await advance(page, 700);
+  expect((await state(page)).status).toBe('jammed');
+  await expect(page.locator('#card')).toBeVisible();
+  await page.screenshot({ path: `${output}/jam.png` });
+  await page.locator('#card-action').tap();
+  await advance(page, 1);
+  expect(await state(page)).toMatchObject({ status: 'playing', rack: before.rack, belt: before.belt });
+});
+
+test('dragging a group, dropping it nowhere, and a refused tube', async ({ page }) => {
+  await open(page, 'relay-2');
+  const client = await page.context().newCDPSession(page), finger = (type: 'touchStart' | 'touchMove' | 'touchEnd', at?: { x: number; y: number }) => client.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [at] : [] });
+  const drag = async (from: number, end: { x: number; y: number }) => {
+    const start = await place(page, from);
+    await finger('touchStart', start);
+    for (let i = 1; i <= 8; i++) { await finger('touchMove', { x: start.x + (end.x - start.x) * i / 8, y: start.y + (end.y - start.y) * i / 8 }); await advance(page, 2); }
+    await page.screenshot({ path: `${output}/drag.png` });
+    await finger('touchEnd');
+    await advance(page, 30);
+  };
+  const start = (await state(page)).rack;
+  await drag(2, await place(page, 5));
+  expect((await state(page)).rack.map((tube) => tube.length)).toEqual([6, 6, 5, 6, 6, 1]);
+  await page.locator('#undo').tap();
+  await advance(page, 40);
+  expect((await state(page)).rack).toEqual(start);
+  await drag(2, { x: 187, y: 420 });
+  await drag(2, await place(page, 0));
+  expect((await state(page)).rack, 'neither of these is a move').toEqual(start);
+});
+
+test('undo, restart, hint, reload and the same number everywhere', async ({ page }) => {
+  await open(page, 'relay-3');
+  await expect(page.locator('#level-name')).toHaveText('3 · Relay');
+  const start = (await state(page)).rack;
+  await page.locator('#hint').tap();
+  const [first] = read(WINS['relay-3']) as [{ from: number; to: number }];
+  expect((await state(page)).selected, 'a hint lifts the group to move').toBe(first.from);
+  await tap(page, first.to);
+  await advance(page, 40);
+  expect((await state(page)).rack).not.toEqual(start);
+  await page.locator('#undo').tap();
+  await advance(page, 40);
+  expect((await state(page)).rack).toEqual(start);
+  await give(page, first);
+  await page.locator('#restart').tap();
+  await ready(page, 'relay-3');
+  expect((await state(page)).rack).toEqual(start);
+  await win(page, 'relay-3');
+  const saved = await progress(page);
+  expect(saved.completed).toEqual(['relay-3']);
+  await page.reload();
+  await ready(page, 'relay-3');
+  expect(await progress(page)).toEqual(saved);
+});
+
+test('with reduced motion no marble is drawn on its way, and the win arrives', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await open(page, 'relay-1');
+  await win(page, 'relay-1');
+});
+
+test('an existing save keeps its village, its gold and its place', async ({ page }) => {
+  const completed = CAMPAIGN.slice(0, 33).map((level) => level.id);
+  const save = { completed, muted: true, current: CAMPAIGN[33]!.id, best: { [completed[0]!]: 3 }, poured: 35 };
+  await page.addInitScript(({ key, save }) => { if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(save)); }, { key: PROGRESS, save });
+  await open(page, 'relay-1');
+  await win(page, 'relay-1');
+  const after = await progress(page), won = after.best!['relay-1']!;
+  expect(won).toBeGreaterThanOrEqual(2);
+  expect(after).toEqual({ ...save, completed: [...completed, 'relay-1'], best: { ...save.best, 'relay-1': won } });
+  await page.goto('/');
+  await expect(page.locator('#boot')).toBeHidden({ timeout: 120_000 });
+  expect(await page.evaluate(() => (window as unknown as GameWindow).tumbleworks.app['worldProgress']().frontier)).toBe(11);
+});

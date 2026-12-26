@@ -31,7 +31,7 @@ export function sweep({ id, line, pace, reduced = false, meddle = 'none', every 
   const wait = (ticks: number): void => { for (let i = 0; i < ticks; i++) tick(); };
   const give = (order: Order): boolean => {
     const before = game.actions.length;
-    if ('tube' in order) runtime.activate(`tube${order.tube}`); else { if ((runtime as unknown as { selected: number | null }).selected !== order.from) runtime.activate(`tube${order.from}`); look(); runtime.activate(`tube${order.to}`); }
+    if ('tube' in order) runtime.activate(`tube${order.tube}`); else { const { selected } = runtime as unknown as { selected: number | null }; if (selected !== null && selected !== order.from) runtime.activate(`tube${selected}`); if (selected !== order.from) runtime.activate(`tube${order.from}`); look(); runtime.activate(`tube${order.to}`); }
     look();
     return game.actions.length > before;
   };

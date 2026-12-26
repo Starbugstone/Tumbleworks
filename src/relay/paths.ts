@@ -47,6 +47,13 @@ export class Way {
     this.at.push(dense.at(-1)!.point);
   }
 
+  /** How far along it is the place nearest to a point. */
+  nearest(point: Point): number {
+    let best = Infinity, at = 0;
+    this.at.forEach((each, index) => { const far = hypot(each.x - point.x, each.y - point.y, each.z - point.z); if (far < best) { best = far; at = index; } });
+    return Math.min(at * GRAIN, this.length);
+  }
+
   /** Before its start and past its end a way goes straight on. */
   point(distance: number, into: Point): Point {
     const place = Math.max(0, Math.min(this.at.length - 2, Math.floor(distance / GRAIN)));
@@ -74,13 +81,19 @@ export function acrossWay(from: number, to: number): Way {
 /** From the lowest place of a tube out of its mouth to where flights begin: the way into the player's hand. */
 export const outWay = (tube: number): Way => out[tube] ??= new Way([seat(tube, 0), rackPoint(tubeX(tube), PASS.along, 0), rackPoint(tubeX(tube), PASS.along, PASS.out)], ACROSS);
 
+/** From the player's hand into a tube. Its last stretch, from in front of the mouth, is that of every way there. */
+export const handWay = (chain: readonly Point[], to: number): Way =>
+  new Way([...chain, rackPoint(tubeX(to), PASS.along, PASS.out), rackPoint(tubeX(to), PASS.along, 0), seat(to, 0)], ACROSS);
+/** File length from this far in front of a mouth, clear of every flight, down to the tube's lowest place. */
+export const FRONT_OF_MOUTH = PASS.along - FIRST + (PASS.out + 1.15) / ACROSS.drawnOut;
+
 /** From the top place of a tube down through its gate, along the gutter and over the dish, where physics takes over. */
 export function downWay(tube: number): Way {
   const x = tubeX(tube), side = Math.sign(x), end = side * GUTTER.end;
   const far = Math.abs(x) - GUTTER.end > 0.5;
   return down[tube] ??= new Way([
     seat(tube, TOP_SLOT), rackPoint(x, 0.05, 0),
-    ...(far ? [{ x, y: gutterY(x), z: GUTTER.z }, { x: end, y: GUTTER.y, z: GUTTER.z }] : [{ x: (x + end) / 2, y: GUTTER.y + 0.02, z: GUTTER.z - 0.08 }]),
+    ...(far ? [{ x, y: gutterY(x), z: GUTTER.z }, { x: end, y: GUTTER.y, z: GUTTER.z }] : [{ x: (x + end) / 2, y: GUTTER.y + 0.02, z: GUTTER.z - 0.05 }]),
     { x: end, y: GUTTER.y - 0.02, z: -1.86 }, { x: end, y: SPOUT.y, z: SPOUT.z },
   ], DOWN, 1);
 }

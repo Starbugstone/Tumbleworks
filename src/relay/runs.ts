@@ -57,13 +57,8 @@ export function runPoint(run: Run, place: number, time: number, into: Point, lea
   const far = gone(run, time);
   return wayOf(run).point(run.head - place * STEP + far + (lead ? lead * Math.max(0, 1 - far / giveUp(lead)) : 0), into);
 }
-/** The moment a marble of a file that is on its way has come within this distance of the end of the way itself. */
-export function reaches(run: Run, place: number, distance: number): number {
-  const goal = wayOf(run).length - distance - run.head + place * STEP;
-  let time = run.start;
-  while (time < run.start + run.ticks && gone(run, time) < goal) time += 0.25;
-  return time;
-}
+/** File length the leader still has to go to the end of the way itself, not of its own run. */
+export const leftToGo = (run: Run, time: number): number => wayOf(run).length - run.head - gone(run, time);
 /** The first tick at which this marble has come to the end of its way. */
 export function arrives(run: Run, place: number): number {
   if (run.kind === 'across') return run.start + run.ticks;

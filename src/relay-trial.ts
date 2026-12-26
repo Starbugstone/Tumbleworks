@@ -3,7 +3,6 @@ import { GAME_NAMES } from './gameplays/names';
 import { RelayRuntime } from './gameplays/relay';
 import { t } from './i18n';
 import { RELAY_BOARDS, type RelayId } from './relay/boards';
-import { trialCards } from './trials';
 
 const TITLES: Readonly<Record<RelayId, readonly [english: string, french: string]>> = {
   'relay-1': ['First crates', 'Premières caisses'],
@@ -11,8 +10,8 @@ const TITLES: Readonly<Record<RelayId, readonly [english: string, french: string
   'relay-3': ['Three waiting', 'Trois en attente'],
 };
 
-/** Relay, on trial (docs/relay.md). Only testers download this file: main.ts asks for it. */
-export const TRIALS = trialCards(GAME_NAMES.relay, RELAY_BOARDS.map((board): GameLevel => ({
+/** Relay, on trial (docs/relay.md). Only testers download this file: main.ts asks for it, and it takes nothing from the other trial. */
+export const LEVELS = RELAY_BOARDS.map((board): GameLevel => ({
   id: board.id, kind: 'relay', name: GAME_NAMES.relay, difficulty: 'Thinking ahead', target: board.target,
   get title() { return t(...TITLES[board.id]); },
   get instructions() {
@@ -20,4 +19,4 @@ export const TRIALS = trialCards(GAME_NAMES.relay, RELAY_BOARDS.map((board): Gam
       'Remplissez un tube d’une seule couleur : il se ferme et devient une caisse. Touchez une caisse pour la vider. Gardez-la fermée tant qu’aucune boîte ne demande sa couleur.');
   },
   create: (services) => new RelayRuntime(board, services),
-})));
+}));

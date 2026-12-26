@@ -13,23 +13,24 @@ import type { Stage } from '../engine/stage';
 import { RACEWAY } from '../machine/layout';
 import type { MarbleDelivery, Pose } from '../machine/machine';
 import { CHAIN_SECONDS } from '../rewards/combo';
-import { HEAD, LID, RADIUS, rackPoint, STEP, TRACK, TUBE, TUBES, tubeX, type Point } from '../relay/layout';
+import { FIRST, HEAD, LID, RADIUS, rackPoint, STEP, TRACK, TUBE, TUBES, tubeX, type Point } from '../relay/layout';
 import type { RelayEvent, RelayMachine } from '../relay/machine';
 import { gateOpen } from '../relay/runs';
+import { CAPACITY } from '../relay/rules';
 import type { Color } from '../sim/types';
 import { ARCADE, ArcadeYard } from './arcade';
-import { COLORS, containerHex, decal } from './art';
+import { COLORS, containerHex, containerSymbolTexture, decal } from './art';
 import { BeltSurface } from './belt-surface';
 import { beltWarmth } from './funnel-feel';
 import { RelayBoxes } from './relay-boxes';
 import { HAND, RelayMarbles } from './relay-marbles';
-import { beltRim, chuteGlass, dishFrame, dishGlass, GATE_TRAVEL, gateGeometry, HULL, jamRing, lidGeometry, RACK, RAIL, railGeometry, relayBody, tubeGlass } from './relay-parts';
+import { beltRim, chuteGlass, dishFrame, dishGlass, GATE_TRAVEL, gateGeometry, HULL, jamRing, lidGeometry, RACK, RAIL, railGeometry, relayBody, SLOT_MARK, tubeGlass } from './relay-parts';
 
 /** The camera looks almost straight at the rack, and down at the belt and the boxes. */
 const VIEW = new THREE.Vector3(0, Math.sin(0.83), Math.cos(0.83));
 /** From the left and well in front, so the cheeks lay no shadow on the boxes beside them. */
 const LIGHT = new THREE.Vector3(-0.3, 1, 0.62);
-const COOL = new THREE.Color(ARCADE.rim), WARM = new THREE.Color(0xd2452a);
+const GOLD = new THREE.Color(ARCADE.gold), COOL = new THREE.Color(ARCADE.rim), WARM = new THREE.Color(0xd2452a);
 /** Distance in one tick above which a marble leaves a trail: quicker than the belt. */
 const TRAIL = 0.14;
 const shiny = (color: number, painted = false): THREE.MeshStandardMaterial => candy(new THREE.MeshStandardMaterial({ color, roughness: 0.14, metalness: 0, envMapIntensity: 1.5, vertexColors: painted }));
@@ -41,8 +42,8 @@ interface Seen { readonly before: Pose; readonly now: Pose; readonly release: Po
 export function hop(from: Point3, to: Point3, t: number, into: THREE.Vector3): THREE.Vector3 {
   const u = 1 - t, a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, d = t * t * t;
   return into.set(
-    a * from.x + b * (from.x - 0.24) + c * mix(from.x, to.x, 0.9) + d * to.x,
-    a * from.y + b * (from.y + 1.25) + c * (from.y + 1.3) + d * to.y,
+    a * from.x + b * (from.x - 0.24) + c * to.x + d * to.x,
+    a * from.y + b * (from.y + 1.25) + c * (from.y + 1.5) + d * to.y,
     a * from.z + b * (from.z + 0.02) + c * (to.z - 0.02) + d * to.z);
 }
 
@@ -67,6 +68,8 @@ export class RelayScene {
   private readonly rails: THREE.InstancedMesh;
   private readonly gates: THREE.InstancedMesh;
   private readonly marks: THREE.Mesh[];
+  /** One pattern for every marble in the rack, beside its place. */
+  private readonly slots: { readonly color: Color; readonly mesh: THREE.InstancedMesh }[];
   private readonly prints = new Map<Color, THREE.MeshBasicMaterial>();
   private readonly spare: { dispose(): void }[] = [];
   private readonly shake = new Shake();
@@ -128,8 +131,7 @@ export class RelayScene {
     };
     this.lids = instanced(lidGeometry(), plastic);
     this.rails = instanced(railGeometry(), plastic);
-    this.gates = instanced(gateGeometry(), shiny(ARCADE.gold, true));
-    for (let tube = 0; tube < TUBES; tube++) this.gates.setColorAt(tube, this.tint.setHex(0xffffff));
+    this.gates = instanced(gateGeometry(), plastic);
     this.lidBefore = game.def.tubes.map(() => 0);
     this.lidColor = game.def.tubes.map(() => null);
     // Every pattern is built and compiled before the first frame, though no tube is closed yet.
@@ -140,6 +142,15 @@ export class RelayScene {
       mark.visible = false;
       this.scene.add(mark);
       return mark;
+    });
+    const plane = new THREE.PlaneGeometry(SLOT_MARK.size, SLOT_MARK.size);
+    this.slots = game.colors.map((color) => {
+      const mesh = new THREE.InstancedMesh(plane, new THREE.MeshBasicMaterial({ map: containerSymbolTexture(color, true), transparent: true, depthWrite: false, toneMapped: false }), TUBES * CAPACITY);
+      mesh.frustumCulled = false;
+      mesh.renderOrder = 2;
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      this.scene.add(mesh);
+      return { color, mesh };
     });
     this.boxes = new RelayBoxes(this.scene, game.machine, plastic, lights, this.prints, this.reducedMotion);
 
@@ -248,6 +259,7 @@ export class RelayScene {
     this.yard.step(Math.max(0, seconds));
     this.boxes.render(alpha);
     this.drawCrates(time, alpha);
+    this.drawSlots();
     this.seen.forEach((seen, id) => { this.drawMarble(seen, id, time, alpha); });
     this.crowd.commit();
     this.belt.setTravel(mix(this.travelBefore, this.travel, alpha));
@@ -265,7 +277,12 @@ export class RelayScene {
     if (seen.flown > 0) {
       const box = this.boxes.cargo(seen.dock, seen.box, seen.slot, to);
       if (!box) return;
-      if (flown < 1 && seen.flownBefore < 1) { hop(seen.release, to, flown, at); crowd.set(id, at.x, at.y, at.z, 0, 0, 0, 1); return; }
+      if (flown < 1 && seen.flownBefore < 1) {
+        // A box still on its way to the dock is smaller, and so is a marble by the time it is in there.
+        hop(seen.release, to, flown, at);
+        crowd.set(id, at.x, at.y, at.z, 0, 0, 0, 1, mix(1, box.size, Math.max(0, flown * 2 - 1)));
+        return;
+      }
       // It lands flat and wide in its pocket and is round again at once.
       const flat = this.reducedMotion || seen.age > 0.14 ? 0 : 0.2 * (1 - seen.age / 0.14);
       crowd.set(id, to.x, to.y - flat * RADIUS * 0.6, to.z, 0, 0, 0, 1, box.size * (1 + flat * 0.3), box.tall * (1 - flat));
@@ -282,6 +299,7 @@ export class RelayScene {
       const open = this.reducedMotion ? 0 : Math.max(0, ...game.runs.map((run) => (run.kind === 'down' && run.from === tube ? gateOpen(run, time) : 0)));
       gates.setMatrixAt(tube, matrix.makeTranslation(x, 0, -GATE_TRAVEL * open).premultiply(RACK));
       const mark = this.marks[tube]!, color = this.lidColor[tube];
+      gates.setColorAt(tube, shut && color ? tint.setHex(containerHex(color)).lerp(GOLD, 1 - shut) : GOLD);
       mark.visible = shut > 0;
       if (!shut || !color) continue;
       const lift = LID.travel * (1 - shut) ** 2;
@@ -291,11 +309,19 @@ export class RelayScene {
       rails.setColorAt(rails.count, tint);
       rails.setMatrixAt(rails.count++, matrix.makeScale(1, (RAIL.top - RAIL.foot) * shut, 1).setPosition(x, RAIL.foot, 0).premultiply(RACK));
       mark.material = this.prints.get(color)!;
-      const face = rackPoint(x, LID.bottom + LID.height / 2 + lift, LID.front + 0.006);
+      const face = rackPoint(x + (LID.left + LID.right) / 2, LID.bottom + LID.height / 2 + lift, LID.front + 0.006);
       mark.position.set(face.x, face.y, face.z);
     }
     gates.instanceMatrix.needsUpdate = lids.instanceMatrix.needsUpdate = rails.instanceMatrix.needsUpdate = true;
-    lids.instanceColor!.needsUpdate = rails.instanceColor!.needsUpdate = true;
+    gates.instanceColor!.needsUpdate = lids.instanceColor!.needsUpdate = rails.instanceColor!.needsUpdate = true;
+  }
+  private drawSlots(): void {
+    const { game, matrix } = this;
+    for (const { color, mesh } of this.slots) {
+      mesh.count = 0;
+      game.rack.tubes.forEach((held, tube) => { if (!game.closed(tube)) held.forEach((each, slot) => { if (each === color) mesh.setMatrixAt(mesh.count++, matrix.makeTranslation(tubeX(tube) + SLOT_MARK.x, FIRST + slot * STEP, SLOT_MARK.out).premultiply(RACK)); }); });
+      mesh.instanceMatrix.needsUpdate = true;
+    }
   }
   /** Call before the machine's next tick: lids are drawn between the last two. */
   aboutToStep(): void { this.game.def.tubes.forEach((_, tube) => { this.lidBefore[tube] = this.game.lid(tube); }); }
@@ -315,14 +341,14 @@ export class RelayScene {
   }
   /** Where the hand holds marbles for a finger here. */
   hand(point: ScreenPoint): Point {
-    const at = this.rack(point.x, point.y, HAND.out), reach = tubeX(TUBES - 1) + 0.25;
-    return rackPoint(Math.max(-reach, Math.min(reach, at.x)), Math.max(2.4, Math.min(5.7, at.along + HAND.above)), HAND.out);
+    const at = this.rack(point.x, point.y, HAND.out);
+    return rackPoint(Math.max(tubeX(0) - 0.25, Math.min(tubeX(TUBES - 1) + 0.25, at.x)), Math.max(2.4, Math.min(4.2, at.along + HAND.above)), HAND.out);
   }
   screen(point: Point3): ScreenPoint {
     const rect = this.stage.rect, at = new THREE.Vector3(point.x, point.y, point.z).project(this.camera);
     return { x: rect.left + (at.x + 1) / 2 * rect.width, y: rect.top + (1 - at.y) / 2 * rect.height };
   }
-  targets(): ScreenPoint[] { return this.game.def.tubes.map((_, tube) => this.screen(rackPoint(tubeX(tube), 2.05, 0.2))); }
+  targets(): ScreenPoint[] { return this.game.def.tubes.map((_, tube) => this.screen(rackPoint(tubeX(tube) + TUBE.aside / 2, 2.05, 0.2))); }
 
   // ---- The end ----
 
@@ -359,6 +385,7 @@ export class RelayScene {
     this.yard.dispose();
     this.boxes.dispose();
     for (const mesh of [this.lids, this.rails, this.gates]) mesh.dispose();
+    for (const { mesh } of this.slots) { const { map } = mesh.material as THREE.MeshBasicMaterial; map?.dispose(); mesh.dispose(); }
     this.stage.disposeScene(this.scene);
     for (const material of this.prints.values()) { material.map?.dispose(); material.dispose(); }
     for (const each of this.spare) each.dispose();

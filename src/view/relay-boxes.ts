@@ -11,12 +11,12 @@ import { APRON, BOX_FILL_ORDER, BOX_SEAT_Y, boxApron, boxShell } from './box-mou
 import { boxLeap, LEAP_SECONDS, type Leap } from './funnel-feel';
 
 /** The next box waits this part of its way while the finished one jumps clear. */
-const HOLD = 0.3;
+const HOLD = 0.5;
 /** Ticks a waiting box takes to step up to the place in front of it. */
 const STEP_UP = 11;
 const SHAKE = 0.24;
-/** It jumps further toward the player than in Funnel Sort: the next marbles come over its back while it is still in the air. */
-const FORWARD = 1.75;
+/** A finished box jumps out over the front, not over its queue: the next box and its first marbles come from there while it is still in the air. */
+const FORWARD = 1.75, ASIDE = [0.35, 0.75] as const;
 const ease = (t: number): number => { const u = Math.max(0, Math.min(1, t)); return u * u * (3 - 2 * u); };
 
 interface Box { readonly dock: number; readonly index: number; readonly color: Color; readonly group: THREE.Group; readonly badge: THREE.Mesh; readonly press: Spring;
@@ -73,11 +73,11 @@ export class RelayBoxes {
       box.alongBefore = jump ? along : box.along; box.along = along;
       const coming = this.boxes.find((other, k) => other.dock === box.dock && read[k]!.docked && other.along < 0.6);
       box.rankBefore = jump ? ahead : box.rank;
-      box.rank = jump || this.still ? ahead : coming ? box.rank : Math.max(ahead, box.rank - 1 / STEP_UP);
+      box.rank = jump ? ahead : coming ? box.rank : this.still ? ahead : Math.max(ahead, box.rank - 1 / STEP_UP);
       box.fill = state.fill;
       if (state.departure !== null && box.leap < 0 && !this.still) box.leap = 0;
       else if (box.leap >= 0) box.leap += FIXED_SECONDS;
-      if (jump) { box.leap = -1; box.press.reset(); box.shaken = SHAKE; }
+      if (jump) { box.leap = this.still || state.departure === null ? -1 : state.departure * BOX.leaveSeconds; box.press.reset(); box.shaken = SHAKE; }
       box.shown = box.leap >= 0 ? box.leap < LEAP_SECONDS : state.visible && (state.departure === null || !this.still);
       box.press.step(FIXED_SECONDS);
       box.shaken = Math.min(SHAKE, box.shaken + FIXED_SECONDS);
@@ -136,7 +136,7 @@ export class RelayBoxes {
       if (bow > 0 && bow < 1) group.position.y += 0.5 * Math.sin(Math.PI * bow);
       if (box.leap >= 0) {
         const leap = boxLeap(Math.max(0, box.leap - FIXED_SECONDS + alpha * FIXED_SECONDS), box.gain, Math.sign(dock.x), false, this.leaping);
-        group.position.set(dock.x + leap.x, dock.y + leap.y, dock.z + leap.z * FORWARD);
+        group.position.set(dock.x + leap.x * ASIDE[box.index % 2]!, dock.y + leap.y, dock.z + leap.z * FORWARD);
         group.scale.set(leap.size * (1 + 0.1 * leap.squash), leap.size * (1 - 0.3 * leap.squash), leap.size * (1 + 0.1 * leap.squash));
         group.rotation.set(leap.tilt, leap.spin, 0);
       }

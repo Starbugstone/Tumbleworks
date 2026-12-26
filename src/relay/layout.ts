@@ -13,13 +13,14 @@ const LEAN = Math.SQRT1_2;
 
 /** Heights along a tube, from its gate at 0. Two marbles in a tube stand this far apart. */
 export const STEP = 0.65, FIRST = RADIUS + 0.01;
-export const TUBE = { pitch: 1.4, bore: 0.4, wall: 0.06, mouth: 4.0, gateDepth: 0.12, sill: -0.16 } as const;
-/** The lid slides down out of the head of the rack and plugs the mouth. Marbles come and go below the head. */
-export const LID = { bottom: 4.03, height: 0.7, half: 0.52, back: -0.36, front: 0.38, travel: 0.78 } as const;
+export const TUBE = { pitch: 1.36, aside: 0.225, bore: 0.4, wall: 0.06, mouth: 4.0, gateDepth: 0.12, sill: -0.16 } as const;
+/** The lid slides down out of the head of the rack and plugs the mouth. It is as wide as the tube and its patterns. Marbles come and go below the head. */
+export const LID = { bottom: 4.03, height: 0.7, left: -0.45, right: 0.87, back: -0.36, front: 0.38, travel: 0.78 } as const;
 export const HEAD = { bottom: 4.8, top: 5.62, front: 0.46 } as const;
 /** Where the rack's centre line would pass its gate: every tube stands on this line. */
 const FOOT = { y: 4.85, z: -2.695 } as const;
-export const tubeX = (tube: number): number => (tube - (TUBES - 1) / 2) * TUBE.pitch;
+/** A tube stands left of the middle of its column: the pattern of each of its marbles is beside it on the right. */
+export const tubeX = (tube: number): number => (tube - (TUBES - 1) / 2) * TUBE.pitch - TUBE.aside;
 /** A point of the rack: up along the tubes, and out of it toward the player. */
 export const rackPoint = (x: number, along: number, out: number): Point => ({ x, y: FOOT.y + (along + out) * LEAN, z: FOOT.z + (out - along) * LEAN });
 
