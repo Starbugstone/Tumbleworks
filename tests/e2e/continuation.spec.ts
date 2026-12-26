@@ -3,7 +3,7 @@ import { CAMPAIGN } from '../../src/campaign';
 import { TUBE_BOARDS } from '../../src/puzzles/levels';
 import type { App } from '../../src/view/App';
 import { worldProgress } from '../../src/world/progression';
-import old from '../fixtures/save-240-levels.json';
+import old from '../fixtures/save-240-levels.json' with { type: 'json' };
 import { FUNNEL_WITNESSES } from '../witnesses';
 
 type GameWindow = Window & { tumbleworks: { app: App } };

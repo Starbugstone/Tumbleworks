@@ -185,7 +185,7 @@ export class App {
       sfx.unlock();
       if (demoEntry) returnToDemoMenu();
       else if (this.source === 'workshop' && this.screen === 'game') this.showWorkshop();
-      else this.showMap(this.menuStop()?.chapter, this.unbuilt !== null, true);
+      else this.showMap(this.menuStop()?.chapter, this.unbuilt !== null, !this.activeStop?.alone);
     });
     button('menu-close').addEventListener('click', () => this.showLevels(false));
     element('levels-backdrop').addEventListener('click', () => this.showLevels(false));
@@ -788,7 +788,9 @@ export class App {
       const next = this.nextRoundLevel();
       if (next !== null) { this.loadBoard(next); return; }
       const built = this.unbuilt;
-      this.showMap(Math.floor(this.boardIndex / CHAPTER_LEVELS), true, true, true);
+      // A replay for gold comes back to its own island, whatever film another one still holds.
+      const earning = !this.activeStop?.alone;
+      this.showMap(Math.floor(this.boardIndex / CHAPTER_LEVELS), earning, earning, true);
       // An island's last stop leads to its film instead.
       if (built !== null && this.world.mode === 'map') this.breaks?.built(built);
     }

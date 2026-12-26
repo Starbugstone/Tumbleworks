@@ -3,6 +3,10 @@ import { CAMPAIGN, PLAY_ORDER } from '../../src/campaign';
 import { BOARDS } from '../../src/sim/boards';
 import { LOOP_BOARDS } from '../../src/loop/boards';
 import { TUBE_BOARDS } from '../../src/puzzles/levels';
+import { FUNNEL_VARIETY_BOARDS } from '../../src/sim/variety-boards';
+import { LOOP_VARIETY_BOARDS } from '../../src/loop/variety-boards';
+import { TUBE_VARIETY_BOARDS } from '../../src/puzzles/variety-boards';
+import { cargoPrint } from '../fixtures/cargo-print';
 import { hashBoard } from '../../scripts/level-curve';
 import { SLOTS } from '../../scripts/level-slots';
 import { WORKSHOP_PROJECTS } from '../../src/world/workshop-projects';
@@ -83,5 +87,19 @@ describe('rounds 41 to 100', () => {
     }
     const hashes = CAMPAIGN.map(level => hashBoard(bank.get(level.id)!));
     expect(new Set(hashes).size).toBe(hashes.length);
+  });
+
+  it('gives rounds 81 to 100 cargo of their own, not an earlier board recoloured, reordered or resized', () => {
+    const red = TUBE_BOARDS.find(board => board.id === 'tube-114')!;
+    const swapped = { ...red, tubes: red.tubes.map(tube => tube.map(color => color === 'red' ? 'blue' as const : color === 'blue' ? 'red' as const : color)).reverse() };
+    expect(cargoPrint(swapped)).toBe(cargoPrint(red));
+
+    const fresh = new Set(summitRounds.map(row => row.id)), seen = new Map<string, string>();
+    const boards = [...BOARDS, ...FUNNEL_VARIETY_BOARDS, ...LOOP_BOARDS, ...LOOP_VARIETY_BOARDS, ...TUBE_BOARDS, ...TUBE_VARIETY_BOARDS];
+    for (const board of boards.sort((a, b) => Number(fresh.has(a.id)) - Number(fresh.has(b.id)))) {
+      const print = cargoPrint(board);
+      if (fresh.has(board.id)) expect(seen.get(print), board.id).toBeUndefined();
+      seen.set(print, board.id);
+    }
   });
 });

@@ -40,7 +40,7 @@ Choose **English** or **Français** in the level menu. The first launch follows 
 
 Every type accepts the next legal action while earlier animation runs. Marbles are plain, glossy and naturally colored, and every pair of colors differs in brightness. Crates, boxes, cargo blocks, truck cabs and tube slot rails carry ring, diamond, triangle, star, cross, three-dot or heart marks, and the level picker shows the legend.
 
-The first two Loop Sort boards start with an empty belt and room for the intended pours. The registered campaign includes Funnel Sort figure-eights; Loop Sort eights remain in the bank. The full target campaign's final two levels of each conveyor type should be eights, an outstanding assembly target.
+The first two Loop Sort boards start with an empty belt and room for the intended pours. The registered campaign includes figure-eights in both conveyor games. The full target campaign's final two levels of each conveyor type should be eights, an outstanding assembly target.
 
 Funnel Sort and Loop Sort use calm teal platforms with steady lighting. Funnel Sort boxes fill left, right, then middle; the final capture gives the completed box a brief shake and sound. Reduced motion suppresses the shake. Trucks leave across raised exit pads and stay above the platform as they disappear.
 
