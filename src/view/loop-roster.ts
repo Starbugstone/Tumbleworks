@@ -27,15 +27,13 @@ function pattern(color: Color, ink: string): string {
 const cargoEdge = (color: Color): string => color === 'white' ? `inset 0 0 0 1px ${INK}`
   : color === 'black' ? `inset 0 0 0 1px ${COLORS.black.light}` : '0 0 #0000';
 
-/** A card changing size carries its cab, cargo and numbers on one clock: every frame in between then blends two readable layouts. */
-const RESIZE = '0.3s ease 0.1s', RESIZE_MS = 400;
 const STYLE = `
 .lr { position: fixed; inset: 0; pointer-events: none; font-family: Fredoka, "Trebuchet MS", sans-serif; }
 .lr-backplate { position: absolute; pointer-events: none; box-sizing: border-box; border-radius: 13px;
   background: #262c45; border: 2px solid #e9c181; box-shadow: inset 0 3px 5px rgb(6 9 24 / 0.6), 0 3px 0 #a87b45, 0 6px 10px rgb(10 16 30 / 0.35); }
 .lr-tag, .lr-pin { position: absolute; width: 18px; height: 18px; border-radius: 50%; background: ${IVORY}; color: ${INK}; display: grid; place-items: center; font-weight: 600; font-size: 12px; line-height: 1; }
 .lr-pin { transform: translate(-50%, -50%); box-shadow: 0 1px 3px rgb(0 0 0 / 0.45); }
-.lr-card { position: absolute; display: flex; gap: 3px; padding: 3px 4px 2px 3px; border-radius: 11px 8px 8px 11px; box-sizing: border-box; transition: left 0.36s cubic-bezier(0.2, 0.9, 0.3, 1) 0.1s, width ${RESIZE}, opacity 0.2s ease; }
+.lr-card { position: absolute; display: flex; gap: 3px; padding: 3px 4px 2px 3px; border-radius: 11px 8px 8px 11px; box-sizing: border-box; transition: left 0.36s cubic-bezier(0.2, 0.9, 0.3, 1) 0.1s, width 0.3s ease 0.1s, opacity 0.2s ease; }
 .lr-card.now { background: linear-gradient(#fffdf7, #fbf0da 62%, #ecdab8); color: ${INK}; box-shadow: inset 0 1.5px 0 #fff, inset 0 -1px 0 #d3b988, 0 3px 0 #a9865a, 0 6px 8px rgb(4 8 20 / 0.5); }
 .lr-card.waiting { background: linear-gradient(#141a30, #1b2239); box-shadow: inset 0 0 0 1px #434d72; color: #eef2f5; }
 .lr-card.leaving { opacity: 0; }
@@ -43,17 +41,17 @@ const STYLE = `
 @keyframes lr-off { 0% { transform: none; animation-timing-function: cubic-bezier(0.2, 0.8, 0.4, 1); } 28% { transform: translateX(7px) scaleX(0.97); animation-timing-function: cubic-bezier(0.6, 0, 1, 0.7); } 85% { opacity: 1; } 100% { transform: translateX(calc(-100% - 40px)); opacity: 0; } }
 .lr-card.pouring { outline: 2px solid #ffd98a; outline-offset: 1px; animation: lr-pour 0.34s ease-out; }
 @keyframes lr-pour { 25% { transform: translateX(-5px) rotate(-0.8deg); } 60% { transform: translateX(2px) rotate(0.4deg); } }
-.lr-cab { flex: none; position: relative; border-radius: 8px 3px 3px 8px; display: grid; place-items: center; transition: width ${RESIZE}; }
+.lr-cab { flex: none; position: relative; border-radius: 8px 3px 3px 8px; display: grid; place-items: center; }
 .lr-cab, .lr-fill:not(.free) { box-shadow: var(--edge, 0 0 #0000), inset 0 2px 0 rgb(255 255 255 / 0.3), inset 0 -3px 0 rgb(10 10 40 / 0.24); }
 .lr-cab img { width: 76%; aspect-ratio: 1; object-fit: contain; }
 .lr-card.now .lr-cab::after { content: ""; position: absolute; left: 1px; right: 0; bottom: -7px; height: 10px; background: radial-gradient(circle at 26% 50%, #bccbdc 1.6px, #20243a 2px 4.4px, transparent 4.9px), radial-gradient(circle at 76% 50%, #bccbdc 1.6px, #20243a 2px 4.4px, transparent 4.9px); }
 .lr-load { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .lr-rail { flex: none; background: #10182e; border-radius: 6px; padding: 2px; box-shadow: inset 0 2px 3px rgb(0 0 0 / 0.55), 0 1px 0 rgb(255 255 255 / 0.5); display: flex; gap: ${ROSTER.stretchGap}px; }
-.lr-fill { flex: 1 1 0; min-width: 0; box-sizing: border-box; border-radius: 4px; display: grid; place-items: center; transition: flex-grow var(--clock, 0.18s linear); overflow: hidden; }
+.lr-fill { flex: 1 1 0; box-sizing: border-box; border-radius: 4px; display: grid; place-items: center; transition: flex-grow 0.18s linear; overflow: hidden; }
 .lr-fill img { width: var(--pattern); height: var(--pattern); max-width: 100%; object-fit: contain; }
 .lr-fill.free { border: 1.5px dashed #8fa3b5; }
 .lr-numbers { display: flex; gap: ${ROSTER.stretchGap}px; padding: 0 2px; }
-.lr-number { flex: 1 1 0; min-width: 0; box-sizing: border-box; text-align: center; white-space: nowrap; font-weight: 600; transition: flex-grow var(--clock, 0.18s linear); }
+.lr-number { flex: 1 1 0; box-sizing: border-box; text-align: center; white-space: nowrap; font-weight: 600; transition: flex-grow 0.18s linear; }
 .lr-number small { font-size: 0.68em; font-weight: 500; opacity: 0.8; }
 .lr-number.free { opacity: 0.75; }
 .lr-state { position: absolute; right: 7px; top: 6px; width: 12px; height: 12px; }
@@ -71,7 +69,7 @@ const STYLE = `
 .lr-link { position:absolute; right:5px; bottom:4px; height:16px; padding:0 3px; box-sizing:border-box; border-radius:3px; background:#20243a; color:#fff7e5; display:flex; align-items:center; gap:2px; }
 .lr-link svg { width:10px; height:10px; }
 .lr-link b { font-size:11px; font-weight:600; line-height:16px; }
-@media (prefers-reduced-motion: reduce) { .lr-backplate, .lr-tag, .lr-card, .lr-cab, .lr-fill, .lr-number, .lr-fold { transition: none; animation: none; } .lr-card:is(.off, .pouring) { animation: none; } .lr-card.off { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .lr-backplate, .lr-tag, .lr-card, .lr-fill, .lr-number, .lr-fold { transition: none; animation: none; } .lr-card:is(.off, .pouring) { animation: none; } .lr-card.off { opacity: 0; } }
 `;
 
 /** Two interlocking links, ivory on the dark chip: readable by shape in grayscale. */
@@ -79,7 +77,7 @@ const CHAIN = '<svg viewBox="0 0 12 12" fill="none" stroke="#fff7e5" stroke-widt
 
 interface Stretch { readonly color: Color | null; readonly units: number }
 interface Lorry { readonly chip: boolean; readonly capacity: number; readonly latchColor: Color | null; readonly latchLane: number | null; readonly linkLane: number | null; readonly truck: number; readonly finalColor: Color; readonly stretches: readonly Stretch[]; readonly state: 'pouring' | 'waiting' | null }
-interface CardView { readonly element: HTMLElement; readonly cab: HTMLElement; readonly rail: HTMLElement; readonly numbers: HTMLElement; signature: string; truckKey: string; width: number; resized: number }
+interface CardView { readonly element: HTMLElement; readonly cab: HTMLElement; readonly rail: HTMLElement; readonly numbers: HTMLElement; signature: string; truckKey: string }
 export interface RosterPick { readonly lane: number; readonly kind: 'now' | 'waiting' | 'more' }
 /** Ivory with a dark edge, so both marks read on the dark free room and on a cargo colour alike. */
 const CHEVRONS = 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 12"><g fill="none" stroke="${INK}" stroke-width="4"><path d="M2 2l4 4-4 4M6.5 2l4 4-4 4"/></g><path fill="none" stroke="#fff4d9" stroke-width="2" d="M2 2l4 4-4 4M6.5 2l4 4-4 4"/></svg>`);
@@ -303,7 +301,7 @@ export class LoopRoster {
     const numbers = document.createElement('div'); numbers.className = 'lr-numbers';
     load.append(rail, numbers);
     element.append(cab, load);
-    return { element, cab, rail, numbers, signature: '', truckKey: '', width: 0, resized: -Infinity };
+    return { element, cab, rail, numbers, signature: '', truckKey: '' };
   }
 
   private paint(view: CardView, lorry: Lorry, width: number, kind: 'now' | 'waiting', rule: number): void {
@@ -317,8 +315,6 @@ export class LoopRoster {
       view.cab.innerHTML = `<img alt="" src="${pattern(lorry.finalColor, cargoInk(lorry.finalColor))}">`;
     }
     view.cab.style.width = `${cab}px`;
-    if (width !== view.width) { view.width = width; view.resized = performance.now(); }
-    if (performance.now() - view.resized < RESIZE_MS) view.element.style.setProperty('--clock', RESIZE); else view.element.style.removeProperty('--clock');
     // The rail ends where the bed does; a dark strip behind the chip would read as free room.
     view.rail.style.marginRight = view.numbers.style.marginRight = `${rule}px`;
     const stretches = lorry.stretches;
@@ -338,16 +334,18 @@ export class LoopRoster {
       }));
     }
     const inner = Math.max(0, width - cab - ROSTER.chrome - rule - (stretches.length - 1) * ROSTER.stretchGap);
+    // An even share of the rail as it stands now, so the floors below can never push cargo past a card still growing.
+    const even = `calc((100% - ${(stretches.length - 1) * ROSTER.stretchGap}px) / ${stretches.length})`;
     const spans = bedSpans(stretches.map((stretch) => stretch.units), capacity, inner, Math.min(ROSTER.stretchLeast, inner / stretches.length));
     stretches.forEach((stretch, index) => {
       const fill = view.rail.children.item(index) as HTMLElement | null;
       const number = view.numbers.children.item(index) as HTMLElement | null;
       if (!fill || !number) return;
       // Shares of the rail, not widths: a card still growing into its place keeps its cargo inside the rail.
-      fill.style.flexGrow = `${spans[index]}`;
+      fill.style.flexGrow = number.style.flexGrow = `${spans[index]}`;
+      fill.style.minWidth = number.style.minWidth = `min(${ROSTER.stretchLeast * Math.min(1, stretch.units)}px, ${even})`;
       fill.style.height = `${layout.fillHeight}px`;
       fill.style.setProperty('--pattern', `${Math.round(layout.fillHeight * 0.76)}px`);
-      number.style.flexGrow = `${spans[index]}`;
       number.style.fontSize = `${layout.numberSize}px`;
       number.style.lineHeight = `${layout.numberSize + 2}px`;
       const percent = String(sharePercent(stretch.units, capacity));

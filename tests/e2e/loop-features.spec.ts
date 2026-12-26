@@ -132,3 +132,33 @@ for (const { id, lanes, size, linked } of [
     }
   }
 });
+
+test('a lorry poured while its card still grows keeps its cargo inside the rail', async ({ page }) => {
+  await page.goto('/?try=loop-55');
+  await page.waitForFunction(() => Boolean((window as unknown as Partial<GameWindow>).tumbleworks?.app?.runtime));
+  await page.evaluate(() => { (window as unknown as GameWindow).tumbleworks.app.manualClock = true; });
+  await advance(page, 1);
+  const moments = await page.evaluate(() => {
+    const app = (window as unknown as GameWindow).tumbleworks.app;
+    for (const lane of [0, 1, 1]) {
+      document.body.getBoundingClientRect();
+      app['activate'](`lane${lane}`);
+      for (let tick = 0; tick < 5400; tick++) { app.advance(1 / 60, false); const now = app.debugState() as { busy: boolean; settling: boolean }; if (tick > 30 && !now.busy && !now.settling) break; }
+      app.advance(0);
+    }
+    const card = document.querySelector<HTMLElement>('.lr-card.now:not(.leaving)[data-lane="1"]')!;
+    const growth = card.getAnimations().find((animation) => (animation as CSSTransition).transitionProperty === 'width')!;
+    growth.pause(); growth.currentTime = 50;
+    app['activate']('lane1');
+    for (let tick = 0; tick < 3; tick++) app.advance(1 / 60, false);
+    app.advance(0);
+    const numbers = [...card.querySelectorAll('.lr-number')], rail = card.querySelector('.lr-rail')!;
+    return [50, 67, 100, 150, 250, 400].map((time) => {
+      growth.currentTime = time;
+      const text = numbers.map((number) => { const range = document.createRange(); range.selectNodeContents(number); return range.getBoundingClientRect(); });
+      return { time, spare: rail.getBoundingClientRect().right - rail.lastElementChild!.getBoundingClientRect().right, gap: Math.min(...text.slice(1).map((box, index) => box.left - text[index]!.right)) };
+    });
+  });
+  // A third number has no room before the card has grown; it must be clear by a quarter of a second.
+  for (const { time, spare, gap } of moments) { expect(Math.abs(spare - 2)).toBeLessThan(1); if (time >= 250) expect(gap).toBeGreaterThan(-0.5); }
+});

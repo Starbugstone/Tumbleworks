@@ -254,6 +254,8 @@ test('skipping to the result leaves no Funnel Sort box in the air', async ({ pag
   await open(page, 'board-2', ['board-1']);
   const flying = await page.evaluate((order) => {
     const { app } = (window as unknown as GameWindow).tumbleworks;
+    // The belt ran while the page loaded: from tick 0 the last box always leaves at the same moment.
+    document.getElementById('restart')!.click();
     const { rules } = app.runtime.game as unknown as { rules: { funnelCount: number } };
     const { boxes } = (app.runtime as unknown as { view: { boxes: Map<string, { leapAge: number; group: { visible: boolean } }> } }).view;
     const leaping = () => [...boxes.values()].filter(({ leapAge, group }) => leapAge >= 0 && group.visible).length;
