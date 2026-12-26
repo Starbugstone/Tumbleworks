@@ -24,8 +24,9 @@ three are at the end of the Workshop there, after the [Switch Machine](switch-ma
 - A full belt nobody can take from is lost, and so is a rack where no marble can move. Both say so; one Undo repairs it.
 - Undo is one list over moves and tips. A move runs back along its own way. A tip puts the machine back as it was.
 - Hint is the first step of a shortest win from the present position. From a lost one it points at Undo.
-- The third gold marble is for three boxes finished in one chain. Keeping crates and tipping them in the boxes' order
-  earns it at every pace (`CHAINS` in `tests/relay/lines.ts`).
+- The first puzzle's hand shows the opening move, then a crate only once a front box wants it.
+- The third gold marble is for a chain of box finishes: three, and four on puzzle 3. Keeping crates and tipping them in
+  the boxes' order earns it at every pace (`CHAINS` in `tests/relay/lines.ts`).
 
 The rules are a thin layer over the modules both games already use (`src/relay/rules.ts`): Tube Sort's `spent` flag marks a
 closed crate, and the machine sees one column per colour. Neither module has a new flag.
@@ -73,6 +74,7 @@ the physics engine holds lean on the dish and on each other a little, as in ever
 - A file that sets off is swept against all others on their way, and waits until its whole way is free.
 - A hop or a lifted group moves only marbles whose tube is not in use, and never up to the lid.
 - A marble in the player's hand leaves its tube when nothing is passing the mouth. A dropped group goes on from the hand.
+- No marble in the dish rises faster than one unit a second, so the one leaving at the neck cannot throw its neighbours.
 - A finished box slips outward and jumps over the front. The next one waits until it is clear.
 
 ## Saves

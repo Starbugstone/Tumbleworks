@@ -663,6 +663,7 @@ export class Machine implements Replayable {
     const body = this.marbleBody(marble.id);
     const t = body.translation();
     if (!this.control.neckOpen) marble.time = Math.min(marble.time, 1);
+    if (this.site) { const v = body.linvel(); if (v.y > this.site.rise) body.setLinvel({ x: v.x * this.site.rise / v.y, y: this.site.rise, z: v.z * this.site.rise / v.y }, true); }
     const lost = t.y < RACEWAY.floorY - 0.5 || Math.abs(t.x) > this.dish.half + 1 || t.z > 1.5 || t.z < this.dish.mouth.back - 2;
     if (lost || marble.time > FALL_RESCUE_SECONDS) this.teleportToFunnel(marble, lost ? 'left the funnel' : 'never reached the neck');
     else if (marble.time > FALL_NUDGE_SECONDS && Math.floor(marble.time * 60) % 45 === 0) this.nudge(marble, { x: -t.x * 0.6, y: 2.2, z: (this.dish.neck.z - t.z) * 0.6 });

@@ -127,3 +127,21 @@ it('a hint lifts a group and rings where it goes, and from a lost position point
   expect(told.length).toBe(1);
   expect(runtime.lost).toBe(told[0]!.type === 'message');
 });
+
+it('teaches with a hand over the opening, then over the first crate a front box wants, and never over another', () => {
+  const { runtime, play, run, game } = open('relay-1'), aim = () => runtime.guide().target;
+  expect(aim()).toBe('tube3');
+  runtime.activate('tube3');
+  expect(aim()).toBe('tube4');
+  runtime.activate('tube3');
+  // A blue crate closes first here, while the front boxes are green and yellow.
+  play('34 03 10 15 14 23 25 21 25 02 05 12');
+  expect(game.closed(2)).toBe(true);
+  expect(aim()).toBeUndefined();
+  while (runtime.undo()) run(1);
+  run(200);
+  play('34 23 03 10 25 15 14 21 25 02 05 30 12 35 10 14 34');
+  expect(aim()).toBe('tube4');
+  runtime.activate('tube4');
+  expect(runtime.guide().done).toBe(true);
+});

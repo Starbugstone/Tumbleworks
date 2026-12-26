@@ -166,10 +166,13 @@ export class RelayRuntime implements GameRuntime {
   get guideId() { return this.board.id === 'relay-1' ? 'relay-basics' : undefined; }
   private tips = 0;
   guide(): GuideStep {
-    const { machine } = this, crate = machine.rack.tubes.findIndex((_, tube) => machine.closed(tube));
+    const { machine } = this, { rules } = machine.machine, front = this.board.docks.map((_, dock) => rules.dockColor(dock));
+    const shut = machine.rack.tubes.flatMap((held, tube) => (machine.closed(tube) ? [{ tube, wanted: front.includes(held[0]!) }] : [])), crate = shut.find(({ wanted }) => wanted)?.tube;
     this.tips = machine.machine.rules.state.released.length;
     if (this.tips) return { done: true, text: t('Keep a crate shut until a box below wants its colour.', 'Gardez une caisse fermée tant qu’aucune boîte ne demande sa couleur.') };
-    if (crate >= 0) return { target: `tube${crate}`, prompt: t('Tip the crate', 'Videz la caisse'), text: t('A full tube is a crate. Tap it to tip it.', 'Un tube plein devient une caisse. Touchez-la pour la vider.') };
+    // The hand never asks for a crate no front box wants: keeping that one is what there is to learn.
+    if (crate === undefined && shut.length) return { text: t('No box wants this crate yet. Keep it, and fill another tube.', 'Aucune boîte ne demande encore cette caisse. Gardez-la et remplissez un autre tube.') };
+    if (crate !== undefined) return { target: `tube${crate}`, prompt: t('Tip the crate', 'Videz la caisse'), text: t('A full tube is a crate, and a box wants this one. Tap it to tip it.', 'Un tube plein est une caisse, et une boîte demande celle-ci. Touchez-la pour la vider.') };
     if (machine.canUndo) return { text: t('Fill a tube with one colour.', 'Remplissez un tube d’une seule couleur.') };
     if (this.selected === FIRST.from) return { target: `tube${FIRST.to}`, text: t('Now tap the tube to fill.', 'Touchez maintenant le tube à remplir.') };
     return { target: `tube${FIRST.from}`, prompt: t('Tap the tube', 'Touchez le tube'), text: t('Tap a tube, then the one to move its marbles to.', 'Touchez un tube, puis celui où déplacer ses billes.') };

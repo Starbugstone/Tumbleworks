@@ -8,11 +8,11 @@ export const WINS: Readonly<Record<RelayId, string>> = {
   'relay-3': '05 15 10 30 45 34 31 23 25 !5 21 42 34 32 13 01 03 !3 01 40 24 12 !2 !4 01 !1',
 };
 
-/** Wins that fill three boxes in one chain whatever the pace: the crates are kept and tipped in the boxes' order. */
+/** Wins that reach the third gold marble's chain whatever the pace: the crates are kept and tipped in the boxes' order. */
 export const CHAINS: Readonly<Record<RelayId, string>> = {
-  'relay-1': '34 23 03 10 25 15 14 21 25 02 05 30 12 35 10 14 34 !4 !5 !0 !2',
-  'relay-2': '45 14 25 21 25 42 14 31 01 02 05 04 05 10 !5 45 35 31 43 30 23 41 21 !0 32 35 !5 !2 !1',
-  'relay-3': '05 15 10 30 45 34 31 23 25 21 42 34 32 13 01 03 10 41 24 02 !2 !5 !4 !3 01 !1',
+  'relay-1': '34 03 10 23 15 25 14 21 25 02 12 31 30 05 10 31 14 !2 !5 !4 !0',
+  'relay-2': '25 45 14 21 25 42 14 31 01 02 05 03 05 10 !5 35 45 40 34 41 30 23 !0 21 32 53 !3 !1 !2',
+  'relay-3': '05 15 45 30 10 43 24 25 21 32 31 34 32 13 01 03 10 !5 41 24 02 10 !2 !3 !4 !0',
 };
 
 export type Order = { readonly from: number; readonly to: number } | { readonly tube: number };

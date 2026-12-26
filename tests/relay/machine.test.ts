@@ -23,7 +23,7 @@ describe.each(RELAY_BOARDS)('$id on the real machine', (def) => {
     }
   });
 
-  it.each([17, 30, 42, 80, 'settled'] as const)('has a third gold marble that good play earns at any pace: %s ticks between orders', (pace) => {
+  it.each([17, 24, 30, 42, 55, 80])('has a third gold marble that good play earns at any pace: %s ticks between orders', (pace) => {
     const game = new RelayMachine(def), combo = new Combo(CHAIN_SECONDS.funnel), step = game.step.bind(game);
     let longest = 0;
     game.step = () => { const events = step(); for (const event of events) if (event.type === 'captured' && event.fill === 3) longest = Math.max(longest, combo.finish(game.steps / 60) + 1); return events; };

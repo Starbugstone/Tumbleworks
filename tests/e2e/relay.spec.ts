@@ -14,6 +14,8 @@ mkdirSync(output, { recursive: true });
 
 const state = (page: Page) => page.evaluate(() => (window as unknown as GameWindow).tumbleworks.app.debugState()) as unknown as Promise<State>;
 const progress = (page: Page) => page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? '{}') as { completed?: string[]; best?: Record<string, number> }, PROGRESS);
+/** Puzzle 1 with every crate kept until all are sorted; the first one tipped is one a front box wants. */
+const LESSON = '34 23 03 10 25 15 14 21 25 02 05 30 12 35 10 14 34 !4 !5 !0 !2';
 /** Simulation ticks, drawn once at the end. */
 const advance = (page: Page, ticks: number) => page.evaluate((count) => { for (let i = 0; i < count; i++) (window as unknown as GameWindow).tumbleworks.app.advance(1 / 60, i === count - 1); }, ticks);
 
@@ -57,7 +59,7 @@ test('opens from its address with an empty save, teaches with a hand, and leads 
     expect(Math.hypot(at[0]! - point.x, at[1]! - point.y), `the hand is on tube ${tube}`).toBeLessThan(3);
   };
   await expect(hand).toBeVisible();
-  const [first, ...others] = read(WINS['relay-1']) as [{ from: number; to: number }, ...Order[]];
+  const [first, ...others] = read(LESSON) as [{ from: number; to: number }, ...Order[]];
   await over(first.from);
   await tap(page, first.from);
   await advance(page, 2);
@@ -65,9 +67,10 @@ test('opens from its address with an empty save, teaches with a hand, and leads 
   await tap(page, first.to);
   await advance(page, 14);
   await expect(hand).toBeHidden();
+  let tipped = false;
   for (const order of others) {
-    if ('tube' in order && (await state(page)).boxes.every((box) => box === 0) && (await state(page)).belt === 0) { await expect(hand).toBeVisible(); await over(order.tube); }
-    await give(page, order);
+    if ('tube' in order && !tipped) { tipped = true; await expect(hand).toBeVisible(); await over(order.tube); }
+    await give(page, order, 'tube' in order ? 60 : 14);
   }
   await advance(page, 1200);
   await expect(page.locator('#win-next')).toBeVisible();

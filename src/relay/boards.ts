@@ -17,5 +17,5 @@ const read = (...rows: string[]): Color[][] => rows.map((row) => [...row].map((l
 export const RELAY_BOARDS: readonly RelayDef[] = [
   { id: 'relay-1', target: 3, tubes: read('rrgbbr', 'yrbygb', 'bgbggr', 'ygryyy', '', ''), docks: read('ybbr', 'gyrg') },
   { id: 'relay-2', target: 3, tubes: read('bgogrb', 'yyybor', 'ryrgog', 'orbyob', 'yborgg', ''), docks: read('ogrgy', 'obyrb') },
-  { id: 'relay-3', target: 3, tubes: read('ygrgbb', 'ygrrgb', 'goorby', 'royrog', 'oyyobb', ''), docks: read('gorry', 'gboby') },
+  { id: 'relay-3', target: 4, tubes: read('ygrgbb', 'ygrrgb', 'goorby', 'royrog', 'oyyobb', ''), docks: read('gorry', 'gboby') },
 ];

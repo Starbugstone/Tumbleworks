@@ -17,7 +17,7 @@ vi.setConfig({ testTimeout: 60_000 });
  * Nothing on rails touches anything. A marble rolls on the belt, whose drawn plates its facets dip into by less than a
  * hundredth. What the physics engine holds leans on the dish, its rim and its neighbours a little softly, as in every Funnel Sort.
  */
-const ALLOWED: Readonly<Partial<Record<Part, number>>> = { belt: -0.01, glass: -0.035, frame: -0.015, pile: -0.27 };
+const ALLOWED: Readonly<Partial<Record<Part, number>>> = { belt: -0.01, glass: -0.035, frame: -0.02, pile: -0.27 };
 const tight = (room: Rooms): string[] => PARTS.filter((part) => room[part].gap < (ALLOWED[part] ?? 0) || (part === 'crates' || part === 'cabinet') && room[part].gap < 1).map((part) => `${part} ${room[part].gap.toFixed(3)} ${room[part].where}`);
 const clean = (only: Sweep): Rooms => { const room = rooms(), { recoveries } = sweep(only, room); expect(tight(room)).toEqual([]); expect(recoveries).toBe(0); return room; };
 

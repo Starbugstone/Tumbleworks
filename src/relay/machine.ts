@@ -63,7 +63,7 @@ export class RelayMachine implements Replayable {
     const next = this.colors.map(() => 0);
     const ids = def.tubes.map((tube) => tube.map((color) => { const column = this.colors.indexOf(color); return column * 6 + next[column]!++; }));
     this.upper = { rack: startRack(def), ids, runs: [], waiting: [], lids: def.tubes.map(() => 0), clock: 0, jammedFor: 0 };
-    this.machine = new Machine(machineBoard(def), undefined, { dish: DISH, track: TRACK, drag: 3.5, chute: CHUTE_RUN, dock: dockPlace, queued: queuePlace, feed: (id) => this.feed(id) });
+    this.machine = new Machine(machineBoard(def), undefined, { dish: DISH, track: TRACK, drag: 3.5, rise: 1, chute: CHUTE_RUN, dock: dockPlace, queued: queuePlace, feed: (id) => this.feed(id) });
   }
 
   // ---- Reading ----

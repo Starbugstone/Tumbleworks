@@ -110,21 +110,26 @@ export function clearStart(make: (start: number) => Run, soonest: number, others
   };
   const probe = make(0), own: Float64Array[] = [];
   const file = (quarter: number): Float64Array => own[quarter] ??= Float64Array.from(leads(probe).flatMap((lead) => probe.ids.flatMap((_, place) => { runPoint(probe, place, quarter / QUARTERS, here, lead); return [here.x, here.y, here.z]; })));
-  const meets = (start: number): boolean => {
-    const flight = probe.ticks * QUARTERS, until = probe.kind === 'across' ? Infinity : flight;
-    for (let quarter = 0; quarter < until; quarter++) {
-      const time = start * QUARTERS + quarter;
-      if (time >= last * QUARTERS) return false;
-      const a = file(Math.min(quarter, flight)), b = file(Math.min(quarter + 1, flight)), p = traffic(time), q = traffic(time + 1);
-      for (let i = 0; i < a.length; i += 3) for (let j = 0; j < p.length; j += 3) {
-        if (Number.isNaN(p[j]!) || Number.isNaN(q[j]!)) continue;
-        const x = a[i]! - p[j]!, y = a[i + 1]! - p[j + 1]!, z = a[i + 2]! - p[j + 2]!;
-        if (Math.abs(x) > 2 || Math.abs(y) > 2) continue;
-        const dx = b[i]! - q[j]! - x, dy = b[i + 1]! - q[j + 1]! - y, dz = b[i + 2]! - q[j + 2]! - z, long = dx * dx + dy * dy + dz * dz;
-        const t = long > 0 ? Math.max(0, Math.min(1, -(x * dx + y * dy + z * dz) / long)) : 0;
-        if (hypot(x + dx * t, y + dy * t, z + dz * t) < APART) return true;
-      }
+  const flight = probe.ticks * QUARTERS, until = probe.kind === 'across' ? Infinity : flight;
+  /** Somebody passes too close between this quarter tick of the flight and the next. */
+  const met = (start: number, quarter: number): boolean => {
+    const time = start * QUARTERS + quarter, a = file(Math.min(quarter, flight)), b = file(Math.min(quarter + 1, flight)), p = traffic(time), q = traffic(time + 1);
+    for (let i = 0; i < a.length; i += 3) for (let j = 0; j < p.length; j += 3) {
+      if (Number.isNaN(p[j]!) || Number.isNaN(q[j]!)) continue;
+      const x = a[i]! - p[j]!, y = a[i + 1]! - p[j + 1]!, z = a[i + 2]! - p[j + 2]!;
+      if (Math.abs(x) > 2 || Math.abs(y) > 2) continue;
+      const dx = b[i]! - q[j]! - x, dy = b[i + 1]! - q[j + 1]! - y, dz = b[i + 2]! - q[j + 2]! - z, long = dx * dx + dy * dy + dz * dz;
+      const t = long > 0 ? Math.max(0, Math.min(1, -(x * dx + y * dy + z * dz) / long)) : 0;
+      if (hypot(x + dx * t, y + dy * t, z + dz * t) < APART) return true;
     }
+    return false;
+  };
+  // A start one tick later mostly fails at the same place, so that is looked at first.
+  let failed = 0;
+  const meets = (start: number): boolean => {
+    const end = Math.min(until, (last - start) * QUARTERS);
+    if (failed < end && met(start, failed)) return true;
+    for (let quarter = 0; quarter < end; quarter++) if (met(start, quarter)) { failed = quarter; return true; }
     return false;
   };
   let start = soonest;
