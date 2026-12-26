@@ -29,7 +29,8 @@ const join = (a: number, b: number, round = 0.13): number => {
 
 /** Only the left half is measured: the machine is its own mirror image. */
 export function carvedField(): Field {
-  const paths = [tierTrack(0, 0), tierTrack(1, 1), dropTrack(1, 0, 12, 2), dropTrack(3, 0, 12, 2)].map((path) => path.outline());
+  // The two that come in from the right round off the points between the grooves in the middle.
+  const paths = [tierTrack(0, 0), tierTrack(0, 1), tierTrack(1, 1), tierTrack(2, 0), dropTrack(1, 0, 12, 2), dropTrack(3, 0, 12, 2)].map((path) => path.outline());
   const feed = feedTrack(0, 2).outline().filter((point) => point.x > cupAt(0).x + 0.4);
   feed.unshift({ x: -QUEUE.half + GROOVE, y: gutter(QUEUE.half - GROOVE) });
   feed.push({ x: 0, y: FORK_AT[0]!.y + 0.6 });
@@ -41,7 +42,7 @@ export function carvedField(): Field {
     for (const path of paths) d = join(d, toSegments(path, x, y) - GROOVE, 0.36);
     for (const fork of forks) {
       d = join(d, Math.hypot(x - fork.x, y - fork.y - 0.06) - BEAM.half - 0.16);
-      d = join(d, Math.hypot(x - fork.x, y - fork.y + HUB.drop) - HUB.radius - 0.09);
+      d = join(d, Math.hypot(x - fork.x, y - fork.y + HUB.drop) - HUB.radius - 0.09, 0.3);
     }
     for (const jar of jars) d = join(d, toBox(x, y, jar - JAR.half - JAR.wall - 0.06, jar + JAR.half + JAR.wall + 0.06, JAR.foot - 0.06, JAR.mouth + 0.24, 0.16), 0.2);
     return d;
