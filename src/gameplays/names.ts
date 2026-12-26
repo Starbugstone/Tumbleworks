@@ -4,4 +4,5 @@ export const GAME_NAMES = {
   loop: 'Loop Sort',
   tube: 'Tube Sort',
   switch: 'Switch Machine',
+  relay: 'Relay',
 } as const;

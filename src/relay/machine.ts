@@ -3,7 +3,7 @@ import { initPhysics, Machine, type MachineEvent, type Pose } from '../machine/m
 import type { TubeDef, TubeMoveResult, TubeState } from '../puzzles/types';
 import type { Color } from '../sim/types';
 import type { RelayDef } from './boards';
-import { DISH, dockPlace, FIRST, queuePlace, rackPoint, STEP, TRACK, tubeX, type Point } from './layout';
+import { CHUTE_RUN, DISH, dockPlace, FIRST, queuePlace, rackPoint, STEP, TRACK, tubeX, type Point } from './layout';
 import { closed, machineBoard, moveRack, openCrate, rackBoard, relayActions, relayColors, solveRelay, startRack, type RelayAction } from './rules';
 import { acrossRun, arrives, clearStart, downRun, GATE, gateOpen, gateShut, nears, runEnds, runPoint, type Run } from './runs';
 
@@ -63,7 +63,7 @@ export class RelayMachine implements Replayable {
     const next = this.colors.map(() => 0);
     const ids = def.tubes.map((tube) => tube.map((color) => { const column = this.colors.indexOf(color); return column * 6 + next[column]!++; }));
     this.upper = { rack: startRack(def), ids, runs: [], waiting: [], lids: def.tubes.map(() => 0), clock: 0, jammedFor: 0 };
-    this.machine = new Machine(machineBoard(def), undefined, { dish: DISH, track: TRACK, drag: 3.5, dock: dockPlace, queued: queuePlace, feed: (id) => this.feed(id) });
+    this.machine = new Machine(machineBoard(def), undefined, { dish: DISH, track: TRACK, drag: 3.5, chute: CHUTE_RUN, dock: dockPlace, queued: queuePlace, feed: (id) => this.feed(id) });
   }
 
   // ---- Reading ----
@@ -95,7 +95,13 @@ export class RelayMachine implements Replayable {
   /** Everything has stopped after a jam. */
   get halted(): boolean { return this.machine.rules.status === 'jammed' && this.upper.jammedFor >= RUN_DOWN; }
 
-  private runOf(id: number, time: number): Run | null {
+  /** Marbles are on their way into or out of this tube, or about to be. */
+  busy(tube: number): boolean { return this.upper.runs.some(({ from, to }) => from === tube || to === tube) || this.upper.waiting.some(({ from, to }) => from === tube || to === tube); }
+  /** An accepted move or tip whose marbles have not set off. */
+  waits(id: number): 'send' | 'tip' | null { return this.upper.waiting.find(({ ids }) => ids.includes(id))?.type ?? null; }
+
+  /** The file a marble is in at this time. */
+  runOf(id: number, time: number): Run | null {
     let found: Run | null = null;
     for (const run of this.upper.runs) if (run.ids.includes(id) && (!found || run.start <= time)) found = run;
     return found;

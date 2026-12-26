@@ -135,8 +135,8 @@ export class App {
     return worldProgress(extraTrial ? CAMPAIGN.slice(0, -1) : CAMPAIGN, completed);
   }
 
-  constructor(canvas: HTMLCanvasElement, projects: readonly GameLevel[] = [], private readonly trials?: Trials) {
-    this.workshopLevels = [...projects, ...trials?.levels ?? []];
+  constructor(canvas: HTMLCanvasElement, projects: readonly GameLevel[] = [], private readonly trials: readonly Trials[] = []) {
+    this.workshopLevels = [...projects, ...trials.flatMap(({ levels }) => levels)];
     this.stage = new Stage(canvas);
     this.services = { stage: this.stage, physics };
     this.pointer = new BoardPointer(canvas, {
@@ -315,7 +315,7 @@ export class App {
     }
   }
 
-  static async start(canvas: HTMLCanvasElement, projects: readonly GameLevel[] = [], trials?: Trials): Promise<App> {
+  static async start(canvas: HTMLCanvasElement, projects: readonly GameLevel[] = [], trials?: readonly Trials[]): Promise<App> {
     await physics.init();
     const app = new App(canvas, projects, trials);
     void app.loadBreaks();
@@ -390,15 +390,15 @@ export class App {
     }
   }
 
-  private mayEnter(id: string): boolean { return this.trial(id) >= 0 || canEnterProject(id, this.worldProgress(), new Set(completedLevels())); }
-  /** A level's place among the puzzles on trial, or -1. */
-  private trial(id: string): number { return this.trials?.levels.findIndex((level) => level.id === id) ?? -1; }
-  /** The number a player reads: a puzzle on trial counts from the first of its own. */
-  private numberOf(level: GameLevel, index: number): number { return (this.trial(level.id) + 1) || index + 1; }
-  /** The puzzle on trial after this one, as a Workshop index. */
+  private mayEnter(id: string): boolean { return this.trialOf(id) !== undefined || canEnterProject(id, this.worldProgress(), new Set(completedLevels())); }
+  /** The puzzles of the prototype this level belongs to. */
+  private trialOf(id: string): readonly GameLevel[] | undefined { return this.trials.find(({ levels }) => levels.some((level) => level.id === id))?.levels; }
+  /** The number a player reads: a puzzle on trial counts from the first of its own game. */
+  private numberOf(level: GameLevel, index: number): number { return (this.trialOf(level.id)?.findIndex(({ id }) => id === level.id) ?? index) + 1; }
+  /** The next puzzle of the same prototype, as a Workshop index. */
   private nextTrial(): number | null {
-    const next = this.source === 'workshop' ? this.boardIndex + 1 : -1, level = this.levels[this.boardIndex];
-    return level && this.trial(level.id) >= 0 && next < this.levels.length ? next : null;
+    const next = this.boardIndex + 1, level = this.levels[this.boardIndex], after = this.levels[next];
+    return this.source === 'workshop' && level && after && this.trialOf(level.id)?.includes(after) ? next : null;
   }
 
   private loadBoard(index: number, source = this.source): void {
@@ -534,7 +534,7 @@ export class App {
   private showWorkshop(focusId?: string): void {
     this.workshopRoute(null);
     this.leaveBoard();
-    this.world.workshop(this.workshopLevels, this.worldProgress(), focusId, this.trials?.cards((id) => this.loadBoard(this.workshopLevels.findIndex((level) => level.id === id), 'workshop')));
+    this.world.workshop(this.workshopLevels, this.worldProgress(), focusId, this.trials.map(({ cards }) => cards((id) => this.loadBoard(this.workshopLevels.findIndex((level) => level.id === id), 'workshop'))));
     element('level-name').textContent = t('Levels', 'Niveaux');
     this.world.reveal();
   }
@@ -821,7 +821,7 @@ export class App {
     this.load.classList.toggle('jammed', this.runtime.status === 'jammed');
     this.refreshCombo();
     this.undoButton.disabled = !this.runtime.canUndo;
-    this.undoButton.classList.toggle('attention', this.runtime.status === 'jammed');
+    this.undoButton.classList.toggle('attention', this.runtime.status === 'jammed' || this.runtime.lost === true);
     button('hint').disabled = this.runtime.status !== 'playing';
     const ended = this.runtime.status !== 'playing';
     // Writing an unchanged value still dirties the page's layout, so only real changes are written.

@@ -29,7 +29,7 @@ export interface GameLevel {
   readonly target?: number;
 }
 
-/** Puzzles on trial, for testers only: they open without a village and lead to one another, then back to the Workshop. */
+/** One prototype on trial, for testers only: its puzzles open without a village and lead to one another, then back to the Workshop. */
 export interface Trials {
   readonly levels: readonly GameLevel[];
   /** Their part of the Workshop screen. */
@@ -63,6 +63,8 @@ export interface GameRuntime {
   /** Finishes this close together form a chain, in simulation seconds, or in moves where the game counts them. */
   readonly comboWindow: number;
   readonly counter: { label: string; value: string; full?: boolean };
+  /** The last hint found no way on from here: Undo is pointed at until the player acts. */
+  readonly lost?: boolean;
   readonly jamSummary?: string;
   readonly jamReason: string;
   activate(target: string): readonly Feedback[];

@@ -1,0 +1,164 @@
+import * as THREE from 'three';
+import { Spring } from '../engine/arrival';
+import { FIXED_SECONDS, type Point3 } from '../engine/physics';
+import type { Sparks } from '../engine/sparks';
+import { BOX, MARBLE_RADIUS } from '../machine/layout';
+import type { Machine } from '../machine/machine';
+import { dockPlace, QUEUE, queuePlace } from '../relay/layout';
+import type { Color } from '../sim/types';
+import { COLORS, containerHex, decal } from './art';
+import { APRON, BOX_FILL_ORDER, BOX_SEAT_Y, boxApron, boxShell } from './box-mould';
+import { boxLeap, LEAP_SECONDS, type Leap } from './funnel-feel';
+
+/** The next box waits this part of its way while the finished one jumps clear. */
+const HOLD = 0.3;
+/** Ticks a waiting box takes to step up to the place in front of it. */
+const STEP_UP = 11;
+const SHAKE = 0.24;
+/** It jumps further toward the player than in Funnel Sort: the next marbles come over its back while it is still in the air. */
+const FORWARD = 1.75;
+const ease = (t: number): number => { const u = Math.max(0, Math.min(1, t)); return u * u * (3 - 2 * u); };
+
+interface Box { readonly dock: number; readonly index: number; readonly color: Color; readonly group: THREE.Group; readonly badge: THREE.Mesh; readonly press: Spring;
+  /** From the queue, 0, to its dock, 1; and its place in the queue. Each with the tick before. */
+  along: number; alongBefore: number; rank: number; rankBefore: number; leap: number; gain: number; shaken: number; fill: number; shown: boolean }
+
+/** The receiving boxes: one file up each side of the belt, the first of each beside its dock. */
+export class RelayBoxes {
+  private readonly boxes: Box[];
+  private readonly shells: THREE.InstancedMesh;
+  private readonly aprons: THREE.InstancedMesh;
+  private readonly lit: THREE.InstancedMesh;
+  private readonly unlit: THREE.InstancedMesh;
+  private readonly matrix = new THREE.Matrix4();
+  private readonly pocket = new THREE.Matrix4();
+  private readonly tints = new Map<Color, THREE.Color>();
+  private readonly leaping: Leap = { x: 0, y: 0, z: 0, spin: 0, tilt: 0, size: 1, squash: 0 };
+
+  constructor(parent: THREE.Object3D, private readonly machine: Machine, plastic: THREE.Material, lights: { readonly on: THREE.Material; readonly off: THREE.Material }, prints: Map<Color, THREE.MeshBasicMaterial>, private readonly still: boolean) {
+    const boxes = machine.readBoxes(), count = boxes.length;
+    const instanced = (geometry: THREE.BufferGeometry, material: THREE.Material, many: number, painted: boolean): THREE.InstancedMesh => {
+      const mesh = new THREE.InstancedMesh(geometry, material, many);
+      mesh.frustumCulled = false;
+      mesh.castShadow = painted;
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      if (painted) mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(many * 3), 3).setUsage(THREE.DynamicDrawUsage);
+      parent.add(mesh);
+      return mesh;
+    };
+    const well = new THREE.CylinderGeometry(MARBLE_RADIUS * 0.99, MARBLE_RADIUS * 0.94, 0.05, 24);
+    this.shells = instanced(boxShell(), plastic, count, true);
+    this.aprons = instanced(boxApron(), plastic, count, true);
+    this.lit = instanced(well, lights.on, count * 3, false);
+    this.unlit = instanced(well, lights.off, count * 3, false);
+    this.boxes = boxes.map(({ dock, index, color }): Box => {
+      const group = new THREE.Group(), badge = decal(color, 0.44, prints);
+      this.tints.set(color, new THREE.Color(containerHex(color)));
+      group.add(badge);
+      parent.add(group);
+      return { dock, index, color, group, badge, press: new Spring(5, 0.34), along: 0, alongBefore: 0, rank: 0, rankBefore: 0, leap: -1, gain: 0, shaken: SHAKE, fill: 0, shown: true };
+    });
+    this.sync();
+  }
+
+  private find(dock: number, index: number): Box { return this.boxes.find((box) => box.dock === dock && box.index === index)!; }
+
+  /** Reads the machine after a tick. `jump` puts every box where it belongs at once. */
+  step(jump = false): void {
+    const read = this.machine.readBoxes();
+    read.forEach((state, i) => {
+      const box = this.boxes[i]!;
+      const ahead = read.filter((other) => other.dock === state.dock && other.index < state.index && !other.docked && other.departure === null && other.visible && this.waits(other.scale)).length;
+      const along = state.retained || state.docked && state.scale === 1 ? 1 : state.departure !== null ? 1 : (state.scale - QUEUE.scale) / (1 - QUEUE.scale);
+      box.alongBefore = jump ? along : box.along; box.along = along;
+      const coming = this.boxes.find((other, k) => other.dock === box.dock && read[k]!.docked && other.along < 0.6);
+      box.rankBefore = jump ? ahead : box.rank;
+      box.rank = jump || this.still ? ahead : coming ? box.rank : Math.max(ahead, box.rank - 1 / STEP_UP);
+      box.fill = state.fill;
+      if (state.departure !== null && box.leap < 0 && !this.still) box.leap = 0;
+      else if (box.leap >= 0) box.leap += FIXED_SECONDS;
+      if (jump) { box.leap = -1; box.press.reset(); box.shaken = SHAKE; }
+      box.shown = box.leap >= 0 ? box.leap < LEAP_SECONDS : state.visible && (state.departure === null || !this.still);
+      box.press.step(FIXED_SECONDS);
+      box.shaken = Math.min(SHAKE, box.shaken + FIXED_SECONDS);
+    });
+  }
+  private waits(scale: number): boolean { return scale < QUEUE.scale + 1e-6; }
+  sync(): void { this.step(true); }
+  /** Nothing is in the air and every spring is still: the board may stop being drawn. */
+  settle(): void { for (const box of this.boxes) { if (box.leap >= 0) box.leap = LEAP_SECONDS; box.shown &&= box.leap < 0; box.press.reset(); box.shaken = SHAKE; } }
+  get resting(): boolean { return this.boxes.every((box) => (box.leap < 0 || box.leap >= LEAP_SECONDS) && box.press.resting && box.shaken >= SHAKE && box.rank === box.rankBefore && box.along === box.alongBefore); }
+
+  /** A marble has landed: the box is pressed flat for a moment. The third one finishes it. */
+  landed(dock: number, index: number, fill: number, sparks: Sparks, weight: number): number {
+    const box = this.find(dock, index), hex = COLORS[box.color].hex, { x, y, z } = this.top(dock);
+    if (fill < 3) {
+      if (!this.still) box.press.kick(-(2.2 + 1.4 * fill) * weight);
+      if (weight === 1) sparks.land({ x: x + (BOX_FILL_ORDER[fill - 1]! - 1) * BOX.slotSpacing, y, z }, hex);
+      return 0;
+    }
+    const streak = sparks.payoff({ x, y, z }, hex);
+    box.gain = weight < 1 ? 0 : Math.min(2, streak);
+    if (!this.still) { box.shaken = 0; for (const other of this.boxes) if (other !== box) other.press.kick(-1.6 * weight); }
+    return streak;
+  }
+  top(dock: number): Point3 { const { x, y, z } = dockPlace(dock); return { x, y: y + BOX.height + 0.28, z }; }
+  /** The boxes that jammed the belt knock once. */
+  refuse(): void { if (!this.still) for (const box of this.boxes) if (box.along === 1 && box.leap < 0) box.shaken = 0; }
+  /** A finished machine bows, one box after another. */
+  bow(age: number): void { this.bowed = age; }
+  private bowed = -1;
+
+  /** Where the marble in this pocket sits, in the box as it was last drawn. */
+  cargo(dock: number, index: number, slot: number, into: THREE.Vector3): { size: number; tall: number } | null {
+    const box = this.find(dock, index);
+    if (!box.group.visible) return null;
+    into.set((BOX_FILL_ORDER[slot]! - 1) * BOX.slotSpacing, BOX_SEAT_Y, 0).applyMatrix4(box.group.matrix);
+    return { size: box.group.scale.x, tall: box.leap >= 0 ? box.group.scale.y : box.group.scale.x };
+  }
+
+  render(alpha: number): void {
+    const { shells, aprons, lit, unlit, matrix, pocket } = this;
+    shells.count = aprons.count = lit.count = unlit.count = 0;
+    for (const box of this.boxes) {
+      const { group, badge } = box;
+      group.visible = box.shown;
+      if (!box.shown) continue;
+      const raw = box.alongBefore + (box.along - box.alongBefore) * alpha, t = this.still ? Math.round(raw) : ease((raw - HOLD) / (1 - HOLD));
+      const rank = box.rankBefore + (box.rank - box.rankBefore) * alpha, low = Math.floor(rank), from = queuePlace(box.dock, low), next = queuePlace(box.dock, low + 1), dock = dockPlace(box.dock);
+      const waiting = from.z + (next.z - from.z) * ease(rank - low);
+      const size = QUEUE.scale + (1 - QUEUE.scale) * t, press = Math.max(-0.2, Math.min(0.12, box.press.value));
+      const shake = box.shaken < SHAKE ? 0.1 * Math.sin(box.shaken * Math.PI * 22) * Math.exp(-box.shaken * 13) : 0;
+      group.position.set(from.x + (dock.x - from.x) * t + shake, dock.y + (this.still ? 0 : 0.14 * Math.sin(Math.PI * t)), waiting + (dock.z - waiting) * t);
+      group.rotation.set(0, 0, 0);
+      group.scale.set(size * (1 - press * 0.35), size * (1 + press), size * (1 - press * 0.35));
+      const bow = (this.bowed - 0.1 - box.dock * 0.14) / 0.34;
+      if (bow > 0 && bow < 1) group.position.y += 0.5 * Math.sin(Math.PI * bow);
+      if (box.leap >= 0) {
+        const leap = boxLeap(Math.max(0, box.leap - FIXED_SECONDS + alpha * FIXED_SECONDS), box.gain, Math.sign(dock.x), false, this.leaping);
+        group.position.set(dock.x + leap.x, dock.y + leap.y, dock.z + leap.z * FORWARD);
+        group.scale.set(leap.size * (1 + 0.1 * leap.squash), leap.size * (1 - 0.3 * leap.squash), leap.size * (1 + 0.1 * leap.squash));
+        group.rotation.set(leap.tilt, leap.spin, 0);
+      }
+      // Waiting, a box shows its pattern large on top; at its dock it slides down onto the label facing the player.
+      badge.position.set(0, (BOX.height + 0.02) * (1 - t) + 0.276 * t + 0.3 * Math.sin(Math.PI * t), 0.778 * t);
+      badge.rotation.x = -Math.PI / 2 + (Math.PI / 2 + APRON.lean) * t;
+      badge.scale.setScalar(2.1 * (1 - t) + 1.55 * t);
+      group.updateMatrix();
+      const tint = this.tints.get(box.color)!;
+      shells.setColorAt(shells.count, tint);
+      shells.setMatrixAt(shells.count++, group.matrix);
+      if (t <= 0) continue;
+      aprons.setColorAt(aprons.count, tint);
+      aprons.setMatrixAt(aprons.count++, matrix.makeScale(1, 1, t).premultiply(group.matrix));
+      for (let slot = 0; slot < 3; slot++) {
+        const mesh = BOX_FILL_ORDER.indexOf(slot) < box.fill ? lit : unlit;
+        mesh.setMatrixAt(mesh.count++, pocket.makeTranslation((slot - 1) * BOX.slotSpacing, BOX.height - 0.09, 0).premultiply(group.matrix));
+      }
+    }
+    for (const mesh of [shells, aprons]) mesh.instanceColor!.needsUpdate = true;
+    for (const mesh of [shells, aprons, lit, unlit]) mesh.instanceMatrix.needsUpdate = true;
+  }
+
+  dispose(): void { for (const mesh of [this.shells, this.aprons, this.lit, this.unlit]) mesh.dispose(); }
+}

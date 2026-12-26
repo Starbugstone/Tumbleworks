@@ -1,4 +1,5 @@
-import { BOX, dockX, MARBLE_RADIUS, RACEWAY, SLOT_PITCH, Track, type Dish } from '../machine/layout';
+import { cos, sin } from '../engine/exact-math';
+import { BOX, dockX, entryDistanceFor, MARBLE_RADIUS, RACEWAY, RIDE_Y, SLOT_PITCH, Track, type Dish } from '../machine/layout';
 import { BELT, CAPACITY } from './rules';
 
 /**
@@ -31,6 +32,19 @@ export const SPOUT = { y: 3.72, z: -1.46 } as const;
 const TURN = 0.8;
 export const TRACK = new Track((BELT * SLOT_PITCH - 2 * Math.PI * TURN) / 4, TURN, 0.5);
 export const DISH: Dish = { half: 1.7, mouthY: 3.4, rimY: 5.2, backRimY: 3.82, mouth: { back: -1.9, front: 0.72 }, neckY: 2.45, neck: { halfX: 0.5, halfZ: 0.45, z: -0.5 } };
+
+/**
+ * From the neck the marbles go down to the belt and round onto it as the belt itself would carry them: one file a slot
+ * apart, so none meets the next in the bend. `along` is how far a slot is past the landing.
+ */
+const BEND = 0.52, STRAIGHT = BEND - BEND * Math.PI / 2, ENTRY = entryDistanceFor(TRACK);
+export const DROP = { bend: BEND, top: DISH.neckY + RADIUS, foot: RIDE_Y + BEND } as const;
+export function chuteAt(along: number, lateral: number): Point {
+  const turn = Math.max(0, (along - STRAIGHT) / BEND), y = turn ? RIDE_Y + BEND * (1 - sin(turn)) : DROP.foot + STRAIGHT - along;
+  const z = TRACK.point(ENTRY, lateral).z, back = Math.max(0, Math.min(1, (y - DROP.foot) / (DROP.top - DROP.foot)));
+  return { x: BEND * (1 - cos(turn)), y, z: z + (DISH.neck.z - z) * back };
+}
+export const CHUTE_RUN = { steps: 13, end: BEND, at: chuteAt } as const;
 
 /** The glass is drawn up to here. The wall the marbles know goes on above it, for the rare one that jumps. */
 export const GLASS_RIM = 4.3;

@@ -60,7 +60,7 @@ export class Way {
 /** How far out of the rack a marble travels to pass in front of lids and tubes, and how high above the mouths. */
 export const PASS = { along: 4.41, out: 1.02 } as const;
 const seat = (tube: number, slot: number): Point => rackPoint(tubeX(tube), FIRST + slot * STEP, 0);
-const across: Way[][] = [], down: Way[] = [];
+const across: Way[][] = [], down: Way[] = [], out: Way[] = [];
 
 /** From the lowest place of one tube, out of its mouth, over the front of the rack and down to the lowest place of another. */
 export function acrossWay(from: number, to: number): Way {
@@ -70,6 +70,9 @@ export function acrossWay(from: number, to: number): Way {
     rackPoint(b, PASS.along, PASS.out), rackPoint(b, PASS.along, 0), seat(to, 0),
   ], ACROSS);
 }
+
+/** From the lowest place of a tube out of its mouth to where flights begin: the way into the player's hand. */
+export const outWay = (tube: number): Way => out[tube] ??= new Way([seat(tube, 0), rackPoint(tubeX(tube), PASS.along, 0), rackPoint(tubeX(tube), PASS.along, PASS.out)], ACROSS);
 
 /** From the top place of a tube down through its gate, along the gutter and over the dish, where physics takes over. */
 export function downWay(tube: number): Way {

@@ -1,0 +1,221 @@
+import * as THREE from 'three';
+import { OBB } from 'three/examples/jsm/math/OBB.js';
+import { vi } from 'vitest';
+import type { GameServices } from '../../src/engine/contracts';
+import { RelayRuntime } from '../../src/gameplays/relay';
+import { RELAY_BOARDS } from '../../src/relay/boards';
+import { RADIUS } from '../../src/relay/layout';
+import type { RelayMarbles } from '../../src/view/relay-marbles';
+import { browser } from './tube-stage';
+
+interface Seen { readonly dropped: boolean; readonly flown: number; readonly flownBefore: number; readonly dock: number; readonly box: number; readonly slot: number }
+/** What the checks read of the running view. */
+export interface RelayProbe {
+  readonly scene: THREE.Scene;
+  readonly crowd: { readonly mesh: THREE.InstancedMesh; readonly drawn: readonly number[] };
+  readonly body: THREE.Mesh;
+  readonly belt: { readonly mesh: THREE.Mesh };
+  readonly jam: THREE.Mesh;
+  readonly lids: THREE.InstancedMesh; readonly rails: THREE.InstancedMesh; readonly gates: THREE.InstancedMesh;
+  readonly marks: readonly THREE.Mesh[];
+  readonly seen: readonly Seen[];
+  readonly marbles: RelayMarbles;
+  readonly boxes: { readonly boxes: readonly { readonly dock: number; readonly index: number; readonly group: THREE.Group; readonly leap: number; readonly along: number; readonly alongBefore: number }[] };
+  readonly resting: boolean;
+  step(events: readonly never[]): void; jumped(): void; aboutToStep(): void;
+}
+
+/** The real runtime and view on a stage that draws nothing. Every marble drawn notes whose it is. */
+export function openRelay(id: string, reduced = false) {
+  const known = browser(reduced);
+  // The physics engine reads the clock from the window it finds.
+  for (const [name, value] of Object.entries({ ...known, window: { ...known.window, performance } })) vi.stubGlobal(name, value);
+  const canvas = { clientWidth: 375, clientHeight: 690 };
+  const renderer = new Proxy({}, { get: (_, key) => key === 'getClearColor' ? (into: THREE.Color) => into : key === 'domElement' ? canvas : () => 0 });
+  const stage = { canvas, renderer, rect: { left: 0, top: 0, width: 375, height: 690 }, createScene: () => new THREE.Scene(), disposeScene: () => undefined, lightFrom: () => undefined, fitShadows: () => undefined, draw: () => undefined };
+  const runtime = new RelayRuntime(RELAY_BOARDS.find((board) => board.id === id)!, { stage } as unknown as GameServices);
+  const view = (runtime as unknown as { view: RelayProbe }).view, crowd = view.crowd as unknown as { drawn: number[]; set(id: number, ...rest: number[]): void; commit(): void }, set = crowd.set.bind(crowd), commit = crowd.commit.bind(crowd);
+  crowd.drawn = [];
+  let fresh = true;
+  crowd.set = (marble, ...rest) => { if (fresh) { crowd.drawn.length = 0; fresh = false; } if ((rest[7] ?? 1) > 0.001) crowd.drawn.push(marble); set(marble, ...rest); };
+  crowd.commit = () => { if (fresh) crowd.drawn.length = 0; fresh = true; commit(); };
+  return { runtime, view, game: runtime.machine };
+}
+
+/** No marble and margin asks further than this. */
+const REACH = 0.42, CELL = 0.3;
+const key = (x: number, y: number, z: number): number => (x + 64) * 65536 + (y + 64) * 256 + z + 64;
+/** Triangles sorted into the cells of space they come near, so that a marble only meets its neighbours. */
+export class Soup {
+  private readonly cells = new Map<number, number[]>();
+  private readonly triangle = new THREE.Triangle();
+  private readonly near = new THREE.Vector3();
+  constructor(readonly corners: Float64Array) {
+    const cell = new THREE.Box3(), triangle = new THREE.Triangle(), low = new THREE.Vector3(), high = new THREE.Vector3();
+    for (let i = 0; i < corners.length; i += 9) {
+      triangle.a.fromArray(corners, i); triangle.b.fromArray(corners, i + 3); triangle.c.fromArray(corners, i + 6);
+      low.copy(triangle.a).min(triangle.b).min(triangle.c).subScalar(REACH).divideScalar(CELL).floor();
+      high.copy(triangle.a).max(triangle.b).max(triangle.c).addScalar(REACH).divideScalar(CELL).floor();
+      for (let x = low.x; x <= high.x; x++) for (let y = low.y; y <= high.y; y++) for (let z = low.z; z <= high.z; z++) {
+        cell.min.set(x, y, z).multiplyScalar(CELL).subScalar(REACH); cell.max.set(x + 1, y + 1, z + 1).multiplyScalar(CELL).addScalar(REACH);
+        if (!cell.intersectsTriangle(triangle)) continue;
+        const at = key(x, y, z), known = this.cells.get(at);
+        if (known) known.push(i); else this.cells.set(at, [i]);
+      }
+    }
+  }
+  /** How far a point is from the nearest triangle, or `limit` when none is nearer. */
+  distance(point: THREE.Vector3, limit: number): number {
+    let best = limit;
+    const { corners: c, triangle } = this;
+    for (const i of this.cells.get(key(Math.floor(point.x / CELL), Math.floor(point.y / CELL), Math.floor(point.z / CELL))) ?? []) {
+      triangle.a.fromArray(c, i); triangle.b.fromArray(c, i + 3); triangle.c.fromArray(c, i + 6);
+      best = Math.min(best, triangle.closestPointToPoint(point, this.near).distanceTo(point));
+    }
+    return best;
+  }
+}
+/** A mesh's triangles in the world. */
+export function trianglesOf(mesh: THREE.Mesh): Float64Array {
+  mesh.updateWorldMatrix(true, false);
+  const at = mesh.geometry.getAttribute('position'), index = mesh.geometry.index, count = index?.count ?? at.count, points = new Float64Array(count * 3), corner = new THREE.Vector3();
+  for (let i = 0; i < count; i++) corner.fromBufferAttribute(at, index ? index.getX(i) : i).applyMatrix4(mesh.matrixWorld).toArray(points, i * 3);
+  return points;
+}
+
+export type Part = 'body' | 'glass' | 'frame' | 'belt' | 'gate' | 'lid' | 'rail' | 'box' | 'pocket' | 'marble' | 'pile' | 'crates' | 'cabinet';
+export const PARTS: readonly Part[] = ['body', 'glass', 'frame', 'belt', 'gate', 'lid', 'rail', 'box', 'pocket', 'marble', 'pile', 'crates', 'cabinet'];
+export type Rooms = Record<Part, { gap: number; where: string }>;
+export const rooms = (): Rooms => Object.fromEntries(PARTS.map((part) => [part, { gap: Infinity, where: '' }])) as Rooms;
+
+/** The parts that never move are the same on every board: sorted once for all checks. */
+let fixed: readonly { readonly part: Part; readonly soup: Soup }[] | null = null;
+export function fixedParts(view: RelayProbe): NonNullable<typeof fixed> {
+  if (fixed) return fixed;
+  const moving = new Set<THREE.Object3D>([view.crowd.mesh, view.lids, view.rails, view.gates, view.jam, ...view.marks]), found: { part: Part; soup: Soup }[] = [];
+  view.scene.traverse((object) => {
+    if (!(object instanceof THREE.Mesh) || object instanceof THREE.InstancedMesh || moving.has(object) || object.parent?.userData['box'] || object.geometry instanceof THREE.InstancedBufferGeometry) return;
+    for (let at: THREE.Object3D | null = object; at; at = at.parent) if (view.boxes.boxes.some(({ group }) => group === at)) return;
+    const { material } = object as THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
+    const part: Part = object === view.body ? 'body' : object === view.belt.mesh ? 'belt' : material.name === 'clear-plastic' ? 'glass' : 'frame';
+    // The table and the sea lie below everything.
+    const points = trianglesOf(object), box = new THREE.Box3().setFromArray(points);
+    if (box.max.y > 0.3) found.push({ part, soup: new Soup(points) });
+  });
+  return fixed = found;
+}
+
+const LOCAL = new WeakMap<THREE.BufferGeometry, THREE.Box3[]>();
+/** The boxes a small moving part is made of, in its own space. Rails are two, everything else is one. */
+function shapes(mesh: THREE.InstancedMesh, split: boolean): THREE.Box3[] {
+  let known = LOCAL.get(mesh.geometry);
+  if (!known) {
+    const at = mesh.geometry.getAttribute('position'), sides = split ? [-1, 1] : [0], point = new THREE.Vector3();
+    known = sides.map((side) => { const box = new THREE.Box3(); for (let i = 0; i < at.count; i++) if (point.fromBufferAttribute(at, i).x * side >= 0) box.expandByPoint(point); return box; });
+    LOCAL.set(mesh.geometry, known);
+  }
+  return known;
+}
+const corner = new THREE.Vector3(), size = new THREE.Vector3(), inverse = new THREE.Matrix4(), local = new THREE.Vector3();
+/** The room between a ball and a box that is turned and stretched along its own axes. */
+function room(point: THREE.Vector3, radius: number, box: THREE.Box3, matrix: THREE.Matrix4): number {
+  inverse.copy(matrix).invert();
+  local.copy(point).applyMatrix4(inverse);
+  box.clampPoint(local, corner);
+  if (corner.equals(local)) return -radius;
+  return corner.applyMatrix4(matrix).distanceTo(point) - radius;
+}
+
+const matrix = new THREE.Matrix4(), centre = new THREE.Vector3(), other = new THREE.Vector3();
+const BOX_SHELL = new THREE.Box3(new THREE.Vector3(-1.12, 0, -0.5), new THREE.Vector3(1.12, 0.46, 0.5)), APRON = new THREE.Box3(new THREE.Vector3(-1.09, 0.03, 0.5), new THREE.Vector3(1.09, 0.45, 0.98));
+/** The physics engine has it: it may be pressed a little into whatever it leans on, as in Funnel Sort. */
+const loose = ({ at, seen }: { at: THREE.Vector3; seen: Seen }): boolean => seen.dropped && seen.flown === 0 && at.y > 2.6;
+const measured = new Map<string, { gaps: { part: Part; gap: number }[] }>();
+/** How far a flight may have come before its marble is going into its own pocket, whose rim it touches. */
+const INTO_POCKET = 0.72;
+/**
+ * The room between every marble as drawn and every part as drawn, in this very frame, and between marbles. Negative is one
+ * plastic inside another. Real triangles for all that is fixed; the box round it for each lid, rail, gate and receiving box.
+ */
+export function measure(view: RelayProbe, into: Rooms, where: () => string): void {
+  const { crowd: { mesh, drawn } } = view, note = (part: Part, gap: number, what: () => string): void => { if (gap < into[part].gap) into[part] = { gap, where: `${where()} ${what()}` }; };
+  const balls = drawn.map((id, i) => { mesh.getMatrixAt(i, matrix); return { id, at: new THREE.Vector3().setFromMatrixPosition(matrix), radius: matrix.getMaxScaleOnAxis() * RADIUS, seen: view.seen[id]! }; });
+  if (mesh.count !== drawn.length) throw new Error(`${mesh.count} drawn, ${drawn.length} noted`);
+  const moving: { part: Part; box: THREE.Box3; matrix: THREE.Matrix4 }[] = [];
+  for (const [part, many, split] of [['gate', view.gates, false], ['lid', view.lids, false], ['rail', view.rails, true]] as const) for (let i = 0; i < many.count; i++) {
+    const at = new THREE.Matrix4();
+    many.getMatrixAt(i, at);
+    for (const box of shapes(many, split)) moving.push({ part, box, matrix: at });
+  }
+  for (const { id, at, radius, seen } of balls) {
+    const say = (): string => `marble ${id} at ${at.toArray().map((v) => v.toFixed(3)).join(',')} r${radius.toFixed(2)}`, boxed = seen.dropped && seen.flown > 0;
+    const leaping = boxed && view.boxes.boxes.some((box) => box.dock === seen.dock && box.index === seen.box && box.leap >= 0);
+    if (!leaping) {
+      // Most marbles are at rest or on a way another took: what was measured there stands.
+      const place = `${at.x} ${at.y} ${at.z} ${radius}`;
+      let known = measured.get(place);
+      if (measured.size > 300_000) measured.clear();
+      if (!known) measured.set(place, known = { gaps: fixedParts(view).map(({ part, soup }) => ({ part, gap: soup.distance(at, Math.min(REACH, radius + 0.1)) - radius })) });
+      for (const { part, gap } of known.gaps) note(part, gap, say);
+    }
+    if (!boxed) for (const piece of moving) if (centre.setFromMatrixPosition(piece.matrix).distanceTo(at) < 6) note(piece.part, room(at, radius, piece.box, piece.matrix), say);
+    for (const { dock, index, group, leap } of view.boxes.boxes) {
+      if (!group.visible || group.position.distanceTo(at) > 2.4) continue;
+      const own = boxed && seen.dock === dock && seen.box === index;
+      if (own && seen.flown > INTO_POCKET) continue;
+      note(own ? 'pocket' : 'box', Math.min(room(at, radius, BOX_SHELL, group.matrix), group.scale.x > 0.7 ? room(at, radius, APRON, group.matrix) : Infinity), () => `${say()} box ${dock}:${index}${leap >= 0 ? ' leaping' : ''} its own ${boxed ? `${seen.dock}:${seen.box}:${seen.slot} at ${seen.flown.toFixed(2)}` : 'none'}`);
+    }
+  }
+  for (let a = 0; a < balls.length; a++) for (let b = a + 1; b < balls.length; b++) {
+    const one = balls[a]!, two = balls[b]!;
+    // Seated side by side they ride one box; in the dish they lean on one another as physics has them.
+    const seated = one.seen.flown >= 1 && two.seen.flown >= 1 && one.seen.dock === two.seen.dock && one.seen.box === two.seen.box;
+    if (seated || other.copy(one.at).distanceTo(two.at) > 1) continue;
+    note(loose(one) || loose(two) ? 'pile' : 'marble', one.at.distanceTo(two.at) - one.radius - two.radius, () => `${one.id} at ${one.at.toArray().map((v) => v.toFixed(2)).join(',')} and ${two.id} at ${two.at.toArray().map((v) => v.toFixed(2)).join(',')}`);
+  }
+}
+
+const CASE = new THREE.Box3(new THREE.Vector3(-1.1, 0.02, -0.48), new THREE.Vector3(1.1, 0.44, 0.48)), triangle = new THREE.Triangle(), around = new THREE.Box3();
+let near: Float64Array | null = null;
+/** Receiving boxes against one another and against the cabinet, the belt's rim and the gates' side of it: 0 is a cut, 1 is none. */
+export function measureBoxes(view: RelayProbe, into: Rooms, where: () => string): void {
+  const shown = view.boxes.boxes.filter(({ group }) => group.visible), note = (part: Part, gap: number, what: () => string): void => { if (gap < into[part].gap) into[part] = { gap, where: `${where()} ${what()}` }; };
+  if (!near) {
+    // The belt, the front and the cheeks: what a box could meet.
+    const keep: number[] = [];
+    for (const { soup: { corners: c } } of fixedParts(view)) for (let i = 0; i < c.length; i += 9) if (Math.max(c[i + 1]!, c[i + 4]!, c[i + 7]!) > 0.62 && Math.max(c[i + 2]!, c[i + 5]!, c[i + 8]!) > -2.2 && Math.min(c[i + 1]!, c[i + 4]!, c[i + 7]!) < 5) keep.push(...c.subarray(i, i + 9));
+    near = Float64Array.from(keep);
+  }
+  const solids = shown.map(({ dock, index, group, leap, along, alongBefore }) => ({ name: `${dock}:${index}${leap >= 0 ? ' leaping' : ''}`, group, still: leap < 0 && along === alongBefore, obb: new OBB(CASE.getCenter(new THREE.Vector3()), CASE.getSize(size).multiplyScalar(0.5).clone()).applyMatrix4(group.matrix) }));
+  for (let a = 0; a < solids.length; a++) for (let b = a + 1; b < solids.length; b++) note('crates', solids[a]!.obb.intersectsOBB(solids[b]!.obb) ? 0 : 1, () => `${solids[a]!.name} and ${solids[b]!.name}`);
+  for (const { name, group, still } of solids) {
+    if (still && !fresh) continue;
+    around.copy(CASE).applyMatrix4(group.matrix); inverse.copy(group.matrix).invert();
+    let hit = 1, at = '';
+    const { min, max } = around;
+    for (let i = 0; i < near.length && hit; i += 9) {
+      const n = near;
+      if (Math.max(n[i + 1]!, n[i + 4]!, n[i + 7]!) < min.y || Math.min(n[i + 1]!, n[i + 4]!, n[i + 7]!) > max.y || Math.max(n[i + 2]!, n[i + 5]!, n[i + 8]!) < min.z || Math.min(n[i + 2]!, n[i + 5]!, n[i + 8]!) > max.z || Math.max(n[i]!, n[i + 3]!, n[i + 6]!) < min.x || Math.min(n[i]!, n[i + 3]!, n[i + 6]!) > max.x) continue;
+      triangle.a.fromArray(n, i).applyMatrix4(inverse); triangle.b.fromArray(n, i + 3).applyMatrix4(inverse); triangle.c.fromArray(n, i + 6).applyMatrix4(inverse);
+      if (CASE.intersectsTriangle(triangle)) { hit = 0; at = [...n.subarray(i, i + 9)].map((v) => v.toFixed(2)).join(','); }
+    }
+    note('cabinet', hit, () => `${name} at ${group.position.toArray().map((v) => v.toFixed(2)).join(',')} x${group.scale.x.toFixed(2)} in ${at}`);
+  }
+}
+/** A box at rest is measured against the cabinet too when set: once is enough. */
+let fresh = true;
+export const restingBoxesToo = (on: boolean): void => { fresh = on; };
+
+const pictures = new Set<string>(), bits = new Float32Array(1), word = new Uint32Array(bits.buffer);
+/** True for a picture not yet seen: every marble, lid, rail, gate and box, wherever and whenever it was drawn. */
+export function newPicture(view: RelayProbe): boolean {
+  let a = 0x811c9dc5, b = 0x1b873593;
+  const mix = (value: number): void => { bits[0] = value; a = Math.imul(a ^ word[0]!, 0x01000193); b = Math.imul(b ^ word[0]!, 0x85ebca6b) ^ (b >>> 13); };
+  for (const mesh of [view.crowd.mesh, view.lids, view.rails, view.gates]) { mix(mesh.count); const { array } = mesh.instanceMatrix; for (let i = 0; i < mesh.count * 16; i++) if (i % 4 !== 3) mix(array[i]!); }
+  for (const { group, leap } of view.boxes.boxes) { mix(group.visible ? leap : -9); if (group.visible) for (const value of group.matrix.elements) mix(value); }
+  for (const { flown, dock, box } of view.seen) { mix(flown); mix(dock * 8 + box); }
+  const key = `${a} ${b}`;
+  if (pictures.has(key)) return false;
+  pictures.add(key);
+  return true;
+}

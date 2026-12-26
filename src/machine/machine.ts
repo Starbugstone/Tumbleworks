@@ -115,6 +115,8 @@ interface Saved {
 const BOX_REST_Y = BOX.floorThickness + MARBLE_RADIUS;
 /** Steps from the neck's pick to the landing, counting the pick step. The belt moves on meanwhile. */
 const EXIT_STEPS = Math.ceil((FUNNEL.exitSeconds + FUNNEL.dropSeconds) / TICK_SECONDS - 1e-6);
+/** Steps in which a marble picked for a site's chute gets from where it lay to its place in the file. */
+const CHUTE_JOIN_STEPS = 3;
 const FALL_NUDGE_SECONDS = 4;
 const FALL_RESCUE_SECONDS = 8;
 const easeInOut = (t: number): number => t * t * (3 - 2 * t);
@@ -545,7 +547,7 @@ export class Machine implements Replayable {
   /** The belt offset the entry will have when a marble picked now reaches the bottom of the chute. */
   private landingOffset(): number {
     const length = this.track.length;
-    const beltThen = this.control.belt + RACEWAY.speed * TICK_SECONDS * (EXIT_STEPS - 1);
+    const beltThen = this.control.belt + RACEWAY.speed * TICK_SECONDS * ((this.site?.chute.steps ?? EXIT_STEPS) - 1);
     return (((this.entryDistance - beltThen) % length) + length) % length;
   }
 
@@ -621,13 +623,27 @@ export class Machine implements Replayable {
     body.setAngvel({ x: 0, y: 0, z: 0 }, false);
     body.setBodyType(RAPIER.RigidBodyType.KinematicPositionBased, false);
     // It slips out of the pile without touching it; a moving kinematic ball would fling its neighbours.
-    body.collider(0).setCollisionGroups(PARKED_GROUPS);
+    // A site's chute leads it straight down, so the pile may rest on it until it is gone.
+    body.collider(0).setCollisionGroups(this.site ? PLACED_GROUPS : PARKED_GROUPS);
     this.control.lastEntryTick = this.control.tick;
   }
 
+  /** How far its belt slot is past the landing; negative on the way there. */
+  private pastEntry(marble: MarbleControl): number {
+    const { length } = this.track;
+    return (this.control.belt + marble.offset - this.entryDistance + length * 1.5) % length - length / 2;
+  }
   /** Down through the neck, then a short drop onto the belt where it joins the flow. */
   private updateExiting(marble: MarbleControl): void {
     const body = this.marbleBody(marble.id);
+    if (this.site) {
+      const step = Math.round(marble.time / TICK_SECONDS), { steps, at } = this.site.chute;
+      const slot = at(this.pastEntry(marble), marble.lateral), t = Math.min(step / CHUTE_JOIN_STEPS, 1);
+      body.setNextKinematicTranslation({ x: marble.fromX + (slot.x - marble.fromX) * t, y: marble.fromY + (slot.y - marble.fromY) * t, z: marble.fromZ + (slot.z - marble.fromZ) * t });
+      this.roll(marble, 0, 0);
+      if (step + 1 >= steps) this.joinBelt(marble, body);
+      return;
+    }
     const neck = { x: 0, y: this.dish.neckY - MARBLE_RADIUS * 0.4, z: this.dish.neck.z };
     if (marble.time < FUNNEL.exitSeconds) {
       const t = easeInOut(marble.time / FUNNEL.exitSeconds);
@@ -683,7 +699,12 @@ export class Machine implements Replayable {
     const point = this.track.point(distance, marble.lateral);
     let { x, z } = point;
     let y = RIDE_Y + point.y;
-    if (marble.phase === 'merging') {
+    if (marble.phase === 'merging' && this.site) {
+      // Still on the site's bend from the chute into the belt.
+      const past = this.pastEntry(marble);
+      if (past < this.site.chute.end) ({ x, y, z } = this.site.chute.at(past, marble.lateral));
+      else marble.phase = 'riding';
+    } else if (marble.phase === 'merging') {
       const t = Math.min(marble.time / FLIGHT.mergeSeconds, 1);
       const eased = easeInOut(t);
       x = marble.fromX + (x - marble.fromX) * eased;

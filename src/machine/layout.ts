@@ -235,6 +235,8 @@ export interface MachineSite {
   readonly track: Track;
   /** Slows a marble in the dish: it comes in rolling, and must not run up the other side and out. */
   readonly drag: number;
+  /** The way from the neck onto the belt: steps from pick to landing, and where the belt slot is that far past the landing. */
+  readonly chute: { readonly steps: number; readonly end: number; at(along: number, lateral: number): Place };
   /** The box standing at a dock, and the one with this many queued boxes ahead of it. */
   dock(dock: number): Place;
   queued(dock: number, ahead: number): Place & { readonly scale: number };

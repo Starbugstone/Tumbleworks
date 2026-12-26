@@ -50,9 +50,19 @@ export function downRun(tube: number, ids: readonly number[], start: number): Ru
   return { kind: 'down', from: tube, to: tube, ids, head, span, start, ticks: Math.ceil(last / ROLL.speed + ROLL.over / 2) };
 }
 
-/** Where the marble at this place in the file is, at a time that may fall between two ticks. */
-export function runPoint(run: Run, place: number, time: number, into: Point): Point {
-  return wayOf(run).point(run.head - place * STEP + gone(run, time), into);
+/** A marble drawn standing further on than its place gives that lead up over this much of its way, and never turns back. */
+const giveUp = (lead: number): number => Math.max(1.6, lead * 1.8);
+/** Where the marble at this place in the file is, at a time that may fall between two ticks. `lead` is only for drawing. */
+export function runPoint(run: Run, place: number, time: number, into: Point, lead = 0): Point {
+  const far = gone(run, time);
+  return wayOf(run).point(run.head - place * STEP + far + (lead ? lead * Math.max(0, 1 - far / giveUp(lead)) : 0), into);
+}
+/** The moment a marble of a file that is on its way has come within this distance of the end of the way itself. */
+export function reaches(run: Run, place: number, distance: number): number {
+  const goal = wayOf(run).length - distance - run.head + place * STEP;
+  let time = run.start;
+  while (time < run.start + run.ticks && gone(run, time) < goal) time += 0.25;
+  return time;
 }
 /** The first tick at which this marble has come to the end of its way. */
 export function arrives(run: Run, place: number): number {
@@ -85,7 +95,8 @@ export function nears(run: Run, distance: number): number {
 const QUARTERS = 4;
 /**
  * The first start, no sooner than this one, from which a new file meets no marble already on its way. Those keep their
- * times, so a wait ends with the last of them. Both files are swept four times a tick and in a straight line between.
+ * times, so a wait ends with the last of them. Both files are swept four times a tick and in a straight line between; one
+ * that comes to rest in a tube must also be in nobody's way there, for a marble may yet pass through its place.
  */
 export function clearStart(make: (start: number) => Run, soonest: number, others: readonly { at(time: number, into: Point): Point | null; until: number }[]): Run {
   const last = Math.max(soonest, ...others.map(({ until }) => until)), here: Point = { x: 0, y: 0, z: 0 };
@@ -102,10 +113,11 @@ export function clearStart(make: (start: number) => Run, soonest: number, others
   const probe = make(0), own: Float64Array[] = [];
   const file = (quarter: number): Float64Array => own[quarter] ??= Float64Array.from(probe.ids.flatMap((_, place) => { runPoint(probe, place, quarter / QUARTERS, here); return [here.x, here.y, here.z]; }));
   const meets = (start: number): boolean => {
-    for (let quarter = 0; quarter < probe.ticks * QUARTERS; quarter++) {
+    const flight = probe.ticks * QUARTERS, until = probe.kind === 'across' ? Infinity : flight;
+    for (let quarter = 0; quarter < until; quarter++) {
       const time = start * QUARTERS + quarter;
       if (time >= last * QUARTERS) return false;
-      const a = file(quarter), b = file(quarter + 1), p = traffic(time), q = traffic(time + 1);
+      const a = file(Math.min(quarter, flight)), b = file(Math.min(quarter + 1, flight)), p = traffic(time), q = traffic(time + 1);
       for (let i = 0; i < a.length; i += 3) for (let j = 0; j < p.length; j += 3) {
         if (Number.isNaN(p[j]!) || Number.isNaN(q[j]!)) continue;
         const x = a[i]! - p[j]!, y = a[i + 1]! - p[j + 1]!, z = a[i + 2]! - p[j + 2]!;
