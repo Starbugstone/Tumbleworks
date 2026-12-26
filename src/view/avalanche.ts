@@ -31,7 +31,9 @@ const scatter = (index: number, salt: number): number => { const v = Math.sin(in
 /** A block of snow at home in the mass: `along` runs from its tail (0) to its front (1), `across` from bank to bank. */
 export interface Chunk { readonly radius: number; readonly along: number; readonly across: number; readonly ahead: number; readonly spin: number }
 /** Distance along the lane where the gate is hinged, and the clear half width between its cheeks. */
-const GATE_AT = 4.05, THROAT = 1.02, LEAF = .92;
+const GATE_AT = 4.05, THROAT = 1.02, LEAF = .92, LEAF_THICK = .09;
+/** Air kept between the leaf's face and the snow, and how far past its ends that is held before it eases away. */
+const LEAF_GAP = .035, LEAF_PAD = .32;
 /** Past the run's trestles the lane opens and the snow may fan out. */
 const TOE_AT = 8.3;
 /** Under the run the mass is pressed low between these distances, so it passes well below the chute. */
@@ -101,6 +103,7 @@ export class Avalanche {
   private readonly wire: readonly THREE.Vector3[];
   private readonly gate = new THREE.Vector3();
   private readonly gateTurn = new THREE.Quaternion();
+  private readonly downhill = new THREE.Vector3();
   private gateDrop = 0;
   private surface: { position: THREE.BufferAttribute; normal: THREE.BufferAttribute };
   private baked?: { geometry: THREE.BufferGeometry; points: Float32Array; normals: Float32Array; starts: readonly number[] };
@@ -175,8 +178,23 @@ export class Avalanche {
     const x = row.x - row.alongX * bow - row.alongZ * aside, z = row.z - row.alongZ * bow + row.alongX * aside;
     target.set(x, this.height(x, z) + this.lift(distance) + row.height * (1 - square * square) * (1 - rough + rough * 1.25 * crown), z);
   }
-  /** Clear of the ground between its vertices, most on the uneven toe, and of the fallen gate where the snow runs over it. */
-  private lift(distance: number): number { return .045 + .055 * ease((distance - TOE_AT) / .8) + .16 * Math.min(ease((distance - GATE_AT + .35) / .4), ease((GATE_AT + LEAF + .5 - distance) / .4)); }
+  /** Clear of the ground between its vertices, most on the uneven toe. */
+  private lift(distance: number): number { return .045 + .055 * ease((distance - TOE_AT) / .8); }
+  /** How far the leaf has dropped from upright: it hangs on its hinge and gathers speed. */
+  private leafAngle(seconds: number): number { return this.gateDrop * clamp((seconds - this.opened) / GATE_FALL) ** 2; }
+  /**
+   * Hold snow of a given radius on the uphill face of the leaf as it stands at `angle`, whether that is behind the
+   * upright gate or on top of the fallen one. The leaf only ever falls away from the snow. Tells whether it moved.
+   */
+  private clearLeaf(p: THREE.Vector3, radius: number, angle: number): boolean {
+    const { x: sideX, z: sideZ } = this.downhill, forward = (p.x - this.gate.x) * sideX + (p.z - this.gate.z) * sideZ;
+    if (Math.abs(forward) > LEAF + LEAF_PAD + radius + .4) return false;
+    const sin = Math.sin(angle), cos = Math.cos(angle), up = p.y - this.gate.y, reach = forward * sin + up * cos;
+    const past = Math.max(0, -reach - LEAF_PAD - radius, reach - LEAF - LEAF_PAD - radius);
+    const short = LEAF_THICK / 2 + LEAF_GAP + radius - past - (up * sin - forward * cos);
+    if (short <= 0) return false;
+    p.x -= sideX * cos * short; p.z -= sideZ * cos * short; p.y += sin * short; return true;
+  }
 
   /** Centre of one block at a film time; returns how far it has rolled, in radians. */
   chunkAt(index: number, seconds: number, target: THREE.Vector3): number {
@@ -197,11 +215,19 @@ export class Avalanche {
       this.locate(row); this.surfaceAt(row, chunk.along, chunk.across, .8, p);
       // Sunk out of sight in the waiting field, thrown up as it breaks, half buried again in the heap.
       const sink = mix(mix(-.92, mix(.30, -.05, ease((row.run - .7) / .3)), row.loose), -.6, row.pressed);
-      let floor = -Infinity;
-      for (const [u, w] of UNDERSIDE) floor = Math.max(floor, this.height(p.x + u * radius, p.z + w * radius) + radius * Math.sqrt(1 - u * u - w * w));
-      path.set([p.x, Math.max(p.y + sink * radius, floor + this.lift(row.distance)), p.z, row.distance], k * 4);
+      p.y += sink * radius; this.settleOn(p, radius, row.distance);
+      // Against the leaf as it stood one step earlier: the straight line between two steps then stays clear as well.
+      this.clearLeaf(p, radius, this.leafAngle(this.opened + TAIL_LAG * (1 - chunk.along) + SLIDE_SECONDS * (k - 1) / PATH_STEPS));
+      this.settleOn(p, radius, row.distance); path.set([p.x, p.y, p.z, row.distance], k * 4);
     }
     return path;
+  }
+
+  /** Raise a block until its underside clears the ground. */
+  private settleOn(p: THREE.Vector3, radius: number, distance: number): void {
+    let floor = -Infinity;
+    for (const [u, w] of UNDERSIDE) floor = Math.max(floor, this.height(p.x + u * radius, p.z + w * radius) + radius * Math.sqrt(1 - u * u - w * w));
+    p.y = Math.max(p.y, floor + this.lift(distance));
   }
 
   pose(seconds: number, reduced = false): void {
@@ -220,17 +246,18 @@ export class Avalanche {
       this.roll.setFromAxisAngle(this.axis.set(1, 0, .12 * (i % 3 - 1)).normalize(), angle);
       this.place(i + 1, this.point, this.turn.setFromAxisAngle(this.axis.set(0, 1, 0), this.chunks[i]!.spin).premultiply(this.roll));
     }
-    const fall = clamp((slide - this.opened) / GATE_FALL);
-    this.place(leaf, this.gate, this.turn.setFromAxisAngle(this.axis.set(1, 0, 0), this.gateDrop * fall * fall).premultiply(this.gateTurn));
+    this.place(leaf, this.gate, this.turn.setFromAxisAngle(this.axis.set(1, 0, 0), this.leafAngle(slide)).premultiply(this.gateTurn));
     this.changed(0, leaf + 1);
   }
   private poseMass(seconds: number): void {
     this.settleRows(seconds);
-    const points = this.surface.position.array as Float32Array, normals = this.surface.normal.array as Float32Array, p = this.point;
+    const angle = this.leafAngle(seconds), points = this.surface.position.array as Float32Array, normals = this.surface.normal.array as Float32Array, p = this.point;
     for (let i = 0, k = 0; i < ROWS; i++) for (let j = 0; j < COLUMNS; j++, k++) {
       this.surfaceAt(this.rows[i]!, this.alongs[i]!, 2 * j / (COLUMNS - 1) - 1, this.crowns[k]!, p);
+      if (Math.abs(this.rows[i]!.distance - GATE_AT) < 2.2 && this.clearLeaf(p, 0, angle)) p.y = Math.max(p.y, this.height(p.x, p.z) + .045);
       points[k * 3] = p.x; points[k * 3 + 1] = p.y; points[k * 3 + 2] = p.z;
     }
+    if (seconds < this.opened + GATE_FALL) this.keepOrder(points);
     for (let i = 0, k = 0; i < ROWS; i++) for (let j = 0; j < COLUMNS; j++, k++) {
       const a = (i > 0 ? k - COLUMNS : k) * 3, b = (i < ROWS - 1 ? k + COLUMNS : k) * 3, c = (j > 0 ? k - 1 : k) * 3, d = (j < COLUMNS - 1 ? k + 1 : k) * 3;
       const ux = points[b]! - points[a]!, uy = points[b + 1]! - points[a + 1]!, uz = points[b + 2]! - points[a + 2]!;
@@ -239,6 +266,14 @@ export class Avalanche {
       normals[k * 3] = nx * size; normals[k * 3 + 1] = ny * size; normals[k * 3 + 2] = nz * size;
     }
     if (!this.baked) { this.surface.position.needsUpdate = true; this.surface.normal.needsUpdate = true; }
+  }
+  /** Tall snow leaning on the falling leaf never tips over the low snow in front of it: it stays uphill, off the leaf. */
+  private keepOrder(points: Float32Array): void {
+    const { x, z } = this.downhill;
+    for (let k = (ROWS - 1) * COLUMNS - 1; k >= 0; k--) {
+      const a = k * 3, b = (k + COLUMNS) * 3, over = (points[a]! - points[b]!) * x + (points[a + 2]! - points[b + 2]!) * z + .002;
+      if (over > 0) { points[a] = points[a]! - x * over; points[a + 2] = points[a + 2]! - z * over; }
+    }
   }
   /** The snow surface at rest order: rows from tail to front, columns from bank to bank. */
   private mass(): THREE.BufferGeometry {
@@ -291,6 +326,8 @@ export class Avalanche {
       attribute.needsUpdate = true;
     }
   }
+  /** The parts' geometries belong to the machine; the powder is this effect's own. */
+  dispose(): void { this.powder.dispose(); }
   private height(x: number, z: number): number {
     const y = this.ground(x, z); if (y === undefined) throw new Error('The snow slide needs land under its whole lane'); return y;
   }
@@ -323,7 +360,7 @@ export class Avalanche {
     const hinge = this.lane.at(GATE_AT, 0, new THREE.Vector3()), ahead = this.lane.at(GATE_AT + LEAF, 0, new THREE.Vector3());
     const yaw = Math.atan2(ahead.x - hinge.x, ahead.z - hinge.z), rise = this.height(hinge.x, hinge.z);
     this.gateTurn.setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
-    this.gate.copy(hinge).setY(rise + .11);
+    this.gate.copy(hinge).setY(rise + .11); this.downhill.set(Math.sin(yaw), 0, Math.cos(yaw));
     this.gateDrop = Math.PI / 2 + Math.atan2(rise - this.height(ahead.x, ahead.z), LEAF) - .04;
     for (const side of [-1, 1]) {
       const cheek = this.lane.at(GATE_AT, side * (THROAT + .14), new THREE.Vector3()), y = this.height(cheek.x, cheek.z);
@@ -360,7 +397,7 @@ function snowball(radius: number, index: number, crumb: boolean): THREE.BufferGe
   return painted(geometry, SNOW[index % SNOW.length]!);
 }
 /** Boarded leaf, hinged at its foot. It stands across the lane and falls flat downhill. */
-function gateLeaf(): THREE.BufferGeometry { return painted(new THREE.BoxGeometry(THROAT * 2 - .06, LEAF, .09).translate(0, LEAF / 2, 0), 0xb4472f); }
+function gateLeaf(): THREE.BufferGeometry { return painted(new THREE.BoxGeometry(THROAT * 2 - .06, LEAF, LEAF_THICK).translate(0, LEAF / 2, 0), 0xb4472f); }
 /** Red signal weight hung from a saddle that straddles the wire. The wire runs along the saddle's z axis. */
 function runner(): THREE.BufferGeometry {
   const parts = [new THREE.OctahedronGeometry(.30, 0).scale(.85, 1.2, .85).translate(0, -.46, 0).toNonIndexed(),

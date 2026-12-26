@@ -67,6 +67,7 @@ export class Powder {
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.mesh.setColorAt(0, this.tint.setScalar(0));
   }
+  dispose(): void { this.mesh.dispose(); this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); }
   get count(): number { return this.puffs.length; }
   /** Centre of one puff; returns its radius, 0 while it is not there. */
   puffAt(index: number, seconds: number, target: THREE.Vector3): number {

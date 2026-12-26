@@ -1,10 +1,12 @@
-import { type BufferAttribute, type Mesh, MeshBasicMaterial, Vector3 } from 'three';
+import { Box3, type BufferAttribute, type BufferGeometry, type InstancedMesh, type Material, Mesh, MeshBasicMaterial, Vector3 } from 'three';
 import { expect, it } from 'vitest';
 import { Avalanche, GATE_DELAY, GATE_FALL } from '../../src/view/avalanche';
 import { WorldKitAssets } from '../../src/view/world-kit';
 import { VillageCinematic } from '../../src/world/village-cinematic';
 import { compileTerrain, terrainFieldHeight, terrainHeightAt, type VillageTerrainSpec } from '../../src/world/village-terrain';
 import { cinematicWorld } from './cinematic-world-fixture';
+import { appendMeshTriangles, surfaceTriangles, type SurfaceTriangle } from './surface-overlap';
+import { triangleCrossing } from './village-geometry';
 import { RIDGE_SLIDE, WINDWARD_RIDGE } from '../../src/world/villages/windward-ridge';
 
 const route = new VillageCinematic(WINDWARD_RIDGE.plan), terrain = compileTerrain(WINDWARD_RIDGE.cinematicTerrain!);
@@ -79,6 +81,42 @@ it('never brings the snow near the marble or into the ground', () => {
     });
   }
 }, 20000);
+
+// The whole effect is one mover, so the hardware audit never compares its parts with each other.
+it('keeps the gate leaf and the signal runner clear of the mass and of every single block, from rest to the end of the film', () => {
+  const snow = slide(), part = (name: string) => snow.group.getObjectByName(name) as Mesh, hits = new Map<string, string>();
+  const solids = [part('village-snow-gate'), part('village-signal-runner')], bodies = [part('village-snow-mass'), ...snow.chunks.map((_, i) => part(`village-snow-${i}`))];
+  const times = new Set([0, knock(8), knock(3), snow.opened, snow.opened + GATE_FALL, snow.settled, route.duration]), reach = new Box3(), bounds = new Box3();
+  for (let t = knock(3) - .1; t <= snow.settled + .1; t += 1 / 120) times.add(t);
+  let compared = 0;
+  for (const t of times) {
+    snow.pose(t); snow.group.updateMatrixWorld(true);
+    for (const solid of solids) {
+      const faces = surfaceTriangles(solid); reach.makeEmpty(); for (const face of faces) reach.union(face.bounds);
+      for (const body of bodies) {
+        if (body !== bodies[0] && !bounds.copy(body.geometry.boundingBox ?? (body.geometry.computeBoundingBox(), body.geometry.boundingBox!)).applyMatrix4(body.matrixWorld).intersectsBox(reach)) continue;
+        const others: SurfaceTriangle[] = []; appendMeshTriangles(body, others); compared++;
+        for (const other of others) if (other.bounds.intersectsBox(reach)) for (const face of faces) if (triangleCrossing(face, other)) {
+          const key = `${solid.name} through ${body.name}`; if (!hits.has(key)) hits.set(key, `${key} at ${t.toFixed(4)}`);
+        }
+      }
+    }
+  }
+  expect(compared).toBeGreaterThan(times.size * 2);
+  expect([...hits.values()]).toEqual([]);
+}, 60000);
+
+it.each([false, true])('releases every geometry, material and instance buffer of the slide with its scene (separate parts: %s)', separate => {
+  const world = cinematicWorld(8, separate), left = new Set<string>();
+  const watch = (name: string, owner: BufferGeometry | Material | InstancedMesh) => { left.add(name); (owner as BufferGeometry).addEventListener('dispose', () => left.delete(name)); };
+  world.world.scene.getObjectByName('village-2-avalanche')!.traverse(part => {
+    if (!(part instanceof Mesh)) return;
+    watch(`${part.name} geometry`, part.geometry); watch(`${part.name} material`, part.material as Material);
+    if ('isInstancedMesh' in part) watch(`${part.name} instances`, part as InstancedMesh);
+  });
+  expect(left.has('village-powder instances')).toBe(true);
+  world.dispose(); expect([...left]).toEqual([]);
+});
 
 it('raises powder that swells and thins away, clear of the run and never between the camera and the marble', () => {
   const world = cinematicWorld(8), snow = slide(), { powder } = snow, puff = new Vector3(), marble = new Vector3(), sight = new Vector3(), away = new Vector3();
