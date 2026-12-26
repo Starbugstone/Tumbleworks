@@ -152,8 +152,8 @@ export class RelayMarbles {
     });
     for (const [id, glide] of this.glides) if (game.clock >= glide.run.start + glide.run.ticks) { this.glides.delete(id); this.lifted[id] = 0; }
     for (const [id, stray] of this.strays) if (++stray.age >= VANISH + RETURN) this.strays.delete(id);
-    // A lead is used up once the file is well under way.
-    for (const run of game.runs) if (run.kind === 'across' && game.clock >= run.start + run.ticks - 1) for (const id of run.ids) this.lifted[id] = 0;
+    // A lead is used up once the file is well under way. In the still picture no file is, and its marbles may be chosen again.
+    if (!still) for (const run of game.runs) if (run.kind === 'across' && game.clock >= run.start + run.ticks - 1) for (const id of run.ids) this.lifted[id] = 0;
   }
   get resting(): boolean {
     return !this.hand && !this.glides.size && !this.strays.size && this.hops.every((hop) => hop.resting)

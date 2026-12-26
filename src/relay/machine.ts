@@ -97,6 +97,8 @@ export class RelayMachine implements Replayable {
 
   /** Marbles are on their way into or out of this tube, or about to be. */
   busy(tube: number): boolean { return this.upper.runs.some(({ from, to }) => from === tube || to === tube) || this.upper.waiting.some(({ from, to }) => from === tube || to === tube); }
+  /** The crate that was tipped here and still stands in its tube, waiting for its turn at the neck. */
+  tipped(tube: number): readonly number[] | null { return this.upper.waiting.find(({ type, from }) => type === 'tip' && from === tube)?.ids ?? null; }
   /** An accepted move or tip whose marbles have not set off. */
   waits(id: number): 'send' | 'tip' | null { return this.upper.waiting.find(({ ids }) => ids.includes(id))?.type ?? null; }
 

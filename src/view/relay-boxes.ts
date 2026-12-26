@@ -17,6 +17,8 @@ const STEP_UP = 11;
 const SHAKE = 0.24;
 /** A finished box jumps out over the front, not over its queue: the next box and its first marbles come from there while it is still in the air. */
 const FORWARD = 1.75, ASIDE = [0.35, 0.75] as const;
+/** When the next box of the same dock is finished as well, the one still in the air is gone before that one takes off. */
+const MAKE_WAY = 0.1;
 const ease = (t: number): number => { const u = Math.max(0, Math.min(1, t)); return u * u * (3 - 2 * u); };
 
 interface Box { readonly dock: number; readonly index: number; readonly color: Color; readonly group: THREE.Group; readonly badge: THREE.Mesh; readonly press: Spring;
@@ -117,6 +119,8 @@ export class RelayBoxes {
     return { size: box.group.scale.x, tall: box.leap >= 0 ? box.group.scale.y : box.group.scale.x };
   }
 
+  private age(box: Box, alpha: number): number { return Math.max(0, box.leap - FIXED_SECONDS + alpha * FIXED_SECONDS); }
+
   render(alpha: number): void {
     const { shells, aprons, lit, unlit, matrix, pocket } = this;
     shells.count = aprons.count = lit.count = unlit.count = 0;
@@ -135,10 +139,14 @@ export class RelayBoxes {
       const bow = (this.bowed - 0.1 - box.dock * 0.14) / 0.34;
       if (bow > 0 && bow < 1) group.position.y += 0.5 * Math.sin(Math.PI * bow);
       if (box.leap >= 0) {
-        const leap = boxLeap(Math.max(0, box.leap - FIXED_SECONDS + alpha * FIXED_SECONDS), box.gain, Math.sign(dock.x), false, this.leaping);
+        const leap = boxLeap(this.age(box, alpha), box.gain, Math.sign(dock.x), false, this.leaping);
         group.position.set(dock.x + leap.x * ASIDE[box.index % 2]!, dock.y + leap.y, dock.z + leap.z * FORWARD);
         group.scale.set(leap.size * (1 + 0.1 * leap.squash), leap.size * (1 - 0.3 * leap.squash), leap.size * (1 + 0.1 * leap.squash));
         group.rotation.set(leap.tilt, leap.spin, 0);
+        const next = this.boxes.find((other) => other.dock === box.dock && other.index === box.index + 1);
+        const left = next && next.leap >= 0 ? 1 - this.age(next, alpha) / MAKE_WAY : 1;
+        if (left <= 0) { group.visible = false; continue; }
+        group.scale.multiplyScalar(left);
       }
       // Waiting, a box shows its pattern large on top; at its dock it slides down onto the label facing the player.
       badge.position.set(0, (BOX.height + 0.02) * (1 - t) + 0.276 * t + 0.3 * Math.sin(Math.PI * t), 0.778 * t);

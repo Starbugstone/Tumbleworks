@@ -319,7 +319,11 @@ export class RelayScene {
     const { game, matrix } = this;
     for (const { color, mesh } of this.slots) {
       mesh.count = 0;
-      game.rack.tubes.forEach((held, tube) => { if (!game.closed(tube)) held.forEach((each, slot) => { if (each === color) mesh.setMatrixAt(mesh.count++, matrix.makeTranslation(tubeX(tube) + SLOT_MARK.x, FIRST + slot * STEP, SLOT_MARK.out).premultiply(RACK)); }); });
+      game.rack.tubes.forEach((held, tube) => {
+        if (game.closed(tube)) return;
+        // A crate that was tipped behind another one keeps its patterns until its marbles go.
+        (game.tipped(tube)?.map((id) => game.machine.marbleColor(id)) ?? held).forEach((each, slot) => { if (each === color) mesh.setMatrixAt(mesh.count++, matrix.makeTranslation(tubeX(tube) + SLOT_MARK.x, FIRST + slot * STEP, SLOT_MARK.out).premultiply(RACK)); });
+      });
       mesh.instanceMatrix.needsUpdate = true;
     }
   }

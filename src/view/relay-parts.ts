@@ -126,7 +126,7 @@ function table(): THREE.BufferGeometry[] {
   return [
     plate(CHEEK.outer + 0.1, deep + 0.1, 0.2, 0.42, 0.55, 0.09, ARCADE.shell, middle),
     plate(CHEEK.outer + 0.03, deep + 0.03, 0.29, 0.14, 0.5, 0.03, ARCADE.trim, middle),
-    plate(CHEEK.into, (front + 2.6) / 2, floor, 0.3, 0.2, 0.01, DARK.floor, (front - 2.6) / 2),
+    plate(CHEEK.into, (front + 2.45) / 2, floor, 0.3, 0.2, 0.01, DARK.floor, (front - 2.75) / 2),
     ...[-1, 1].flatMap((side) => [bay(side * 1.2, dockPlace(0).z + 0.23, BOX.halfWidth + 0.02, 0.84), bay(side * QUEUE.x, (lane.near + lane.far) / 2, 0.69, (lane.near - lane.far) / 2)].flat()),
     raised(beltOutline(TRACK, RIM.out - 0.02), floor - 0.05, 0.86, ARCADE.trim),
     raised(ring(beltOutline(TRACK, RIM.out - 0.005), beltOutline(TRACK, RACEWAY.channelHalf + 0.005)), 0.84, RIM.top - 0.08, ARCADE.shell),
