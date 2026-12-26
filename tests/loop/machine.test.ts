@@ -342,10 +342,12 @@ describe('marbles ride between the belt walls', () => {
         machine.readUnit(marble.id, poses);
         for (const pose of poses) {
           if (!pose.visible || pose.flight > 0) continue;
-          const nearest = centre.reduce((best, point) => {
-            const gap = Math.hypot(pose.x - point.x, pose.y - RIDE_Y - point.y, pose.z - point.z);
-            return gap < best.gap ? { gap, point } : best;
-          }, { gap: Infinity, point: centre[0]! }).point;
+          // Every sixteenth point finds the pass, then its neighbours find the place.
+          const gap = (at: number): number => { const p = centre[(at + 4000) % 4000]!; return (pose.x - p.x) ** 2 + (pose.y - RIDE_Y - p.y) ** 2 + (pose.z - p.z) ** 2; };
+          let at = 0;
+          for (let i = 16; i < 4000; i += 16) if (gap(i) < gap(at)) at = i;
+          for (let i = at - 15, end = at + 15; i <= end; i++) if (gap(i) < gap(at)) at = i;
+          const nearest = centre[(at + 4000) % 4000]!;
           const lateral = (pose.x - nearest.x) * nearest.tz - (pose.z - nearest.z) * nearest.tx;
           negative = Math.min(negative, lateral);
           positive = Math.max(positive, lateral);
