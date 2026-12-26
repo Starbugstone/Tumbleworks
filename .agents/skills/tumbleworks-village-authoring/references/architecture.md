@@ -59,7 +59,8 @@ fixed-25-second films, universal shots and old mover timing are not live contrac
 For real height, raise ridges with `crest` (each side falls at its own grade, with optional
 gullies) and cut the run's shelves with `bench`, derived from the finished stations and
 connectors as `windward-ridge.ts` does. Several rigid parts that share one clock can bake
-into a single drawn mover, as `src/view/avalanche.ts` does.
+into a single drawn mover, as `src/view/avalanche.ts` does. A body whose vertices move sets
+`userData.deforms`, so the hardware and sightline audits read its triangles again every frame.
 Compile terrain once for both mesh and height query. Water/void returns
 `undefined`, never an invented seabed. Support y is the true top, not marble
 centre. Void crossings need real supported spans and bank mounts.

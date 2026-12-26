@@ -37,7 +37,7 @@ import { carrierContact, hasVillageCarrier, isVillageTrack, mechanismMatrix, vil
 
 type Assets = { model(name: string, material: THREE.Material): THREE.Group };
 interface Mover { readonly group: THREE.Group; readonly station: VillageStation; readonly auxiliary?: VillageAuxiliary; readonly carrierLocal?: boolean; rest?: THREE.Matrix4;
-  /** A mover that keeps its own clock instead of a carrier or auxiliary pose. */ readonly pose?: (seconds: number) => void; }
+  /** A mover that keeps its own clock instead of a carrier or auxiliary pose. */ readonly pose?: (seconds: number, reduced: boolean) => void; }
 
 /** Packed vertices in the mover's own frame, independent of parent anchors/poses. */
 function packedLocalBounds(root: THREE.Group): THREE.Box3 {
@@ -258,13 +258,13 @@ export class VillageMachine {
     const bounds = this.stationBounds.get(stop); if (!bounds) throw new Error('Unknown village stop'); target.copy(bounds);
   }
   bounds(target: THREE.Box3): void { target.copy(this.wholeBounds); }
-  apply(seconds: number, _reduced = false): void {
+  apply(seconds: number, reduced = false): void {
     if (!Number.isFinite(seconds)) throw new Error('Village time must be finite');
     const finale=this.route.finale;
     if (finale && this.pierHammer) this.pierHammer.motion.pose(hammerAngle(seconds,finale.seat,finale.strike));
     this.axle?.apply(seconds);
     for (const mover of this.movers) {
-      if (mover.pose) { mover.pose(seconds); continue; }
+      if (mover.pose) { mover.pose(seconds, reduced); continue; }
       if(mover.auxiliary==='damper') {
         this.route.terminalHeadPose(mover.station.stop,seconds,mover.group.matrix);
         mover.group.matrixWorldNeedsUpdate=true;continue;
@@ -560,7 +560,7 @@ export class VillageMachine {
     for (const part of slide.fixed) this.mesh(this.staticSolids[2]!, part.geometry, part.color);
     for (const geometry of slide.geometries) this.geometries.add(geometry);
     this.groups[2]!.add(slide.group);
-    this.movers.push({ group: slide.group, station: this.plan.stations.find(s => s.stop === 2)!, pose: seconds => slide.pose(seconds) });
+    this.movers.push({ group: slide.group, station: this.plan.stations.find(s => s.stop === 2)!, pose: (seconds, reduced) => slide.pose(seconds, reduced) });
   }
   private buildPierBell(path: VillageTerminalPath, fixed: THREE.Group, head: THREE.Group): void {
     const end = path.startDistance + path.station.terminalCapture!.availableStroke * .55;

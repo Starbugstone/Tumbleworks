@@ -296,6 +296,21 @@ export function illustrateInlandTerrain(material: THREE.Material, terrain: Villa
     shader.uniforms.uStone = { value: new THREE.Color(terrain.palette.rock) };
     shader.uniforms.uWaterline = { value: terrain.water };
     terrainCoordinates(shader);
+    // The ridge's surveyed lines are measured at the land's vertices: distance is as good as linear across one cell,
+    // and measuring some forty segments at every pixel doubled the cost of a frame.
+    if (chapter === 8) {
+      shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>
+      varying vec2 vRidgeLines;
+      float lineEdge(vec2 at, vec2 a, vec2 b) {
+        vec2 along = b-a;
+        return length(at-a-along*clamp(dot(at-a,along)/dot(along,along),0.,1.));
+      }
+`)
+        .replace('#include <project_vertex>', `#include <project_vertex>
+      vRidgeLines = vec2(100.);
+      if (terrainSurface > .5) { vec2 p = vTerrainPosition.xz; vRidgeLines = vec2(${scarEdge},${slideEdge}); }`);
+      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vRidgeLines;');
+    }
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>
       uniform sampler2D uTerrainGrain;
       uniform vec3 uTurf, uTurfAlt, uStone;
@@ -309,10 +324,6 @@ export function illustrateInlandTerrain(material: THREE.Material, terrain: Villa
         vec2 px=max(fwidth(uv),vec2(.006)), joints=abs(fract(uv)-.5);
         float mortar=max(smoothstep(.44-px.x,.50,joints.x),smoothstep(.44-px.y,.50,joints.y));
         return mortar*(1.-smoothstep(.18,.54,max(px.x,px.y)));
-      }
-      float lineEdge(vec2 at, vec2 a, vec2 b) {
-        vec2 along = b-a;
-        return length(at-a-along*clamp(dot(at-a,along)/dot(along,along),0.,1.));
       }
       float yardEdge(vec2 fromCentre, vec2 halfSize) {
         vec2 d = abs(fromCentre)-halfSize;
@@ -380,8 +391,8 @@ export function illustrateInlandTerrain(material: THREE.Material, terrain: Villa
             land *= mix(1.,mix(.50,1.42,lit)*(.90+.15*beds),bare);
             // Chalk swept bare along the run; the slide's own lane is scoured to dark slate between pale banks.
             float ragged = (broad-.32)*1.5+(grain-.3)*.5;
-            float scar = 1.-smoothstep(.95,1.5,${scarEdge}+ragged*.8);
-            float lane = ${slideEdge};
+            float scar = 1.-smoothstep(.95,1.5,vRidgeLines.x+ragged*.8);
+            float lane = vRidgeLines.y;
             float fan = smoothstep(4.6,11.,p.y);
             float banks = (1.-smoothstep(1.5+1.5*fan,2.1+2.3*fan,lane+ragged*1.2))*smoothstep(-1.9,-.3,p.y);
             float scoured = (1.-smoothstep(.85+.8*fan,1.15+1.1*fan,lane+ragged*.5))*(1.-smoothstep(10.2,11.6,p.y+ragged));
@@ -392,7 +403,12 @@ export function illustrateInlandTerrain(material: THREE.Material, terrain: Villa
             float couloir = texture2D(uTerrainGrain,vec2(p.x*.23+p.y*.05,y*.021)).g;
             float hold = mix(1.0,2.3,smoothstep(10.,18.,y))+1.9*smoothstep(17.,24.,y)+3.4*(couloir-.33);
             float cover = smoothstep(11.4,14.6,y+(broad-.32)*4.+grain*.3)*(1.-smoothstep(hold-.3,hold+.35,vGrade+ragged*.7));
-            float drift = smoothstep(.24,.44,broad+.10*grain)*(1.-smoothstep(.50,.78,vGrade))*smoothstep(1.2,4.2,y)*(1.-scar);
+// Old snow lies on the slope in broad clean patches, each with a firm edge and a blue rim where it thins.
+            float field = texture2D(uTerrainGrain,p*.064+vec2(.31,.77),3.9).g-.045*smoothstep(.35,.85,vGrade);
+            float rim = max(fwidth(field)*.8,.0016);
+            float level = .224;
+            float drift = smoothstep(level-rim,level+rim,field)*(1.-smoothstep(.80,.98,vGrade))*smoothstep(2.2,4.4,y)*(1.-smoothstep(.02,.45,scar));
+            snow = mix(snow,vec3(.70,.80,.90)*(.92+.2*grain),drift*(1.-cover)*(1.-smoothstep(level,level+.018,field)));
             snow *= mix(vec3(.62,.74,.92),vec3(1.05),lit);
             land = mix(land,snow,max(max(cover,drift*.92),banks*.94*(1.-smoothstep(12.2,13.2,p.y+ragged))));
             land = mix(land,vec3(.17,.215,.262)*(.80+.55*grain),scoured*.94);

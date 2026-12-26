@@ -124,6 +124,8 @@ const lots: readonly Lot[] = [
   ['marker-pole', -9.0, -6.9, .2, 1], ['marker-pole', -6.6, -6.7, -.1, .9], ['marker-pole', .3, -6.3, .1, .9], ['marker-pole', -7.4, -3.6, .2, 1],
   ['marker-pole', -2.3, 2.7, .1, .9], ['marker-pole', -6.9, 6.3, .15, .95], ['marker-pole', 8.1, 7.6, -.1, .95], ['marker-pole', 7.3, 4.0, -.2, .9],
   ['ridge-warden', 4.1, 7.0, -.7, 1.1], ['ridge-warden', -3.4, 6.6, .3, 1.1],
+  // Walkers have built a cairn on the bare high shoulder and strung flags from it.
+  ['flag-cairn', -10.6, -4.0, -.12, 1.15],
   // Spruce hold the lee edge only.
   ['snow-spruce', 11.9, 5.0, 0, .92], ['snow-spruce', 11.3, 3.2, .4, .84], ['snow-spruce', 9.8, -.9, .2, 1.05],
   ['snow-spruce', 10.0, -3.7, .7, .84], ['snow-spruce', 12.2, 6.8, .3, .74],

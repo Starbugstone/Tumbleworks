@@ -1,9 +1,10 @@
-import { MeshBasicMaterial, Vector3 } from 'three';
+import { type BufferAttribute, type Mesh, MeshBasicMaterial, Vector3 } from 'three';
 import { expect, it } from 'vitest';
 import { Avalanche, GATE_DELAY, GATE_FALL } from '../../src/view/avalanche';
 import { WorldKitAssets } from '../../src/view/world-kit';
 import { VillageCinematic } from '../../src/world/village-cinematic';
 import { compileTerrain, terrainFieldHeight, terrainHeightAt, type VillageTerrainSpec } from '../../src/world/village-terrain';
+import { cinematicWorld } from './cinematic-world-fixture';
 import { RIDGE_SLIDE, WINDWARD_RIDGE } from '../../src/world/villages/windward-ridge';
 
 const route = new VillageCinematic(WINDWARD_RIDGE.plan), terrain = compileTerrain(WINDWARD_RIDGE.cinematicTerrain!);
@@ -33,40 +34,102 @@ it('sends the summit warning down the wire ahead of the marble, and drops the ga
   expect(GATE_FALL).toBeLessThan(.4);
 });
 
-it('carries the front of the slide under the run while the marble is still on the crossing', () => {
-  const snow = slide(), p = new Vector3(), under = snow.chunks.map((_, i) => {
-    for (let t = snow.opened; t < snow.settled; t += 1 / 60) { snow.chunkAt(i, t, p); if (p.z > 4.6) return t; }
-    return Infinity;
-  });
-  expect(Math.max(...under)).toBeLessThan(snow.settled);
-  expect(Math.abs(Math.min(...under) - crossing)).toBeLessThan(.6);
-  expect(under.filter(t => Math.abs(t - crossing) < 1).length).toBeGreaterThan(20);
-  // It is spent on the toe inside the film, still on land.
-  expect(snow.settled).toBeLessThan(route.duration);
-  snow.chunks.forEach((chunk, i) => { snow.chunkAt(i, snow.settled, p); expect(p.y - ground(p.x, p.z)!).toBeLessThan(chunk.radius + .5); });
+const massOf = (snow: Avalanche) => (snow.group.getObjectByName('village-snow-mass') as Mesh).geometry.getAttribute('position');
+
+it('runs one unbroken mass under the last pass while the marble is on it, and leaves the chute bare behind a heap', () => {
+  const snow = slide(), mass = massOf(snow), columns = 15, rows = mass.count / columns, v = new Vector3(), before = new Vector3();
+  let under = Infinity, high = 0;
+  for (let t = snow.opened; t <= snow.settled + 1 / 60; t += 1 / 60) {
+    snow.pose(t);
+    if (under === Infinity && snow.frontAt(t) > 6.7) under = t;
+    // Rows never overtake one another, so the surface cannot fold through itself.
+    for (let i = 1; i < rows; i++) {
+      v.fromBufferAttribute(mass, i * columns + 7); before.fromBufferAttribute(mass, (i - 1) * columns + 7);
+      expect(v.z, `row ${i} at ${t}`).toBeGreaterThan(before.z - .002);
+    }
+  }
+  expect(Math.abs(under - crossing)).toBeLessThan(.5);
+  expect(snow.settled).toBeLessThan(route.duration - 1);
+  for (let i = 0; i < mass.count; i++) {
+    v.fromBufferAttribute(mass, i); expect(v.z, 'snow left in the chute').toBeGreaterThan(5.6);
+    high = Math.max(high, v.y - ground(v.x, v.z)!);
+  }
+  expect(high).toBeGreaterThan(1);
 });
 
-it('never brings a lump of snow near the marble or into the ground', () => {
-  const snow = slide(), p = new Vector3(), marble = new Vector3();
+it('gathers speed on the steep and stops without a jolt', () => {
+  const snow = slide(), speed = (t: number) => (snow.frontAt(t + .02) - snow.frontAt(t - .02)) / .04;
+  expect(speed(snow.opened + .1)).toBeLessThan(speed(snow.opened + .5)); expect(speed(snow.opened + .5)).toBeLessThan(speed(snow.opened + 1.1));
+  expect(speed(snow.settled - .6)).toBeLessThan(.6); expect(speed(snow.settled)).toBe(0);
+});
+
+it('never brings the snow near the marble or into the ground', () => {
+  const snow = slide(), mass = massOf(snow), p = new Vector3(), marble = new Vector3();
   for (let t = snow.opened; t <= route.duration; t += 1 / 60) {
-    route.sample(t, marble);
+    snow.pose(t); route.sample(t, marble);
+    for (let i = 0; i < mass.count; i++) {
+      p.fromBufferAttribute(mass, i);
+      if (p.distanceTo(marble) < .3 + .3) throw new Error(`the mass meets the marble at ${t}`);
+      if (p.y - ground(p.x, p.z)! < .03) throw new Error(`the mass sinks into the ground at ${t}`);
+    }
     snow.chunks.forEach((chunk, i) => {
       snow.chunkAt(i, t, p);
-      expect(p.distanceTo(marble), `chunk ${i} at ${t}`).toBeGreaterThan(chunk.radius + .3);
-      expect(p.y - ground(p.x, p.z)!, `chunk ${i} at ${t}`).toBeGreaterThan(chunk.radius * .9);
+      if (p.distanceTo(marble) < chunk.radius + .3) throw new Error(`block ${i} meets the marble at ${t}`);
+      if (p.y - ground(p.x, p.z)! < chunk.radius * .9) throw new Error(`block ${i} sinks into the ground at ${t}`);
     });
   }
+}, 20000);
+
+it('raises powder that swells and thins away, clear of the run and never between the camera and the marble', () => {
+  const world = cinematicWorld(8), snow = slide(), { powder } = snow, puff = new Vector3(), marble = new Vector3(), sight = new Vector3(), away = new Vector3();
+  const run = WINDWARD_RIDGE.plan.stations.flatMap(s => 'points' in s.mechanism ? s.mechanism.points : [s.entry, s.exit]).concat(WINDWARD_RIDGE.plan.connectors.flatMap(c => c.points)).map(p => new Vector3(...p.position));
+  const largest = Array.from({ length: powder.count }, () => 0); let last = 0;
+  try {
+    for (const [width, height] of [[375, 690], [1280, 800]] as const) {
+      world.resize(width, height);
+      for (let t = snow.opened; t <= route.duration; t += 1 / 30) {
+        world.world.film(t); route.sample(t, marble);
+        const eye = world.world.camera.position, reach = sight.copy(marble).sub(eye).length(); sight.normalize();
+        for (let i = 0; i < powder.count; i++) {
+          const radius = powder.puffAt(i, t, puff); if (!radius) continue;
+          largest[i] = Math.max(largest[i]!, radius); last = Math.max(last, t);
+          for (const port of run) if (puff.distanceTo(port) < radius + .45) throw new Error(`puff ${i} touches the run at ${t.toFixed(2)}: ${puff.toArray().map(n => n.toFixed(2))} r ${radius.toFixed(2)}`);
+          const along = away.copy(puff).sub(eye).dot(sight), miss = away.addScaledVector(sight, -along).length();
+          if (along < reach && miss < radius + .3) throw new Error(`puff ${i} veils the marble at ${t.toFixed(2)}`);
+        }
+      }
+    }
+  } finally { world.dispose(); }
+  expect(Math.min(...largest)).toBeGreaterThan(.3); expect(last).toBeLessThan(route.duration - .5);
+}, 30000);
+
+it('draws no powder on the map, before the release, after it has settled or with reduced motion', () => {
+  const snow = slide(), { mesh } = snow.powder;
+  for (const t of [0, snow.opened, route.duration]) { snow.pose(t); expect(mesh.visible).toBe(false); }
+  snow.pose(snow.opened + 1); expect(mesh.visible).toBe(true); expect(mesh.count).toBeGreaterThan(3);
+  snow.pose(snow.opened + 1, true); expect(mesh.visible).toBe(false);
+});
+
+it('sends nothing to the graphics card while it rests, and only the runner before the release', () => {
+  const snow = slide(), position = snow.bake().getAttribute('position') as BufferAttribute;
+  position.clearUpdateRanges(); let { version } = position;
+  snow.pose(0); snow.pose(.5); expect(position.version).toBe(version);
+  snow.pose(knock(8) + 1); expect(position.version).toBeGreaterThan(version);
+  expect(position.updateRanges.reduce((sum, range) => sum + range.count, 0)).toBeLessThan(600);
+  snow.pose(snow.settled); ({ version } = position); snow.pose(route.duration); expect(position.version).toBe(version);
 });
 
 it('poses the same slide for a film time however the film was sought, as parts and as one drawn mesh', () => {
-  const played = slide(), sought = slide(), geometry = played.bake(), other = sought.bake();
-  for (let t = 0; t <= 11; t += .25) played.pose(t);
-  sought.pose(route.duration); sought.pose(2); sought.pose(11);
+  const played = slide(), sought = slide(), parts = slide(), geometry = played.bake(), other = sought.bake();
+  for (let t = 0; t <= 10.6; t += .25) played.pose(t);
+  played.pose(10.6); sought.pose(route.duration); sought.pose(2); sought.pose(10.6); parts.pose(10.6);
   expect(other.getAttribute('position').array).toEqual(geometry.getAttribute('position').array);
+  expect(sought.powder.mesh.instanceMatrix.array).toEqual(played.powder.mesh.instanceMatrix.array);
+  const mass = massOf(parts); expect(geometry.getAttribute('position').array.slice(0, mass.array.length)).toEqual(mass.array);
   const box = played.sweep.clone().expandByScalar(1e-6), v = new Vector3(), position = geometry.getAttribute('position');
   for (const t of [0, 5, 9.5, 10.3, 11, 12, route.duration]) {
     played.pose(t);
-    for (let i = 0; i < position.count; i++) expect(box.containsPoint(v.fromBufferAttribute(position, i)), `culling bounds at ${t}`).toBe(true);
+    for (let i = 0; i < position.count; i++) if (!box.containsPoint(v.fromBufferAttribute(position, i))) throw new Error(`outside the culling bounds at ${t}`);
   }
   geometry.dispose(); other.dispose();
 });

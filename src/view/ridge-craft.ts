@@ -203,6 +203,30 @@ function markerPole(g: WorkshopFaces) {
   g.triangle([.66, 1.22, -.012], [.05, .98, -.012], [.05, 1.42, -.012], 0xb03425);
 }
 
+/** A walkers' cairn on the high shoulder, with a line of small flags strung from its pole to a lower stake. */
+function flagCairn(g: WorkshopFaces) {
+  const courses = [[-.9, .16, .62, 0x59646e], [.16, .46, .50, 0x76818a], [.46, .74, .39, 0x606b75], [.74, .98, .28, 0x838d95], [.98, 1.16, .17, 0x6b767f]] as const;
+  courses.forEach(([low, high, r, paint], k) => {
+    const ring = Array.from({ length: 6 }, (_, i): readonly [number, number] => { const a = i * Math.PI / 3 + k * .5, s = r * (.9 + .16 * ((i * 5 + k * 3) % 4) / 3); return [Math.cos(a) * s, -Math.sin(a) * s]; });
+    ring.forEach(([ax, az], i) => { const [bx, bz] = ring[(i + 1) % 6]!; g.quad([ax, low, az], [bx, low, bz], [bx * .93, high, bz * .93], [ax * .93, high, az * .93], i % 2 ? paint : 0x515c66); });
+    for (let i = 1; i < 5; i++) { const face = [ring[0]!, ring[i]!, ring[i + 1]!].map(([x, z]): Vec => [x * .93, high, z * .93]); g.triangle(face[0]!, face[1]!, face[2]!, k === 4 || k === 1 ? SNOW : paint); }
+  });
+  g.block(0, 1.165, 0, .07, 1.0, .07, LARCH);
+  g.block(2.3, -.9, .5, .08, 2.1, .08, LARCH);
+  const from: Vec = [.05, 2.08, 0], to: Vec = [2.25, 1.12, .5], count = 7;
+  const at = (t: number): Vec => [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t - .5 * t * (1 - t), from[2] + (to[2] - from[2]) * t];
+  for (let i = 0; i < count; i++) {
+    const a = at((i + .06) / count), b = at((i + .80) / count), next = at((i + 1) / count), paint = [0x3f7fb5, 0xf3f7fa, 0xd8402c, 0x3f8f6b, 0xf0bf4a][i % 5]!;
+    const drop = (p: Vec): Vec => [p[0], p[1] - .27, p[2]];
+    for (const [z, flip] of [[.006, false], [-.006, true]] as const) {
+      const q = [drop(a), drop(b), b, a].map(([x, y, w]): Vec => [x, y, w + z]);
+      if (flip) q.reverse(); g.quad(q[0]!, q[1]!, q[2]!, q[3]!, paint);
+    }
+    const start = at(i / count), up = (p: Vec, y: number): Vec => [p[0], p[1] + y, p[2]];
+    g.quad(up(start, .004), up(next, .004), up(next, .028), up(start, .028), TAR);
+  }
+}
+
 /** Stacked slate ram at the foot of the run: its prow parts whatever slides down the mountain. */
 function slideBreaker(g: WorkshopFaces) {
   const plan = (r: number): Section => [[-1.15 * r, .62 * r], [-.9 * r, -.52 * r], [.30 * r, -.86 * r], [1.2 * r, .05 * r], [.9 * r, .70 * r]];
@@ -220,5 +244,5 @@ function slideBreaker(g: WorkshopFaces) {
 export const ridgeCraft = {
   'snow-fence': snowFence, 'refuge-hut': refugeHut, 'rust-chalet': chalet.bind(null, 0xa9452f, 0xf0e2c4), 'ochre-chalet': chalet.bind(null, 0xd9a24a, 0x6d4630),
   'slate-chalet': chalet.bind(null, 0x5e7d8d, 0xf0e2c4), 'slide-shed': slideShed, 'snow-spruce': snowSpruce, 'weather-mast': weatherMast,
-  'slate-outcrop': slateOutcrop, sledge, 'slide-breaker': slideBreaker, 'marker-pole': markerPole,
+  'slate-outcrop': slateOutcrop, sledge, 'slide-breaker': slideBreaker, 'marker-pole': markerPole, 'flag-cairn': flagCairn,
 };

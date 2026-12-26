@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Powder } from './powder';
 import { RIDGE_SLIDE } from '../world/villages/windward-ridge';
 
 /** Seconds of the film that set the slide off, read from the compiled route. */
@@ -10,22 +11,31 @@ export interface AvalancheCues {
 }
 type Ground = (x: number, z: number) => number | undefined;
 
-const SNOW = [0xffffff, 0xeaf2f8, 0xdbe7f0, 0xf6fafd], DARK = 0x35424d, SIGNAL = 0xd8402c;
+const SNOW = [0xf2f8ff, 0xe6f0fa, 0xdce9f5, 0xf6fbff], DARK = 0x35424d, SIGNAL = 0xd8402c;
 /** The runner takes this long from the lower paddle to the gate, and the gate this long to fall. */
 export const GATE_DELAY = .16, GATE_FALL = .34;
-/** Lumps heaped in the pack, then loose crumbs that spray ahead of it over the open toe. */
-const CHUNKS = 56, CRUMBS = 30, SLIDE_SECONDS = 2.7;
+/** The mass takes this long from breaking loose to rest; its tail lets go last. */
+const SLIDE_SECONDS = 2.45, TAIL_LAG = .55;
+/** Grid of the one continuous snow surface: rows from its tail to its front, columns from bank to bank. */
+const ROWS = 46, COLUMNS = 15;
+/** Blocks carried half sunk in the mass, then loose crumbs thrown ahead of it. */
+const LUMPS = 38, CRUMBS = 26;
 /** The wire hangs this far above the ground at each post, clear of everything that passes below it. */
 const POST_HEIGHTS = [3.1, 3.2, 1.75] as const;
-const ease = (u: number): number => { const t = Math.max(0, Math.min(1, u)); return t * t * (3 - 2 * t); };
-/** Repeatable scatter for a chunk; the same film draws the same slide. */
+const clamp = (u: number): number => Math.max(0, Math.min(1, u));
+const ease = (u: number): number => { const t = clamp(u); return t * t * (3 - 2 * t); };
+const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
+/** Repeatable scatter; the same film draws the same slide. */
 const scatter = (index: number, salt: number): number => { const v = Math.sin(index * 127.1 + salt * 311.7) * 43758.5453; return v - Math.floor(v); };
 
-export interface Chunk { readonly radius: number; readonly from: number; readonly to: number; readonly across: number; readonly spread: number; readonly lift: number; readonly delay: number; readonly spin: number }
+/** A block of snow at home in the mass: `along` runs from its tail (0) to its front (1), `across` from bank to bank. */
+export interface Chunk { readonly radius: number; readonly along: number; readonly across: number; readonly ahead: number; readonly spin: number }
 /** Distance along the lane where the gate is hinged, and the clear half width between its cheeks. */
 const GATE_AT = 4.05, THROAT = 1.02, LEAF = .92;
 /** Past the run's trestles the lane opens and the snow may fan out. */
 const TOE_AT = 8.3;
+/** Under the run the mass is pressed low between these distances, so it passes well below the chute. */
+const UNDER = [5.5, 8.0] as const;
 
 /** The lane as evenly measured samples of one smooth curve through its surveyed points. */
 class Lane {
@@ -44,48 +54,55 @@ class Lane {
   }
 }
 
-/** Heaped behind the gate in uneven courses; the first to go run furthest and fan out on the toe. */
-export function avalancheChunks(length: number): readonly Chunk[] {
-  return Array.from({ length: CHUNKS + CRUMBS }, (_, i) => {
-    if (i >= CHUNKS) {
-      const radius = .10 + .07 * scatter(i, 1);
-      return { radius, from: 3.4 - scatter(i, 2) * 2.9, to: length - .1 - scatter(i, 3) * 3.4, across: (THROAT - radius) * (2 * scatter(i, 4) - 1),
-        spread: 1.5 + 1.1 * scatter(i, 5), lift: .72 + .12 * scatter(i, 8), delay: scatter(i, 6) * .45, spin: scatter(i, 7) * 6 };
-    }
-    const row = Math.floor(i / 6), course = i % 6, upper = course >= 3 ? 1 : 0;
-    const radius = (upper ? .23 : .27) + .14 * scatter(i, 1) ** 2, room = THROAT - radius;
-    const from = 3.50 - row * .40 - upper * .2 - scatter(i, 2) * .14;
-    const slot = upper ? (course - 4) * .60 : (course - 1) * .62;
-    return { radius, from, to: length - .4 - row * .42 - scatter(i, 3) * 1.6,
-      across: Math.max(-room, Math.min(room, slot + (row % 2 - .5) * .16 + (scatter(i, 4) - .5) * .18)), spread: 1.15 + 1.1 * scatter(i, 5),
-      lift: upper * .42, delay: row * .075 + upper * .03 + scatter(i, 6) * .08, spin: scatter(i, 7) * 6 };
+/** Blocks crowd toward the front; crumbs belong to its very edge. */
+function avalancheChunks(): readonly Chunk[] {
+  return Array.from({ length: LUMPS + CRUMBS }, (_, i) => {
+    const crumb = i >= LUMPS, across = 2 * scatter(i, 4) - 1;
+    return crumb
+      ? { radius: .07 + .08 * scatter(i, 1), along: 1 - .16 * scatter(i, 2), across: across * .9, ahead: .15 + 1.15 * scatter(i, 3), spin: scatter(i, 7) * 6 }
+      : { radius: .15 + .24 * scatter(i, 1) ** 1.6, along: .97 - .78 * (i + scatter(i, 2)) / LUMPS, across: across * .68, ahead: 0, spin: scatter(i, 7) * 6 };
   });
 }
+/** Rounded billows fixed in the snow, 0 in a hollow and 1 on a crown. */
+function billows(along: number, across: number): number {
+  const u = along * 11, w = across * 2.6; let best = 0;
+  for (let i = Math.floor(u) - 1; i <= Math.floor(u) + 1; i++) for (let j = Math.floor(w) - 1; j <= Math.floor(w) + 1; j++) {
+    const seed = i * 17 + j * 131, dx = u - i - scatter(seed, 11), dy = w - j - scatter(seed, 12), reach = .75 + .45 * scatter(seed, 13);
+    best = Math.max(best, 1 - (dx * dx + dy * dy) / (reach * reach));
+  }
+  return Math.sqrt(best);
+}
 
-/** Trajectory samples per chunk: the ground is surveyed once, so a frame costs only interpolation. */
-const PATH_STEPS = 56;
-/** Offsets, as fractions of a radius, at which a chunk's underside is held off the ground. */
-const UNDERSIDE = [0, .4, .75].flatMap(reach => reach === 0 ? [[0, 0] as const] : Array.from({ length: 6 }, (_, i) => [reach * Math.cos(i * Math.PI / 3), reach * Math.sin(i * Math.PI / 3)] as const));
+/** Where one row of the mass lies at a moment. */
+interface Row { distance: number; run: number; rush: number; half: number; height: number; loose: number; pressed: number; x: number; z: number; alongX: number; alongZ: number }
 
 /**
- * Windward Ridge's signature: the snow pack, its falling gate and the runner on the signal wire. Every pose is a
- * pure function of film time, so seeking, replaying and reversing agree. The parts are posed one by one until the
- * machine merges its movers; from then on they are one drawn mesh whose vertices are placed on the CPU.
+ * Windward Ridge's signature: a loaded snowfield held by a gate, which breaks loose as one mass, and the runner on
+ * the signal wire that sets it off. The mass is a single surface carrying half-sunk blocks. Every pose is a pure
+ * function of film time, so seeking, replaying and reversing agree. The parts are posed one by one until the machine
+ * merges its movers; from then on they are one drawn mesh whose vertices are placed on the CPU.
  */
 export class Avalanche {
   readonly group = new THREE.Group();
   /** Posts, wire and gate cheeks, for the machine's static group. */
   readonly fixed: readonly { readonly geometry: THREE.BufferGeometry; readonly color: number }[];
-  readonly chunks: readonly Chunk[];
+  readonly chunks: readonly Chunk[] = avalancheChunks();
   /** Everything the slide ever reaches. */
   readonly sweep = new THREE.Box3();
+  readonly powder: Powder;
   private readonly lane = new Lane();
+  private readonly crowns = new Float32Array(ROWS * COLUMNS);
+  private readonly rows: readonly Row[] = Array.from({ length: ROWS }, () => ({ distance: 0, run: 0, rush: 0, half: 0, height: 0, loose: 0, pressed: 0, x: 0, z: 0, alongX: 0, alongZ: 0 }));
+  /** Row order is finer toward the front, where the mass is steepest. */
+  private readonly alongs = Array.from({ length: ROWS }, (_, i) => 1 - (1 - i / (ROWS - 1)) ** 1.55);
   private readonly paths: readonly Float32Array[];
   private readonly parts: THREE.Mesh[];
+  private readonly scratch: Row = { distance: 0, run: 0, rush: 0, half: 0, height: 0, loose: 0, pressed: 0, x: 0, z: 0, alongX: 0, alongZ: 0 };
   private readonly wire: readonly THREE.Vector3[];
   private readonly gate = new THREE.Vector3();
   private readonly gateTurn = new THREE.Quaternion();
   private gateDrop = 0;
+  private surface: { position: THREE.BufferAttribute; normal: THREE.BufferAttribute };
   private baked?: { geometry: THREE.BufferGeometry; points: Float32Array; normals: Float32Array; starts: readonly number[] };
   private readonly matrix = new THREE.Matrix4();
   private readonly point = new THREE.Vector3();
@@ -93,56 +110,149 @@ export class Avalanche {
   private readonly turn = new THREE.Quaternion();
   private readonly roll = new THREE.Quaternion();
   private readonly one = new THREE.Vector3(1, 1, 1);
-  private posed = NaN;
+  private signalled = NaN;
+  private slid = NaN;
 
   constructor(private readonly cues: AvalancheCues, private readonly ground: Ground, private readonly material: THREE.Material) {
     if (!(cues.release > cues.warning)) throw new Error('The summit warning must come before the slide is released');
     this.group.name = 'village-2-avalanche';
-    this.chunks = avalancheChunks(this.lane.length);
     this.wire = RIDGE_SLIDE.wire.map(([x, z], i) => new THREE.Vector3(x, this.height(x, z) + POST_HEIGHTS[i]!, z));
-    this.fixed = this.fixtures();
-    this.paths = this.chunks.map(chunk => this.survey(chunk));
+    this.fixed = this.fixtures(); this.paths = this.chunks.map(chunk => this.survey(chunk));
     const part = (geometry: THREE.BufferGeometry, name: string) => {
       const mesh = new THREE.Mesh(geometry, material); mesh.name = name; mesh.matrixAutoUpdate = false; this.group.add(mesh); return mesh;
     };
-    this.parts = [...this.chunks.map((chunk, i) => part(snowball(chunk.radius, i, i >= CHUNKS), `village-snow-${i}`)), part(gateLeaf(), 'village-snow-gate'), part(runner(), 'village-signal-runner')];
-    this.chunks.forEach((chunk, i) => {
-      const path = this.paths[i]!;
-      for (let k = 0; k < path.length; k += 3) for (const s of [-1, 1]) this.sweep.expandByPoint(this.point.set(path[k]! + s * chunk.radius, path[k + 1]! + s * (chunk.radius + .15) + (s > 0 ? chunk.lift : 0), path[k + 2]! + s * chunk.radius));
-    });
+    const mass = this.mass(), { position, normal } = mass.attributes;
+    this.surface = { position: position as THREE.BufferAttribute, normal: normal as THREE.BufferAttribute };
+    this.parts = [part(mass, 'village-snow-mass'), ...this.chunks.map((chunk, i) => part(snowball(chunk.radius, i, i >= LUMPS), `village-snow-${i}`)), part(gateLeaf(), 'village-snow-gate'), part(runner(), 'village-signal-runner')];
+    // Its vertices move, not its matrix: anything that caches triangles has to read them again.
+    this.parts[0]!.userData.deforms = true;
+    for (let t = this.opened; t <= this.settled; t += .1) {
+      this.settleRows(t);
+      for (let i = 0; i < ROWS; i += 3) for (const v of [-1, 0, 1]) { this.surfaceAt(this.rows[i]!, this.alongs[i]!, v, 1, this.point); this.sweep.expandByPoint(this.point); }
+    }
+    this.sweep.expandByScalar(1.3);
     for (const post of this.wire) this.sweep.expandByPoint(this.point.copy(post).addScalar(.4)).expandByPoint(this.point.copy(post).addScalar(-1));
+    this.powder = new Powder(this.opened, seconds => this.frontAt(seconds), (distance, across, target) => {
+      this.lane.at(distance, across, target); target.y = this.height(target.x, target.z); return target;
+    });
+    this.group.add(this.powder.mesh);
     this.pose(0);
   }
   /** When the gate starts to fall. */
   get opened(): number { return this.cues.release + GATE_DELAY; }
   /** Nothing moves after this. */
-  get settled(): number { return this.opened + SLIDE_SECONDS + 1; }
+  get settled(): number { return this.opened + SLIDE_SECONDS + TAIL_LAG; }
   get geometries(): readonly THREE.BufferGeometry[] { return this.parts.map(part => part.geometry); }
+  /** How far down the lane the front has come. */
+  frontAt(seconds: number): number { this.rowAt(seconds, 1, this.scratch); return this.scratch.distance; }
 
-  /** Centre of one chunk at a film time; returns how far it has rolled, in radians. */
-  chunkAt(index: number, seconds: number, target: THREE.Vector3): number {
-    const chunk = this.chunks[index]!, path = this.paths[index]!;
-    const run = travel((seconds - this.opened - chunk.delay) / SLIDE_SECONDS), at = run * PATH_STEPS, k = Math.min(PATH_STEPS - 1, Math.floor(at)), t = at - k;
-    const mix = (axis: number) => path[k * 3 + axis]! * (1 - t) + path[k * 3 + 3 + axis]! * t;
-    const loose = Math.sin(Math.PI * run), distance = chunk.from + (chunk.to - chunk.from) * run;
-    // Under the run everything keeps low; crumbs bounce once they are out on the open toe.
-    const hop = Math.abs(Math.sin(run * (9 + chunk.spin))) * (index < CHUNKS ? .06 : .06 + .45 * ease((distance - TOE_AT) / 1.2)) * loose;
-    target.set(mix(0), mix(1) + chunk.lift * (1 - ease(run * 2.6)) + hop, mix(2));
-    return (chunk.to - chunk.from) * run / chunk.radius * .62;
+  /** The mass conserves its snow: it thins as it stretches, rears up at its front and heaps where it stops. */
+  private rowAt(seconds: number, along: number, row: Row): void {
+    const run = travel((seconds - this.opened - TAIL_LAG * (1 - along)) / SLIDE_SECONDS), end = this.lane.length;
+    const rush = 4 * run * (1 - run), loose = ease(run * 5);
+    const distance = mix(mix(.12, GATE_AT - .09, along), mix(end - 5.0, end - .55, along), run);
+    const field = .92 * ease(along / .30) * (1 + .12 * Math.sin(along * 9)), heap = 1.34 * Math.sin(Math.PI * clamp(.04 + .92 * along)) ** .75;
+    const front = ease((along - .55) / .3), nose = mix(.012, .13, loose), tip = Math.sqrt(clamp(1 - (Math.max(0, along - 1 + nose) / nose) ** 2));
+    const thin = mix(1, .62, rush * (1 - front)), pressed = ease((distance - UNDER[0] + .9) / .9) * ease((UNDER[1] + .9 - distance) / .9);
+    const free = (mix(field, heap, ease((run - .35) / .65)) * thin + .55 * rush * front);
+    row.distance = distance; row.run = run; row.rush = rush; row.loose = loose; row.pressed = pressed;
+    row.height = mix(free, Math.min(free, .56), pressed) * tip;
+    // A drift rounds off uphill; its banks are ragged rather than ruled.
+    const crest = Math.sqrt(clamp(1 - (1 - clamp(along / .34)) ** 2)), ragged = 1 + .07 * Math.sin(along * 23 + 1) + .05 * Math.sin(along * 41);
+    row.half = Math.min(1, ragged) * laneHalf(distance) * mix(1, .52 + .48 * tip, loose) * (.12 + .88 * crest);
   }
-  pose(seconds: number): void {
-    const time = Math.max(0, Math.min(this.settled, seconds));
-    if (time === this.posed) return;
-    this.posed = time;
-    for (let i = 0; i < this.chunks.length; i++) {
-      const angle = this.chunkAt(i, time, this.point);
-      this.roll.setFromAxisAngle(this.axis.set(1, 0, .12 * (i % 3 - 1)).normalize(), angle);
-      this.place(i, this.point, this.turn.setFromAxisAngle(this.axis.set(0, 1, 0), this.chunks[i]!.spin).premultiply(this.roll));
+  private settleRows(seconds: number): void { for (let i = 0; i < ROWS; i++) { this.rowAt(seconds, this.alongs[i]!, this.rows[i]!); this.locate(this.rows[i]!); } }
+  /** Fix a row to the lane once, so its vertices only step sideways from it. */
+  private locate(row: Row): void {
+    const { point } = this; this.lane.at(row.distance, 0, point); row.x = point.x; row.z = point.z;
+    this.lane.at(row.distance, 1, point); row.alongX = point.z - row.z; row.alongZ = row.x - point.x;
+  }
+  /** A place on top of the snow. `crown` is the billow under it. */
+  private surfaceAt(row: Row, along: number, across: number, crown: number, target: THREE.Vector3): void {
+    const square = across * across, bow = .62 * row.loose * square * ease((along - .5) * 2), distance = row.distance - bow;
+    // The bank on the settlement's side (across < 0) stands closer to the toe.
+    const aside = across * row.half * (across < 0 ? 1 - .24 * ease((distance - TOE_AT) / 1.2) : 1), rough = mix(.20, .52, row.loose);
+    const x = row.x - row.alongX * bow - row.alongZ * aside, z = row.z - row.alongZ * bow + row.alongX * aside;
+    target.set(x, this.height(x, z) + this.lift(distance) + row.height * (1 - square * square) * (1 - rough + rough * 1.25 * crown), z);
+  }
+  /** Clear of the ground between its vertices, most on the uneven toe, and of the fallen gate where the snow runs over it. */
+  private lift(distance: number): number { return .045 + .055 * ease((distance - TOE_AT) / .8) + .16 * Math.min(ease((distance - GATE_AT + .35) / .4), ease((GATE_AT + LEAF + .5 - distance) / .4)); }
+
+  /** Centre of one block at a film time; returns how far it has rolled, in radians. */
+  chunkAt(index: number, seconds: number, target: THREE.Vector3): number {
+    const chunk = this.chunks[index]!, path = this.paths[index]!, u = clamp((seconds - this.opened - TAIL_LAG * (1 - chunk.along)) / SLIDE_SECONDS);
+    const at = u * PATH_STEPS, k = Math.min(PATH_STEPS - 1, Math.floor(at)), t = at - k, a = k * 4, run = travel(u);
+    const distance = mix(path[a + 3]!, path[a + 7]!, t);
+    const hop = Math.abs(Math.sin(run * (11 + chunk.spin))) * 4 * run * (1 - run) * (index < LUMPS ? .05 : .05 + .5 * ease((distance - TOE_AT) / 1.2));
+    target.set(mix(path[a]!, path[a + 4]!, t), mix(path[a + 1]!, path[a + 5]!, t) + hop, mix(path[a + 2]!, path[a + 6]!, t));
+    return (distance - path[3]!) / chunk.radius * .45;
+  }
+  /** One block's whole journey, surveyed once: place and distance at even steps of its own time. */
+  private survey(chunk: Chunk): Float32Array {
+    const path = new Float32Array((PATH_STEPS + 1) * 4), row = this.scratch, { radius } = chunk, p = new THREE.Vector3();
+    for (let k = 0; k <= PATH_STEPS; k++) {
+      this.rowAt(this.opened + TAIL_LAG * (1 - chunk.along) + SLIDE_SECONDS * k / PATH_STEPS, chunk.along, row);
+      const thrown = chunk.ahead * ease(row.run * 2.4) * (1 - .35 * ease((row.run - .8) / .2));
+      row.distance += thrown; if (thrown > .3) row.height = 0;
+      this.locate(row); this.surfaceAt(row, chunk.along, chunk.across, .8, p);
+      // Sunk out of sight in the waiting field, thrown up as it breaks, half buried again in the heap.
+      const sink = mix(mix(-.92, mix(.30, -.05, ease((row.run - .7) / .3)), row.loose), -.6, row.pressed);
+      let floor = -Infinity;
+      for (const [u, w] of UNDERSIDE) floor = Math.max(floor, this.height(p.x + u * radius, p.z + w * radius) + radius * Math.sqrt(1 - u * u - w * w));
+      path.set([p.x, Math.max(p.y + sink * radius, floor + this.lift(row.distance)), p.z, row.distance], k * 4);
     }
-    const fall = Math.max(0, Math.min(1, (time - this.opened) / GATE_FALL));
-    this.place(this.chunks.length, this.gate, this.turn.setFromAxisAngle(this.axis.set(1, 0, 0), this.gateDrop * fall * fall).premultiply(this.gateTurn));
-    this.place(this.chunks.length + 1, this.runnerAt(time, this.point), this.turn.setFromAxisAngle(this.axis.set(0, 1, 0), this.wireYaw(time > this.cues.release ? 1 : 0)));
-    if (this.baked) { const { position, normal } = this.baked.geometry.attributes; position!.needsUpdate = true; normal!.needsUpdate = true; }
+    return path;
+  }
+
+  pose(seconds: number, reduced = false): void {
+    this.powder.pose(seconds, reduced);
+    const signal = Math.max(this.cues.warning, Math.min(this.opened, seconds)), slide = Math.max(this.opened, Math.min(this.settled, seconds));
+    const leaf = this.chunks.length + 1;
+    if (signal !== this.signalled) {
+      this.signalled = signal;
+      this.place(leaf + 1, this.runnerAt(signal, this.point), this.turn.setFromAxisAngle(this.axis.set(0, 1, 0), this.wireYaw(signal > this.cues.release ? 1 : 0)));
+      this.changed(leaf + 1, leaf + 2);
+    }
+    if (slide === this.slid) return;
+    this.slid = slide; this.poseMass(slide);
+    for (let i = 0; i < this.chunks.length; i++) {
+      const angle = this.chunkAt(i, slide, this.point);
+      this.roll.setFromAxisAngle(this.axis.set(1, 0, .12 * (i % 3 - 1)).normalize(), angle);
+      this.place(i + 1, this.point, this.turn.setFromAxisAngle(this.axis.set(0, 1, 0), this.chunks[i]!.spin).premultiply(this.roll));
+    }
+    const fall = clamp((slide - this.opened) / GATE_FALL);
+    this.place(leaf, this.gate, this.turn.setFromAxisAngle(this.axis.set(1, 0, 0), this.gateDrop * fall * fall).premultiply(this.gateTurn));
+    this.changed(0, leaf + 1);
+  }
+  private poseMass(seconds: number): void {
+    this.settleRows(seconds);
+    const points = this.surface.position.array as Float32Array, normals = this.surface.normal.array as Float32Array, p = this.point;
+    for (let i = 0, k = 0; i < ROWS; i++) for (let j = 0; j < COLUMNS; j++, k++) {
+      this.surfaceAt(this.rows[i]!, this.alongs[i]!, 2 * j / (COLUMNS - 1) - 1, this.crowns[k]!, p);
+      points[k * 3] = p.x; points[k * 3 + 1] = p.y; points[k * 3 + 2] = p.z;
+    }
+    for (let i = 0, k = 0; i < ROWS; i++) for (let j = 0; j < COLUMNS; j++, k++) {
+      const a = (i > 0 ? k - COLUMNS : k) * 3, b = (i < ROWS - 1 ? k + COLUMNS : k) * 3, c = (j > 0 ? k - 1 : k) * 3, d = (j < COLUMNS - 1 ? k + 1 : k) * 3;
+      const ux = points[b]! - points[a]!, uy = points[b + 1]! - points[a + 1]!, uz = points[b + 2]! - points[a + 2]!;
+      const wx = points[d]! - points[c]!, wy = points[d + 1]! - points[c + 1]!, wz = points[d + 2]! - points[c + 2]!;
+      const nx = wy * uz - wz * uy, ny = wz * ux - wx * uz, nz = wx * uy - wy * ux, size = (ny < 0 ? -1 : 1) / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1);
+      normals[k * 3] = nx * size; normals[k * 3 + 1] = ny * size; normals[k * 3 + 2] = nz * size;
+    }
+    if (!this.baked) { this.surface.position.needsUpdate = true; this.surface.normal.needsUpdate = true; }
+  }
+  /** The snow surface at rest order: rows from tail to front, columns from bank to bank. */
+  private mass(): THREE.BufferGeometry {
+    const count = ROWS * COLUMNS, colors = new Float32Array(count * 3), index: number[] = [], hollow = new THREE.Color(0xb3cbe0), crown = new THREE.Color(0xeef6ff), tint = new THREE.Color();
+    for (let i = 0, k = 0; i < ROWS; i++) for (let j = 0; j < COLUMNS; j++, k++) {
+      this.crowns[k] = billows(this.alongs[i]!, 2 * j / (COLUMNS - 1) - 1);
+      tint.lerpColors(hollow, crown, ease(this.crowns[k]! * 1.25)).toArray(colors, k * 3);
+      if (i < ROWS - 1 && j < COLUMNS - 1) index.push(k, k + 1, k + COLUMNS, k + 1, k + COLUMNS + 1, k + COLUMNS);
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 3), 3));
+    geometry.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(count * 3), 3));
+    geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3)); geometry.setIndex(index);
+    return geometry;
   }
   /** The runner reaches the lower post well before the marble does, then follows its knock on to the gate. */
   runnerAt(seconds: number, target: THREE.Vector3): THREE.Vector3 {
@@ -154,37 +264,35 @@ export class Avalanche {
   private wireYaw(span: 0 | 1): number { const a = this.wire[span]!, b = this.wire[span + 1]!; return Math.atan2(b.x - a.x, b.z - a.z); }
   /** Join the posed parts into the one mesh the renderer draws. The separate parts are released. */
   bake(): THREE.BufferGeometry {
-    const starts: number[] = []; let count = 0;
+    const starts: number[] = [], index: number[] = Array.from(this.parts[0]!.geometry.getIndex()!.array); let count = 0;
     for (const part of this.parts) { starts.push(count); count += part.geometry.getAttribute('position').count; }
+    for (let i = starts[1]!; i < count; i++) index.push(i);
     starts.push(count);
     const joined = (name: string) => Float32Array.from(this.parts.flatMap(part => Array.from(part.geometry.getAttribute(name).array)));
     const points = joined('position'), normals = joined('normal'), geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.BufferAttribute(points.slice(), 3).setUsage(THREE.DynamicDrawUsage));
-    geometry.setAttribute('normal', new THREE.BufferAttribute(normals.slice(), 3).setUsage(THREE.DynamicDrawUsage));
-    geometry.setAttribute('color', new THREE.BufferAttribute(joined('color'), 3));
+    const position = new THREE.BufferAttribute(points.slice(), 3).setUsage(THREE.DynamicDrawUsage), normal = new THREE.BufferAttribute(normals.slice(), 3).setUsage(THREE.DynamicDrawUsage);
+    geometry.setAttribute('position', position); geometry.setAttribute('normal', normal);
+    geometry.setAttribute('color', new THREE.BufferAttribute(joined('color'), 3)); geometry.setIndex(index);
     // The bounds cover the whole sweep once, so culling never drops a pose.
     geometry.boundingBox = this.sweep.clone(); geometry.boundingSphere = this.sweep.getBoundingSphere(new THREE.Sphere());
     for (const part of this.parts) { part.removeFromParent(); part.geometry.dispose(); }
-    this.baked = { geometry, points, normals, starts };
-    const mesh = new THREE.Mesh(geometry, this.material); mesh.name = 'village-avalanche'; this.group.add(mesh);
-    const time = this.posed; this.posed = NaN; this.pose(time);
+    this.baked = { geometry, points, normals, starts }; this.surface = { position, normal };
+    const mesh = new THREE.Mesh(geometry, this.material); mesh.name = 'village-avalanche'; mesh.userData.deforms = true; this.group.add(mesh);
+    const { signalled, slid } = this; this.signalled = this.slid = NaN; this.pose(slid > this.opened ? slid : signalled);
     return geometry;
+  }
+  /** Only the parts that moved are sent to the graphics card. */
+  private changed(from: number, to: number): void {
+    if (!this.baked) return;
+    const { geometry, starts } = this.baked, start = starts[from]! * 3, count = starts[to]! * 3 - start;
+    for (const name of ['position', 'normal']) {
+      const attribute = geometry.getAttribute(name) as THREE.BufferAttribute;
+      if (!attribute.updateRanges.some(range => range.start === start)) attribute.addUpdateRange(start, count);
+      attribute.needsUpdate = true;
+    }
   }
   private height(x: number, z: number): number {
     const y = this.ground(x, z); if (y === undefined) throw new Error('The snow slide needs land under its whole lane'); return y;
-  }
-  /** One chunk's rolling line: its underside clears the ground, and the fallen gate where it passes over it. */
-  private survey(chunk: Chunk): Float32Array {
-    const path = new Float32Array((PATH_STEPS + 1) * 3), p = new THREE.Vector3();
-    for (let k = 0; k <= PATH_STEPS; k++) {
-      const run = k / PATH_STEPS, distance = Math.max(0, chunk.from + (chunk.to - chunk.from) * run);
-      this.lane.at(distance, chunk.across * (1 + (chunk.spread - 1) * ease((distance - TOE_AT) / 3.2)), p);
-      let y = -Infinity;
-      for (const [u, w] of UNDERSIDE) y = Math.max(y, this.height(p.x + u * chunk.radius, p.z + w * chunk.radius) + chunk.radius * Math.sqrt(1 - u * u - w * w));
-      const over = Math.min(ease((distance - GATE_AT + .55) / .5), ease((GATE_AT + LEAF + .6 - distance) / .5));
-      path.set([p.x, y + .03 + .17 * over, p.z], k * 3);
-    }
-    return path;
   }
   private place(index: number, position: THREE.Vector3, turn: THREE.Quaternion): void {
     this.matrix.compose(position, turn, this.one);
@@ -225,8 +333,14 @@ export class Avalanche {
     return out;
   }
 }
-/** Progress down the lane: gathers speed on the steep, then ploughs to rest on the toe. */
-function travel(u: number): number { return ease(Math.pow(Math.max(0, Math.min(1, u)), 1.12)); }
+/** Progress down the lane: breaks away hard, runs, then ploughs to rest on the toe. */
+function travel(u: number): number { return ease(clamp(u) ** 1.12); }
+/** Half the width of the snow: a broad field above, the throat at the gate, and the open toe. */
+function laneHalf(distance: number): number { return mix(1.5, .97, ease((distance - .8) / 2.4)) + 1.35 * ease((distance - TOE_AT) / 2.8); }
+/** Survey steps for each block's journey, so a frame costs only interpolation. */
+const PATH_STEPS = 48;
+/** Offsets, as fractions of a radius, at which a block's underside is held off the ground. */
+const UNDERSIDE: readonly (readonly [number, number])[] = [[0, 0], ...Array.from({ length: 5 }, (_, i): [number, number] => [.6 * Math.cos(i * 1.2566), .6 * Math.sin(i * 1.2566)])];
 
 function painted(geometry: THREE.BufferGeometry, color: number): THREE.BufferGeometry {
   const flat = geometry.index ? geometry.toNonIndexed() : geometry; if (flat !== geometry) geometry.dispose();
