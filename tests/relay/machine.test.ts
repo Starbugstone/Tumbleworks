@@ -5,7 +5,8 @@ import { initPhysics, RelayMachine } from '../../src/relay/machine';
 import { copyRules, machineBoard, moveRack, openCrate, rackBoard, relayActions, startRack } from '../../src/relay/rules';
 import { funnelStateKey, MachineRules } from '../../src/sim/rules';
 import { settle } from '../../src/sim/solver';
-import { give, JAMS, play, read, WINS } from './lines';
+import { CHAIN_SECONDS, Combo } from '../../src/rewards/combo';
+import { CHAINS, give, JAMS, play, read, WINS } from './lines';
 
 beforeAll(initPhysics);
 const CALM = { nudges: 0, teleports: 0, bounces: 0 };
@@ -20,6 +21,16 @@ describe.each(RELAY_BOARDS)('$id on the real machine', (def) => {
       if (end === 'jammed') { game.step(); while (!game.halted) game.step(); expect(game.moving).toBe(false); }
       game.dispose();
     }
+  });
+
+  it.each([17, 30, 42, 80, 'settled'] as const)('has a third gold marble that good play earns at any pace: %s ticks between orders', (pace) => {
+    const game = new RelayMachine(def), combo = new Combo(CHAIN_SECONDS.funnel), step = game.step.bind(game);
+    let longest = 0;
+    game.step = () => { const events = step(); for (const event of events) if (event.type === 'captured' && event.fill === 3) longest = Math.max(longest, combo.finish(game.steps / 60) + 1); return events; };
+    play(game, CHAINS[def.id], pace);
+    expect(game.status).toBe('won');
+    expect(longest).toBeGreaterThanOrEqual(def.target);
+    game.dispose();
   });
 
   it('takes a tip back exactly, also in the middle of the pour and after a jam', () => {

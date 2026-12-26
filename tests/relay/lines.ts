@@ -8,6 +8,13 @@ export const WINS: Readonly<Record<RelayId, string>> = {
   'relay-3': '05 15 10 30 45 34 31 23 25 !5 21 42 34 32 13 01 03 !3 01 40 24 12 !2 !4 01 !1',
 };
 
+/** Wins that fill three boxes in one chain whatever the pace: the crates are kept and tipped in the boxes' order. */
+export const CHAINS: Readonly<Record<RelayId, string>> = {
+  'relay-1': '34 23 03 10 25 15 14 21 25 02 05 30 12 35 10 14 34 !4 !5 !0 !2',
+  'relay-2': '45 14 25 21 25 42 14 31 01 02 05 04 05 10 !5 45 35 31 43 30 23 41 21 !0 32 35 !5 !2 !1',
+  'relay-3': '05 15 10 30 45 34 31 23 25 21 42 34 32 13 01 03 10 41 24 02 !2 !5 !4 !3 01 !1',
+};
+
 export type Order = { readonly from: number; readonly to: number } | { readonly tube: number };
 export const read = (line: string): Order[] => line.split(' ').map((word) => (word[0] === '!' ? { tube: Number(word[1]) } : { from: Number(word[0]), to: Number(word[1]) }));
 export function give(game: RelayMachine, order: Order): void {

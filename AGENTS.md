@@ -89,6 +89,8 @@ Use these exact names in the interface, documentation and development discussion
 
 A fourth game is **on trial** in the Workshop, for testers only, and is no part of the campaign: **Switch Machine** (`switch` / `switch-1` to `switch-3`). Set four forks, then watch 24 marbles in eight groups run through them. Open `/?workshop=switch-1` on a development server or preprod. Rules in `src/switch/`, runtime `src/gameplays/switch.ts`, view `src/view/switch-*.ts`, entry `src/trials.ts`; read [docs/switch-machine.md](docs/switch-machine.md) before changing it.
 
+A fifth, **Relay** (`relay` / `relay-1` to `relay-3`), is on trial beside it at `/?workshop=relay-1`: tubes above a Funnel Sort machine, where a finished tube closes and is a crate the player tips when they choose. Rules in `src/relay/`, runtime `src/gameplays/relay.ts`, view `src/view/relay-*.ts`, entry `src/relay-trial.ts`; read [docs/relay.md](docs/relay.md) before changing it. The shared `Machine` stands in it through an optional `MachineSite`; Funnel Sort passes none and must keep its fingerprints.
+
 “Drop game”, “belt game” and “Marble Sort style” mean Funnel Sort. “Truck game” means Loop Sort. Tray Match and Connected Match have been retired at the player’s request. Keep their saved IDs harmless; do not restore them to the campaign.
 
 Reference material: Voodoo's Marble Sort! (funnel, belt, box columns) and Loop Sort (trucks on a loop). The feel targets taken from them: many marbles on screen, continuous motion, a tap that pays off within a tenth of a second, bulk resolution when a box or truck completes, and almost no interface over the toy.
