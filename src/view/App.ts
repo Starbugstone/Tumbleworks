@@ -243,7 +243,7 @@ export class App {
     });
     button('language-en').addEventListener('click', () => setLocale('en'));
     button('language-fr').addEventListener('click', () => setLocale('fr'));
-    button('guide-skip').addEventListener('click', () => { this.say(''); this.finishGuide(); });
+    button('guide-skip').addEventListener('click', () => { this.say(''); this.finishGuide(); this.refresh(); });
     button('guide-replay').addEventListener('click', () => {
       const id = this.runtime.guideId;
       if (!id) return;
@@ -507,9 +507,11 @@ export class App {
     if (!preserveFinalLoad) sfx.cancel();
     sfx.boardAmbience(false);
     window.clearTimeout(this.winTimer); window.clearTimeout(this.hintTimer); window.clearTimeout(this.instructionTimer);
-    this.card.hidden = true; this.win.close(); this.ring.hidden = true; this.setMessage(''); this.say('');
-    element('guide').hidden = element('guide-pointer').hidden = element('instruction').hidden = true;
+    this.card.hidden = true; this.win.close(); this.ring.hidden = true; this.setMessage('');
+    // Closing the picker refreshes the guide, so what it shows and says is put away after that.
     this.showLevels(false);
+    element('guide').hidden = element('guide-pointer').hidden = element('instruction').hidden = true;
+    this.say('');
     if (element('boot').hidden) {
       if (this.screen === 'game') this.runtime.render(0, 0);
       this.world.cover();

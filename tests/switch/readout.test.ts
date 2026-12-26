@@ -1,11 +1,13 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { Color } from '../../src/sim/types';
+import { SwitchRuntime } from '../../src/gameplays/switch';
 import { patternName } from '../../src/i18n';
 import { setLocale } from '../../src/preferences';
 import { SWITCH_BOARDS } from '../../src/switch/boards';
 import { FORKS, type Program } from '../../src/switch/rules';
 import { openSwitch } from '../fixtures/switch-stage';
 
+beforeEach(() => SwitchRuntime.shown.clear());
 afterEach(() => { setLocale('en'); vi.unstubAllGlobals(); });
 
 const WAYS = ['L', 'l', 'r', 'R'] as const;
@@ -34,8 +36,8 @@ it('says of every lost group only what the ring and the line show, and says each
   }
   expect(upstream, 'mistakes further up are among them').toBeGreaterThan(0);
   // One sentence each, whether or not the ringed fork is itself wrong: a difference would give the answer away.
-  expect([...said.top]).toEqual(['Lost here: this fork is wrong.']);
-  expect([...said.line]).toEqual(['Lost here: this fork is wrong, or one before it on the line.']);
+  expect([...said.top]).toEqual(['Lost here: the mistake is at this fork.']);
+  expect([...said.line]).toEqual(['Lost here: the mistake is at this fork or further up the white line.']);
   expect(onScreen.sort()).toEqual([...said.top, ...said.line].sort());
 });
 
@@ -48,7 +50,7 @@ it('follows the player from the first look to the win, in both languages', () =>
   reads('Each group must reach the jar with its pattern.', 'Chaque groupe doit atteindre le bocal à son motif.');
   run(260);
   expect(runtime.machine.phase, 'the run has gone back and the mistake is still on show').toBe('set');
-  reads('Heart group, bottom fork. Lost here: this fork is wrong, or one before it on the line.', 'Groupe Cœur, aiguillage du bas. Perdu ici : cet aiguillage est mal réglé, ou un précédent sur la ligne.');
+  reads('Heart group, bottom fork. Lost here: the mistake is at this fork or further up the white line.', 'Groupe Cœur, aiguillage du bas. Perdu ici : l’erreur est à cet aiguillage ou plus haut sur la ligne blanche.');
   runtime.activate('fork3');
   before();
   runtime.activate('plunger');

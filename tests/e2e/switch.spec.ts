@@ -103,8 +103,8 @@ test('a wrong run stops at the fork that lost the group, and the next tap alread
 });
 
 for (const { locale, before, running, wrong } of [
-  { locale: 'fr', before: 'Réglez les aiguillages, puis lancez les billes.', running: 'Chaque groupe doit atteindre le bocal à son motif.', wrong: 'Perdu ici : cet aiguillage est mal réglé, ou un précédent sur la ligne.' },
-  { locale: 'en', before: 'Set the forks, then start the marbles.', running: 'Each group must reach the jar with its pattern.', wrong: 'Lost here: this fork is wrong, or one before it on the line.' },
+  { locale: 'fr', before: 'Réglez les aiguillages, puis lancez les billes.', running: 'Chaque groupe doit atteindre le bocal à son motif.', wrong: 'Perdu ici : l’erreur est à cet aiguillage ou plus haut sur la ligne blanche.' },
+  { locale: 'en', before: 'Set the forks, then start the marbles.', running: 'Each group must reach the jar with its pattern.', wrong: 'Lost here: the mistake is at this fork or further up the white line.' },
 ]) test(`the ${locale} readout is the machine's own, never the guide of the level loaded before it`, async ({ page }) => {
   // An empty save: the first Funnel Sort level and its guide load before the address opens the puzzle.
   await page.addInitScript((locale) => { if (!localStorage.getItem('tumbleworks.preferences.v1')) localStorage.setItem('tumbleworks.preferences.v1', JSON.stringify({ locale, guides: [] })); }, locale);
@@ -131,6 +131,17 @@ for (const { locale, before, running, wrong } of [
   expect((await state(page)).mark?.fork).toBe(3);
   await expect(readout).toContainText(wrong);
   await expect(toast).toBeHidden();
+  await page.evaluate(() => (window as unknown as GameWindow).tumbleworks.app['showWorkshop']());
+  await expect(page.locator('body')).toHaveAttribute('data-screen', 'workshop');
+  await expect(readout, 'nothing is left of it off the board').toBeEmpty();
+});
+
+test('a skipped guide hands over to the readout at once, on a board that rests', async ({ page }) => {
+  await open(page, 'switch-1', true);
+  await advance(page, 60);
+  await expect(page.locator('#guide-text')).toHaveText('Tap a fork to change where it sends the marbles.');
+  await page.locator('#guide-skip').tap();
+  await expect(page.locator('#guide-text')).toHaveText('Set the forks, then start the marbles.');
 });
 
 test('one press on the triangle runs again, also while a mistake is on show or running back', async ({ page }) => {

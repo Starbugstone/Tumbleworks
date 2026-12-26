@@ -8,11 +8,10 @@ const placeNames = () => [t('Top fork', 'Aiguillage du haut'), t('Left fork', 'A
 const goal = () => t('Each group must reach the jar with its pattern.', 'Chaque groupe doit atteindre le bocal à son motif.');
 const forkOf = (target: string): Fork | null => { const found = /^fork([0-3])$/.exec(target); return found ? Number(found[1]) as Fork : null; };
 
-/** The sentences about a lost group shown on screen since the page opened: each once. After that its ring and its line speak for themselves. */
-const shown = new Set<'top' | 'line'>();
-
 /** Set every fork, then let the marbles run: each group must reach the jar with its pattern. */
 export class SwitchRuntime implements GameRuntime {
+  /** The sentences about a lost group put on screen since the page opened: each once. After that its ring and its line speak for themselves. */
+  static readonly shown = new Set<'top' | 'line'>();
   readonly machine: SwitchMachine;
   private readonly view: SwitchScene;
 
@@ -50,8 +49,8 @@ export class SwitchRuntime implements GameRuntime {
       if (event.type === 'fork') feedback.push({ type: 'impact', strength: 0.5 });
       else if (event.type === 'wrong') {
         const kind = this.machine.mark!.fork === 0 ? 'top' : 'line';
-        feedback.push(shown.has(kind) ? { type: 'blocked' } : { type: 'blocked', text: this.lost });
-        shown.add(kind);
+        feedback.push(SwitchRuntime.shown.has(kind) ? { type: 'blocked' } : { type: 'blocked', text: this.lost });
+        SwitchRuntime.shown.add(kind);
       }
       else if (event.type === 'land' && event.marble === GROUP - 1) {
         // Each group home is a step higher; a full jar has its own, rounder sound.
@@ -66,8 +65,8 @@ export class SwitchRuntime implements GameRuntime {
    * answer away: only at the top fork, which has nothing above it, is the ring certain.
    */
   private get lost(): string {
-    return this.machine.mark?.fork === 0 ? t('Lost here: this fork is wrong.', 'Perdu ici : cet aiguillage est mal réglé.')
-      : t('Lost here: this fork is wrong, or one before it on the line.', 'Perdu ici : cet aiguillage est mal réglé, ou un précédent sur la ligne.');
+    return this.machine.mark?.fork === 0 ? t('Lost here: the mistake is at this fork.', 'Perdu ici : l’erreur est à cet aiguillage.')
+      : t('Lost here: the mistake is at this fork or further up the white line.', 'Perdu ici : l’erreur est à cet aiguillage ou plus haut sur la ligne blanche.');
   }
   get readout(): string {
     const { mark, phase } = this.machine;
