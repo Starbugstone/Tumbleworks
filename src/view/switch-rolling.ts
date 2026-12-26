@@ -1,5 +1,5 @@
 import { alternates, capacityOf, GROUP, sideOf, TIMING, type Fork, type Plan, type Setting, type SwitchDef } from '../switch/rules';
-import { BEAM, cupAt, dropPlace, feedPlace, feedTicks, FORK_AT, RING, tierPlace, type Flat } from './switch-layout';
+import { BEAM, cupAt, dropPlace, feedPlace, feedTicks, FORK_AT, JAR, RING, tierPlace, type Flat } from './switch-layout';
 
 const SWING = 9;
 const TAIL = (GROUP - 1) * TIMING.marble;
@@ -74,7 +74,7 @@ export class Rolling {
     return points;
   }
 
-  /** Where the beams as they stand send the first group. It shows the rule, not the answer. */
+  /** Where the beams as they stand send the first group, down to the mouth of a jar. It shows the rule, not the answer. */
   preview(spacing: number): Flat[] {
     const { tick } = this.plan.routes[0]!, points: Flat[] = [];
     const last = this.at(0, 0, 0, { x: 0, y: 0 });
@@ -83,6 +83,7 @@ export class Rolling {
       const at = this.at(0, 0, clock, { x: 0, y: 0 });
       walked += Math.hypot(at.x - last.x, at.y - last.y);
       last.x = at.x; last.y = at.y;
+      if (at.y < JAR.mouth) break;
       if (walked >= spacing) { points.push(at); walked -= spacing; }
     }
     return points;

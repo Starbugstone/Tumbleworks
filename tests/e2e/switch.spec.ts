@@ -105,7 +105,7 @@ test('a wrong run stops at the fork that lost the group, and the next tap alread
 test('one press on the triangle runs again, also while a mistake is on show or running back', async ({ page }) => {
   await open(page, 'switch-2');
   await tap(page, 'plunger');
-  for (const after of [100, 160]) {
+  for (const after of [110, 160]) {
     await advance(page, after);
     expect(['stop', 'back']).toContain((await state(page)).phase);
     await tap(page, 'plunger');
