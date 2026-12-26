@@ -15,7 +15,7 @@ const shippingWorldTests = [
   'village-identity', 'village-terrain', 'workshop-building',
   'workshop-marker', 'workshop-projects', 'workshop-site',
   'village-cinematic', 'village-cinematic-camera', 'village-cinematic-hardware',
-  'village-cinematic-scene', 'village-cinematic-visibility', 'starwatch-terrace',
+  'village-cinematic-scene', 'village-cinematic-visibility', 'windward-ridge', 'starwatch-terrace',
 ].map(name => `tests/world/${name}.test.ts`);
 const research = process.env.TW_VILLAGE_RESEARCH === '1';
 

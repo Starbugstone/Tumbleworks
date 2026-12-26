@@ -1,5 +1,6 @@
 import { BufferGeometry, CatmullRomCurve3, Color, Float32BufferAttribute, Vector3 } from 'three';
 import { pointInPolygon, terrainFieldHeight, type VillageTerrainSpec } from '../world/village-terrain';
+import type { VillageVec3 as Vec3 } from '../world/village-plan';
 
 /** An island on the chart follows the authored headlands, creeks and relief. Its narrow tidal apron meets the sea. */
 export function miniatureLand(spec: VillageTerrainSpec): BufferGeometry {
@@ -12,7 +13,7 @@ export function miniatureLand(spec: VillageTerrainSpec): BufferGeometry {
   // On the chart the horizon extends past the footprint. Clip every skirt below its water level.
   const vertices:number[] = [], colours:number[] = [];
   const water = new Color(spec.palette.water), stone = new Color(spec.palette.rock);
-  const paint = new Color();
+  const paint = new Color(), snow = new Color(0xf3f7fa);
   const top = (x:number,z:number) => {
     const hole=spec.features.some(f=>f.kind==='hole' && pointInPolygon(f.polygon,x,z));
     return hole ? spec.water : Math.max(spec.water, terrainFieldHeight(spec,x,z));
@@ -38,6 +39,8 @@ export function miniatureLand(spec: VillageTerrainSpec): BufferGeometry {
         const x=(a.x+b.x+c.x+d.x)*.25,z=(a.z+b.z+c.z+d.z)*.25;
         const grade=(Math.max(a.y,b.y,c.y,d.y)-Math.min(a.y,b.y,c.y,d.y))/Math.max(1,c.distanceTo(a));
         paint.copy(turf).lerp(stone,Math.min(.7,grade*.89));
+        const height=(a.y+b.y+c.y+d.y)*.25;
+        if(spec.snowline!==undefined)paint.lerp(snow,Math.max(0,Math.min(1,(height-spec.snowline)*.5+.5)));
         const feature=spec.features.find(f=>f.kind==='hole' && pointInPolygon(f.polygon,x,z));
         if(feature)paint.copy(water);
         else paint.multiplyScalar(.9+.12*Math.sin(x*.16+z*.5));
@@ -66,6 +69,31 @@ export function miniatureLand(spec: VillageTerrainSpec): BufferGeometry {
     normal.setXYZ(i,n.x,n.y,n.z);
   }
   geometry.userData.shore = rings[5];
+  return geometry;
+}
+
+/** The run as one raised pale ribbon, broad enough to read at chart size. Its sides reach down into the coarse land. */
+export function miniatureRun(path: readonly Vec3[], width: number): BufferGeometry {
+  const vertices: number[] = [], colours: number[] = [], top = new Color(0xf4f6f2), side = new Color(0x4a5a66);
+  const edges = path.map((point, i) => {
+    const before = path[Math.max(0, i - 1)]!, after = path[Math.min(path.length - 1, i + 1)]!;
+    const dx = after[0] - before[0], dz = after[2] - before[2], length = Math.hypot(dx, dz) || 1, x = -dz / length * width / 2, z = dx / length * width / 2;
+    return { left: new Vector3(point[0] - x, point[1], point[2] - z), right: new Vector3(point[0] + x, point[1], point[2] + z) };
+  });
+  const quad = (a: Vector3, b: Vector3, c: Vector3, d: Vector3, paint: Color) => {
+    for (const p of [a, b, c, a, c, d]) { vertices.push(p.x, p.y, p.z); colours.push(paint.r, paint.g, paint.b); }
+  };
+  const foot = (p: Vector3) => p.clone().setY(p.y - 2.4);
+  for (let i = 1; i < edges.length; i++) {
+    const a = edges[i - 1]!, b = edges[i]!;
+    quad(a.left, a.right, b.right, b.left, top);
+    quad(foot(a.right), foot(b.right), b.right, a.right, side);
+    quad(foot(b.left), foot(a.left), a.left, b.left, side);
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new Float32BufferAttribute(vertices, 3));
+  geometry.setAttribute('color', new Float32BufferAttribute(colours, 3));
+  geometry.computeVertexNormals();
   return geometry;
 }
 

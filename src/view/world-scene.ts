@@ -139,7 +139,7 @@ export class WorldScene {
     for (const piece of scenery) {
       const model = this.model(piece.model);
       model.position.fromArray(piece.position); model.rotation.y = piece.yaw; model.scale.setScalar(piece.scale);
-      if (chapter > 0 && ['gardener','miller','horologist','shepherd','glassworker','salt-raker','potter','salt-windpump'].includes(piece.model) && typeof Image !== 'undefined') {
+      if (chapter > 0 && ['gardener','miller','horologist','shepherd','glassworker','salt-raker','potter','salt-windpump','ridge-warden'].includes(piece.model) && typeof Image !== 'undefined') {
         markVillageArtisan(model, artisans.length);
         artisans.push(piece);
       }

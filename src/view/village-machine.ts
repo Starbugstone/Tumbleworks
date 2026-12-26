@@ -33,10 +33,12 @@ import { VillageTerminalPath } from '../world/village-terminal-path';
 import type { VillageAuxiliary, VillageAuxiliaryPose } from '../world/village-motion';
 import { VILLAGE_RADIUS, villagePort, type VillagePlan, type VillagePort, type VillageStation, type VillageProfile, type VillageVec3 } from '../world/village-plan';
 import { islandHoist } from './island-hoists';
+import { Avalanche } from './avalanche';
 import { carrierContact, hasVillageCarrier, isVillageTrack, mechanismMatrix, villageEase, villageChannelGeometry, villageSpanGeometry, stonewareSpandrel, villageFloorDepth, villageBearingCap } from './machine-primitives';
 
 type Assets = { model(name: string, material: THREE.Material): THREE.Group };
-interface Mover { readonly group: THREE.Group; readonly station: VillageStation; readonly auxiliary?: VillageAuxiliary; readonly carrierLocal?: boolean; rest?: THREE.Matrix4; }
+interface Mover { readonly group: THREE.Group; readonly station: VillageStation; readonly auxiliary?: VillageAuxiliary; readonly carrierLocal?: boolean; rest?: THREE.Matrix4;
+  /** A mover that keeps its own clock instead of a carrier or auxiliary pose. */ readonly pose?: (seconds: number, reduced: boolean) => void; }
 
 /** Packed vertices in the mover's own frame, independent of parent anchors/poses. */
 function packedLocalBounds(root: THREE.Group): THREE.Box3 {
@@ -72,6 +74,7 @@ export class VillageMachine {
   readonly program?:VillageProgram;
   get triangles(): number { return this.triangleCount; }
   get movingGroups(): number { return this.movingGroupCount; }
+  private avalanche?: Avalanche;
   private pierHammer?: { mesh: THREE.Mesh; motion: PierHammer };
   private triangleCount = 0;
   private movingGroupCount = 0;
@@ -133,6 +136,7 @@ export class VillageMachine {
     const plan = this.plan;
     try {
     for (const station of plan.stations) { this.build(station); yield 'station:'+station.stop; }
+    if (plan.chapter === 8 && this.route instanceof VillageCinematic) this.buildAvalanche(this.route);
     for (const mover of this.movers) if (mover.auxiliary) {
       mover.group.updateMatrix(); mover.rest = mover.group.matrix.clone();
       mover.group.matrixAutoUpdate = false; mover.group.matrixWorldNeedsUpdate = true;
@@ -140,7 +144,7 @@ export class VillageMachine {
     // Compute conservative envelopes from local geometry without seeking the live scene.
     for (const station of plan.stations) {
       const box = new THREE.Box3().setFromObject(this.staticSolids[station.stop]!);
-      for (const mover of this.movers.filter(m => m.station.stop === station.stop)) {
+      for (const mover of this.movers.filter(m => m.station.stop === station.stop && !m.pose)) {
         const local = mover.carrierLocal ? new THREE.Box3(new THREE.Vector3(-.85, -.05, mover.auxiliary==='capture-head'?-.98:-.95), new THREE.Vector3(.85, 1.35, .95))
           : new THREE.Box3().setFromObject(mover.group);
         if(mover.carrierLocal&&station.retention&&this.route.retainedLayout(station.stop)==='keyed-prismatic'){
@@ -240,6 +244,7 @@ export class VillageMachine {
     // Each stop of the last island lays its own point of the star. The film frames the working part, not the dial.
     if (plan.chapter === 9) for (const [stop, fixed] of this.staticSolids.entries()) this.painted(fixed, starPointGeometry(stop)).name = `star-point-${stop}`;
     for (const fixed of this.staticSolids) this.wholeBounds.union(new THREE.Box3().setFromObject(fixed));
+    if (this.avalanche) this.wholeBounds.union(this.avalanche.sweep);
     for (const fixed of this.staticSolids) { this.merge(fixed); yield 'merge:'+fixed.name; }
     for (const mover of this.movers) { this.merge(mover.group); yield 'merge:'+mover.group.name; }
     this.movingGroupCount = this.movers.length+3*(this.axle?.size??0);
@@ -256,12 +261,13 @@ export class VillageMachine {
     const bounds = this.stationBounds.get(stop); if (!bounds) throw new Error('Unknown village stop'); target.copy(bounds);
   }
   bounds(target: THREE.Box3): void { target.copy(this.wholeBounds); }
-  apply(seconds: number, _reduced = false): void {
+  apply(seconds: number, reduced = false): void {
     if (!Number.isFinite(seconds)) throw new Error('Village time must be finite');
     const finale=this.route.finale;
     if (finale && this.pierHammer) this.pierHammer.motion.pose(hammerAngle(seconds,finale.seat,finale.strike));
     this.axle?.apply(seconds);
     for (const mover of this.movers) {
+      if (mover.pose) { mover.pose(seconds, reduced); continue; }
       if(mover.auxiliary==='damper') {
         this.route.terminalHeadPose(mover.station.stop,seconds,mover.group.matrix);
         mover.group.matrixWorldNeedsUpdate=true;continue;
@@ -325,6 +331,11 @@ export class VillageMachine {
       for (let i = 0; i < count; i++) {
         if (i >= end || i % 8 === 5 || i % 8 === 6) enamel.toArray(values, i * 3);
       }
+    }
+    // The snow chute is packed white inside a charcoal shell, so its edges hold against snow and pale scree.
+    if (this.plan.chapter === 8 && geometry.userData.steelRingVertices) {
+      const shell = new THREE.Color(0x35424d);
+      for (let i = 0; i < geometry.userData.steelRingVertices; i++) if (i % 8 !== 5 && i % 8 !== 6) shell.toArray(values, i * 3);
     }
     if (geometry.userData.stonewareRingVertices) {
       const glaze = new THREE.Color(0x537986);
@@ -559,6 +570,17 @@ export class VillageMachine {
       }
       previous.copy(point);
     }
+  }
+  /** The slide belongs to the apron's stop, so the snow and its gate arrive with that construction. */
+  private buildAvalanche(route: VillageCinematic): void {
+    const knock = (stop: number): number => {
+      const contact = route.contacts.find(c => c.stop === stop); if (!contact) throw new Error('The avalanche needs both warning paddles'); return contact.contact;
+    };
+    const slide = this.avalanche = new Avalanche({ warning: knock(8), release: knock(3) }, this.groundHeightAt, this.material);
+    for (const part of slide.fixed) this.mesh(this.staticSolids[2]!, part.geometry, part.color);
+    for (const geometry of slide.geometries) this.geometries.add(geometry);
+    this.groups[2]!.add(slide.group);
+    this.movers.push({ group: slide.group, station: this.plan.stations.find(s => s.stop === 2)!, pose: (seconds, reduced) => slide.pose(seconds, reduced) });
   }
   private buildPierBell(path: VillageTerminalPath, fixed: THREE.Group, head: THREE.Group): void {
     const end = path.startDistance + path.station.terminalCapture!.availableStroke * .55;
@@ -937,7 +959,8 @@ export class VillageMachine {
         this.movers.push({ group: driven, station, auxiliary: mechanism.kind === 'escapement' ? 'gate' : 'striker' });
         if (mechanism.kind === 'striker') {
           this.box(driven, [0, 0.425, 0], [0.12, 0.85, 0.12], 0x657578);
-          this.box(driven, [0.12, 0.95, 0], [0.36, 0.2, 0.3], station.color);
+          // The ridge's paddles are its avalanche warning, painted to be seen from the houses.
+          this.box(driven, [0.12, 0.95, 0], [0.36, 0.2, 0.3], this.plan.chapter === 8 ? 0xd8402c : station.color);
           if (station.strikerDrive&&station.strikerDrive.kind!=='pendulum') {
             const stroke = station.strikerDrive.stroke, angle = -1.4 * stroke;
             const x = station.anchor[0] + .36 + stroke + .12 * Math.cos(angle) - .95 * Math.sin(angle);
@@ -1024,6 +1047,7 @@ export class VillageMachine {
   *sealStaticProof(backend:StaticProofBackend,eligible:()=>boolean,scheduler:TaskScheduler,sliceMs?:number):Generator<unknown,StaticProofOwner|undefined,void>{if(!this.staticConstruction)return undefined;if(this.staticProof)throw Error('Repeated static support enrollment');const sealed=yield* this.staticConstruction.seal();this.staticProof=new(villageResearch().StaticProofOwner)(sealed,backend,eligible,scheduler,sliceMs);return this.staticProof;}
   staticSupportInspection(){const s=this.staticProof?.status;return this.staticConstruction?{posts:this.staticConstruction.inspectSources(),native:this.staticConstruction.inspectNative(),seats:this.staticConstruction.inspectSeats(),certificate:s?.state==='ready'?s.certificate:undefined,proof:s}:undefined;}
   private merge(group: THREE.Group): void {
+    if (this.avalanche && group === this.avalanche.group) { this.geometries.add(this.avalanche.bake()); return; }
     group.updateWorldMatrix(true, true);
     const inverse = group.matrixWorld.clone().invert();
     const meshes: THREE.Mesh[] = [];

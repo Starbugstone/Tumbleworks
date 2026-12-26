@@ -283,6 +283,7 @@ export function villageChannelGeometry(points: readonly VillagePort[], style: Vi
   const geometry = new THREE.BufferGeometry(); geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geometry.setIndex(indices);
   if (style === 'plank') geometry.userData.plankRingVertices = points.length * profile.length;
+  if (style === 'steel') geometry.userData.steelRingVertices = points.length * profile.length;
   if (style === 'stoneware') geometry.userData.stonewareRingVertices = points.length * profile.length;
   if (style === 'girder') geometry.userData.girderRingVertices = points.length * profile.length;
   if (lip) {

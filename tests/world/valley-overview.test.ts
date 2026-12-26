@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { ValleyOverview } from '../../src/view/valley-overview';
 import { registerWorldKit, WorldAssets } from '../../src/view/world-assets';
+import { VILLAGE_SCENE_PLANS } from '../../src/world/village-plans';
 import { worldProgress, type WorldProgress } from '../../src/world/progression';
 
 function progress(chapters: number, completed = 0): WorldProgress {
@@ -41,7 +42,7 @@ describe('the 3D valley overview', () => {
       const overview = new ValleyOverview(stage, progress(chapters), assets());
       const checkTargets = (): void => {
         const targets = overview.targets();
-        expect(targets).toHaveLength(Math.min(6, chapters));
+        expect(targets).toHaveLength(Math.min(6, chapters - overview.firstRow * 2));
         for (const target of targets) {
           expect(target.width).toBeGreaterThanOrEqual(44);
           expect(target.x - target.width / 2).toBeGreaterThanOrEqual(12);
@@ -96,7 +97,7 @@ describe('the 3D valley overview', () => {
   it('rejects an unauthored chapter instead of recycling an existing miniature', () => {
     const { stage } = rig(375, 690);
     const source = assets();
-    try { expect(() => new ValleyOverview(stage, progress(9), source)).toThrow('no authored village plan'); }
+    try { expect(() => new ValleyOverview(stage, progress(VILLAGE_SCENE_PLANS.length + 1), source)).toThrow('no authored village plan'); }
     finally { source.dispose(); }
   });
 
