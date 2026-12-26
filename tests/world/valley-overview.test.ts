@@ -35,7 +35,7 @@ function assets(): WorldAssets {
 }
 
 describe('the 3D valley overview', () => {
-  for (const [width, height] of [[375, 690], [1280, 900]] as const) for (const chapters of [1, 6, 8]) {
+  for (const [width, height] of [[375, 690], [1280, 900]] as const) for (const chapters of [1, 6, 8, 10]) {
     it(`keeps ${chapters} village labels separate and reachable in ${width}×${height}`, () => {
       const { stage } = rig(width, height);
       const overview = new ValleyOverview(stage, progress(chapters), assets());
