@@ -1,0 +1,1162 @@
+[
+  {
+    "round": 81,
+    "slot": "relief",
+    "id": "board-113",
+    "game": "funnel",
+    "hash": "2ac4d20684063a9a",
+    "decision": "With red, blue and black still circling, tip the orange six: it fills two boxes outright and uncovers a red one, while the red nine tipped first finds no dock and jams the belt.",
+    "source": "expansion-81 funnel/screen.ts seed 12837, slack 19"
+  },
+  {
+    "round": 82,
+    "slot": "ordinary",
+    "id": "board-114",
+    "game": "funnel",
+    "hash": "c611c0c561235ab3",
+    "decision": "Open with the lone orange nine that holds down both long columns; the matching orange nine in the middle column fills the same boxes but leaves both forks strapped, and that order never recovers.",
+    "source": "expansion-81 funnel/screen.ts seed 206, slack 16"
+  },
+  {
+    "round": 83,
+    "slot": "lesson",
+    "id": "board-115",
+    "game": "funnel",
+    "hash": "3a5e78c2c742a1d3",
+    "decision": "Pour red first and let its full box wait on the pallet for an orange partner; the last column’s orange six also fills a box at once, but its half waits for red and that order can no longer win, though it could if the two queues were not joined.",
+    "source": "expansion-81 funnel/screen.ts seed 1072, slack 14"
+  },
+  {
+    "round": 84,
+    "slot": "peak",
+    "id": "board-116",
+    "game": "funnel",
+    "hash": "ac7ba33c6cd882ac",
+    "decision": "Tip blue first to dig out the yellow crate, whose box stands in front of the orange key box; the front orange nine that matches the key only fills the belt while the shutter is still down.",
+    "source": "expansion-81 funnel/screen.ts seed 5657, slack 16"
+  },
+  {
+    "round": 85,
+    "slot": "ordinary",
+    "id": "board-117",
+    "game": "funnel",
+    "hash": "63c596f1a11d8ccd",
+    "decision": "With a black box waiting full on the pallet, tip the red nine of the last column into the independent third dock; the yellow nine has no box until the pallet moves on, and every pour after it jams.",
+    "source": "expansion-81 funnel/screen.ts seed 550, slack 22"
+  },
+  {
+    "round": 86,
+    "slot": "relief",
+    "id": "board-118",
+    "game": "funnel",
+    "hash": "c1be0448ec2d6c06",
+    "decision": "With nine red waiting for the bridge, add the short red six and leave the belt room to clear a queue; the black nine takes three more places on the belt, and then a second black nine jams it.",
+    "source": "expansion-81 funnel/screen.ts seed 2244, slack 26"
+  },
+  {
+    "round": 87,
+    "slot": "ordinary",
+    "id": "board-119",
+    "game": "funnel",
+    "hash": "caf55f6e2e4b24c3",
+    "decision": "Two yellow nines look alike: tip the one covering the linked blue three, because spending the other fills the same boxes and leaves the handle blocked under a yellow crate with no box to go to.",
+    "source": "expansion-81 funnel/screen.ts seed 1283, slack 16"
+  },
+  {
+    "round": 88,
+    "slot": "ordinary",
+    "id": "board-120",
+    "game": "funnel",
+    "hash": "35ccc563e7c72623",
+    "decision": "Tip the green six, then the orange six, to free the blue nine they share; the green nine fills the same green box first but leaves six green on the belt, too many for the pair of sixes to pass.",
+    "source": "expansion-81 funnel/screen.ts seed 3014, slack 16"
+  },
+  {
+    "round": 89,
+    "slot": "peak",
+    "id": "board-121",
+    "game": "funnel",
+    "hash": "1c1cc5e0e6b45c05",
+    "decision": "Spend the blue three to fill one half of the pallet; the red nine fills the other half at once, but its six spare marbles, wanted again only by later rows, take the room the rear pair needs.",
+    "source": "expansion-81 funnel/screen.ts seed 841, slack 14"
+  },
+  {
+    "round": 90,
+    "slot": "ordinary",
+    "id": "board-122",
+    "game": "funnel",
+    "hash": "d7fcc7eb6eb5407c",
+    "decision": "Take the red nine that covers the black three, whose single box lifts the shutter; the other red nine leaves the key buried, and every pour after it jams.",
+    "source": "expansion-81 funnel/screen.ts seed 7736, slack 14"
+  },
+  {
+    "round": 91,
+    "slot": "relief",
+    "id": "board-123",
+    "game": "funnel",
+    "hash": "113411ff687f26d8",
+    "decision": "With blue and orange circling, pay the green three into its one box, which uncovers black; the black nine tipped first fills one box, has nowhere for the rest and jams.",
+    "source": "expansion-81 funnel/screen.ts seed 4583, slack 16"
+  },
+  {
+    "round": 92,
+    "slot": "ordinary",
+    "id": "board-124",
+    "game": "funnel",
+    "hash": "98d0e6df96470096",
+    "decision": "Fill the green key box to raise the shutter over two orange boxes; the linked pair tipped first throws eighteen orange at a belt of sixteen with no orange dock open.",
+    "source": "expansion-81 funnel/screen.ts seed 1100, slack 16"
+  },
+  {
+    "round": 93,
+    "slot": "ordinary",
+    "id": "board-125",
+    "game": "funnel",
+    "hash": "22b71cd596ec18b9",
+    "decision": "Work the short black column first, since it also straps the long blue one; the blue nine fills two boxes straight away but leaves its column locked and its last three blue circling.",
+    "source": "expansion-81 funnel/screen.ts seed 34812, slack 19"
+  },
+  {
+    "round": 94,
+    "slot": "peak",
+    "id": "board-126",
+    "game": "funnel",
+    "hash": "125021c0e2bd4a10",
+    "decision": "Tip black to reach the blue crate, whose box fills on the pallet, waits, and opens the third dock before its partner is ready; green tipped first belongs behind that shutter and only fills the belt.",
+    "source": "expansion-81 funnel/screen.ts seed 2620, slack 16"
+  },
+  {
+    "round": 95,
+    "slot": "ordinary",
+    "id": "board-127",
+    "game": "funnel",
+    "hash": "018c07e8118269c4",
+    "decision": "Two red nines fill the same first boxes; spend the one in the four-deep column, which uncovers black and then the only green crate, the colour the second dock wants next. The other red leaves green under two crates while the belt fills on its way round, and none of its orders win.",
+    "source": "expansion-81 funnel/screen.ts seed 1780, slack 30"
+  },
+  {
+    "round": 96,
+    "slot": "relief",
+    "id": "board-128",
+    "game": "funnel",
+    "hash": "b6a4c045ea8d53a9",
+    "decision": "Tip the one yellow crate in front of the red six and take that cheap exit; the middle black nine finds no dock, and then both yellow and the second black jam the belt.",
+    "source": "expansion-81 funnel/screen.ts seed 33760, slack 14"
+  },
+  {
+    "round": 97,
+    "slot": "ordinary",
+    "id": "board-129",
+    "game": "funnel",
+    "hash": "b0cbd8a168400c18",
+    "decision": "Two green nines both feed the free dock: spend the one covering orange, the colour one half of the pallet is waiting for; the green in the last column fills the same boxes but keeps orange buried, and none of its orders win.",
+    "source": "expansion-81 funnel/screen.ts seed 4921, slack 16"
+  },
+  {
+    "round": 98,
+    "slot": "ordinary",
+    "id": "board-130",
+    "game": "funnel",
+    "hash": "8661b0b679d4cafe",
+    "decision": "Tip red to reach green, whose first two boxes start the chain that opens the blue dock and then the last one; blue first matches the middle dock while it is still shut and leaves no room to reach green.",
+    "source": "expansion-81 funnel/screen.ts seed 623, slack 16"
+  },
+  {
+    "round": 99,
+    "slot": "peak",
+    "id": "board-131",
+    "game": "funnel",
+    "hash": "d0dfdf15d2d42213",
+    "decision": "Tip the green three and then the red three before the linked six and nine; the pair fills an orange box at once, but nine green then circle with no green dock open, and one small crate is not enough to make room.",
+    "source": "expansion-81 funnel/screen.ts seed 10418, slack 19"
+  },
+  {
+    "round": 100,
+    "slot": "ordinary",
+    "id": "board-132",
+    "game": "funnel",
+    "hash": "07b1e99cbc63929d",
+    "decision": "Two orange nines fill the same three boxes: spend the one covering blue, and the pallet’s last two boxes can fill and leave together at the end; the one covering red leaves blue buried under more orange, and no order recovers.",
+    "source": "expansion-81 funnel/screen.ts seed 469, slack 14"
+  },
+  {
+    "round": 81,
+    "slot": "ordinary",
+    "id": "loop-117",
+    "game": "loop",
+    "hash": "e8f15bb657061365",
+    "decision": "Pour the short truck in lane 1 first, so six of the ring's reds fill it and it leaves; lane 3 can swallow all eighteen reds and leave at once, but the only other reds the short truck needs then sit in the truck queued behind it.",
+    "source": {
+      "family": "expansion-81-guided",
+      "seed": 81004683,
+      "base": {
+        "lanes": [
+          2,
+          1,
+          1,
+          1
+        ],
+        "colors": 4,
+        "palette": [
+          "blue",
+          "orange",
+          "green",
+          "red"
+        ]
+      },
+      "property": "short-first",
+      "fork": {
+        "path": [],
+        "good": [
+          0
+        ],
+        "bad": [
+          1,
+          2
+        ]
+      },
+      "traps": {
+        "short": "AB"
+      }
+    }
+  },
+  {
+    "round": 82,
+    "slot": "relief",
+    "id": "loop-118",
+    "game": "loop",
+    "hash": "89af7cce0cfb92d4",
+    "decision": "Pour lane 3's oranges first while lane 2 still shows an orange mouth, which frees the bed waiting for the ten blues; opening lane 2 shuts that mouth, and opening lane 1 fills its room, so either way the loop ends up two places short.",
+    "source": {
+      "family": "expansion-81-guided",
+      "seed": 82002839,
+      "base": {
+        "lanes": [
+          2,
+          1,
+          2
+        ],
+        "colors": 4,
+        "palette": [
+          "red",
+          "orange",
+          "blue",
+          "black"
+        ]
+      },
+      "property": "keep-mouth",
+      "fork": {
+        "path": [],
+        "good": [
+          2
+        ],
+        "bad": [
+          0,
+          1
+        ]
+      },
+      "traps": {}
+    }
+  },
+  {
+    "round": 83,
+    "slot": "ordinary",
+    "id": "loop-119",
+    "game": "loop",
+    "hash": "b0b10ce58caa179d",
+    "decision": "Dig out lane 3, whose departure unlocks lane 1, or start on lane 4, and let locked lane 1 take blues meanwhile; pouring lane 2 first uncovers a second green mouth that takes the greens the key truck needs.",
+    "source": {
+      "family": "expansion-81-guided",
+      "seed": 83000682,
+      "base": {
+        "lanes": [
+          2,
+          1,
+          1,
+          1
+        ],
+        "colors": 3,
+        "palette": [
+          "green",
+          "orange",
+          "blue"
+        ]
+      },
+      "property": "locked-intake",
+      "fork": {
+        "path": [],
+        "good": [
+          2,
+          3
+        ],
+        "bad": [
+          1
+        ]
+      },
+      "traps": {
+        "latch": "DCBDC"
+      }
+    }
+  },
+  {
+    "round": 84,
+    "slot": "ordinary",
+    "id": "loop-120",
+    "game": "loop",
+    "hash": "292f0b24bcd9079f",
+    "decision": "Send off the lead truck of the three-deep lane 2 first; lane 4's lead clears just as neatly but the loop then runs out of room four places early, and lane 1's eighteen reds fill it on the spot.",
+    "source": {
+      "family": "expansion-81-guided",
+      "seed": 84000452,
+      "base": {
+        "lanes": [
+          1,
+          3,
+          2,
+          2
+        ],
+        "colors": 4,
+        "palette": [
+          "black",
+          "yellow",
+          "red",
+          "green"
+        ]
+      },
+      "property": "deep-before-shallow",
+      "fork": {
+        "path": [],
+        "good": [
+          1
+        ],
+        "bad": [
+          0,
+          3
+        ]
+      },
+      "traps": {}
+    }
+  },
+  {
+    "round": 85,
+    "slot": "peak",
+    "id": "loop-121",
+    "game": "loop",
+    "hash": "f4553aaa4f6ba0f8",
+    "decision": "Finish lane 3's lead truck before touching the linked pair; opening with the pair looks tidy, but its red mouth takes ten of the twelve ring reds, lane 3 never leaves, and the yellows that would free the link stay queued behind it.",
+    "source": {
+      "family": "expansion-81-guided",
+      "seed": 85000512,
+      "base": {
+        "lanes": [
+          2,
+          2,
+          2,
+          1
+        ],
+        "colors": 4,
+        "palette": [
+          "red",
+          "blue",
+          "green",
+          "yellow"
+        ]
+      },
+      "property": "pair-needs-room",
+      "fork": {
+        "path": [],
+        "good": [
+          2
+        ],
+        "bad": [
+          0,
+          3
+        ]
+      },
+      "traps": {
+        "coupling": "DA"
+      }
+    }
+  },
+  {
+    "round": 86,
+    "slot": "ordinary",
+    "id": "loop-122",
+    "game": "loop",
+    "hash": "e68e3bdd507f23ab",
+    "decision": "Pour lane 1's short truck first so six oranges finish it and open lane 3's latch; lane 2 can take all eighteen oranges and leave, but the oranges the short truck then needs are locked in lane 3.",
+    "source": {
+      "family": "expansion-81-guided",
+      "seed": 86002163,
+      "base": {
+        "lanes": [
+          2,
+          2,
+          2
+        ],
+        "colors": 4,
+        "palette": [
+          "red",
+          "orange",
+          "blue",
+          "black"
+        ]
+      },
+      "property": "short-opens-latch",
+      "fork": {
+        "path": [],
+        "good": [
+          0
+        ],
+        "bad": [
+          1
+        ]
+      },
+      "traps": {
+        "latch": "BBBA",
+        "short": "ACCB"
+      }
+    }
+  },
+  {
+    "round": 87,
+    "slot": "relief",
+    "id": "loop-123",
+    "game": "loop",
+    "hash": "99da254028600f31",
+    "decision": "Unload lane 2 down to its second black stretch before anything else, so it takes back every black and leaves; pouring lane 1 finishes a truck sooner, but lane 2's greens then find the loop two places too small.",
+    "source": {
+      "family": "expansion-81-guided",
+      "seed": 87001672,
+      "base": {
+        "lanes": [
+          1,
+          3,
+          2
+        ],
+        "colors": 5,
+        "palette": [
+          "black",
+          "yellow",
+          "red",
+          "green",
+          "blue"
+        ]
+      },
+      "property": "middle-repeats",
+      "fork": {
+        "path": [],
+        "good": [
+          1
+        ],
+        "bad": [
+          0
+        ]
+      },
+      "traps": {}
+    }
+  },
+  {
+    "round": 88,
+    "slot": "ordinary",
+    "id": "loop-124",
+    "game": "loop",
+    "hash": "cb9a123919b68c07",
+    "decision": "Tap the linked pair first, while its two small stretches still fit, so the short truck can leave and lane 2 can later pour alone; pouring lane 4's four greens first makes the same linked tap jam the loop.",
+    "source": {
+      "family": "expansion-81-guided",
+      "seed": 88008174,
+      "base": {
+        "lanes": [
+          2,
+          1,
+          1,
+          1
+        ],
+        "colors": 3,
+        "palette": [
+          "green",
+          "orange",
+          "blue"
+        ]
+      },
+      "property": "short-partner-first",
+      "fork": {
+        "path": [],
+        "good": [
+          0
+        ],
+        "bad": [
+          2,
+          3
+        ]
+      },
+      "traps": {
+        "coupling": "DA",
+        "short": "ADDCCA"
+      }
+    }
+  },
+  {
+    "round": 89,
+    "slot": "ordinary",
+    "id": "loop-125",
+    "game": "loop",
+    "hash": "9491fb830e5eba1d",
+    "decision": "Open lane 2's green mouth or start digging lane 3 for a red one; lane 1 would take all ten loose reds at once, but then the reds lane 3 needs are in the truck queued behind it.",
+    "source": {
+      "family": "expansion-81-guided",
+      "seed": 89001337,
+      "base": {
+        "lanes": [
+          2,
+          1,
+          2,
+          1
+        ],
+        "colors": 4,
+        "palette": [
+          "red",
+          "blue",
+          "green",
+          "yellow"
+        ]
+      },
+      "property": "two-mouths-first",
+      "fork": {
+        "path": [],
+        "good": [
+          1,
+          2
+        ],
+        "bad": [
+          0
+        ]
+      },
+      "traps": {}
+    }
+  },
+  {
+    "round": 90,
+    "slot": "peak",
+    "id": "loop-126",
+    "game": "loop",
+    "hash": "b904d2e18b4e7bb8",
+    "decision": "Pour lane 3's sixteen blues first to catch the ring's yellows, then clear lane 2's lead so the key truck docks; opening lane 2 straight away adds sixteen yellows no truck can take, and opening lane 4 gives it the yellows lane 3 needs.",
+    "source": {
+      "family": "expansion-81-guided",
+      "seed": 90000684,
+      "base": {
+        "lanes": [
+          1,
+          2,
+          2,
+          1
+        ],
+        "colors": 4,
+        "palette": [
+          "red",
+          "blue",
+          "green",
+          "yellow"
+        ]
+      },
+      "property": "queued-key",
+      "fork": {
+        "path": [],
+        "good": [
+          2
+        ],
+        "bad": [
+          1,
+          3
+        ]
+      },
+      "traps": {
+        "latch": "CDBCCB"
+      }
+    }
+  },
+  {
+    "round": 91,
+    "slot": "ordinary",
+    "id": "loop-127",
+    "game": "loop",
+    "hash": "b5571c7f276694a4",
+    "decision": "Leave lane 1's two reds in place while lane 3 collects all six yellows, and keep black on the loop for the short truck behind lane 1; pouring those two reds first lets lane 1 take yellows that lane 3 needs to leave.",
+    "source": {
+      "family": "expansion-81-guided",
+      "seed": 91008093,
+      "base": {
+        "lanes": [
+          2,
+          2,
+          2
+        ],
+        "colors": 3,
+        "palette": [
+          "black",
+          "yellow",
+          "red"
+        ]
+      },
+      "property": "colour-waits-for-short",
+      "fork": {
+        "path": [],
+        "good": [
+          1,
+          2
+        ],
+        "bad": [
+          0
+        ]
+      },
+      "traps": {
+        "short": "CBABAA"
+      }
+    }
+  },
+  {
+    "round": 92,
+    "slot": "relief",
+    "id": "loop-128",
+    "game": "loop",
+    "hash": "22cb2e1c16e0e7b0",
+    "decision": "Pour lane 2's four oranges first, because lane 1 and locked lane 3 both take some; pouring lane 1 clears that whole lane, but it uses up the greens lane 2 needs, and lane 2 is the key.",
+    "source": {
+      "family": "expansion-81-guided",
+      "seed": 92001103,
+      "base": {
+        "lanes": [
+          2,
+          2,
+          2
+        ],
+        "colors": 3,
+        "palette": [
+          "green",
+          "orange",
+          "blue"
+        ]
+      },
+      "property": "pour-into-locked",
+      "fork": {
+        "path": [],
+        "good": [
+          1
+        ],
+        "bad": [
+          0
+        ]
+      },
+      "traps": {
+        "latch": "BAB"
+      }
+    }
+  },
+  {
+    "round": 93,
+    "slot": "ordinary",
+    "id": "loop-129",
+    "game": "loop",
+    "hash": "a8a8dfb7ae9901dd",
+    "decision": "Work down lane 3 to its green mouth before tapping the linked pair; tapping the pair first finishes lane 1 at once, but twelve greens stay on the loop and leave it two places short.",
+    "source": {
+      "family": "expansion-81-guided",
+      "seed": 93001808,
+      "base": {
+        "lanes": [
+          2,
+          1,
+          2
+        ],
+        "colors": 3,
+        "palette": [
+          "green",
+          "orange",
+          "blue"
+        ]
+      },
+      "property": "third-lane-first",
+      "fork": {
+        "path": [],
+        "good": [
+          2
+        ],
+        "bad": [
+          0
+        ]
+      },
+      "traps": {
+        "coupling": "CAC"
+      }
+    }
+  },
+  {
+    "round": 94,
+    "slot": "ordinary",
+    "id": "loop-130",
+    "game": "loop",
+    "hash": "d331e8028a689324",
+    "decision": "Pour lane 2's short truck, not its double in lane 1: the truck behind lane 2 takes oranges and the one behind lane 1 only blues, so lane 1 first loses although both openings look the same.",
+    "source": {
+      "family": "expansion-81-guided",
+      "seed": 94005222,
+      "base": {
+        "lanes": [
+          2,
+          2,
+          2,
+          1
+        ],
+        "colors": 3,
+        "palette": [
+          "green",
+          "orange",
+          "blue"
+        ]
+      },
+      "property": "short-A-first",
+      "fork": {
+        "path": [],
+        "good": [
+          1
+        ],
+        "bad": [
+          0,
+          2,
+          3
+        ]
+      },
+      "traps": {
+        "short": "D"
+      }
+    }
+  },
+  {
+    "round": 95,
+    "slot": "peak",
+    "id": "loop-131",
+    "game": "loop",
+    "hash": "c5990488f0dd1868",
+    "decision": "Dig lane 3's lead truck down to its black mouth before releasing lane 1's lead, so lane 1 can clear and dock the partner linked to lane 2; pouring lane 1 first jams the loop with ten greens.",
+    "source": {
+      "family": "expansion-81-guided",
+      "seed": 95001938,
+      "base": {
+        "lanes": [
+          2,
+          1,
+          3,
+          1
+        ],
+        "colors": 5,
+        "palette": [
+          "blue",
+          "orange",
+          "green",
+          "red",
+          "black"
+        ]
+      },
+      "property": "dock-the-partner",
+      "fork": {
+        "path": [],
+        "good": [
+          2
+        ],
+        "bad": [
+          0,
+          3
+        ]
+      },
+      "traps": {
+        "coupling": "DCCAC"
+      }
+    }
+  },
+  {
+    "round": 96,
+    "slot": "ordinary",
+    "id": "loop-132",
+    "game": "loop",
+    "hash": "43b26b6b7a71c02a",
+    "decision": "Work lane 3, the key, down to its yellow mouth, or start on lane 4, while the locked short truck in lane 1 takes two reds; lane 2 can take all ten loose yellows and leave, but the yellows lane 3 then needs are behind the very truck it unlocks.",
+    "source": {
+      "family": "expansion-81-guided",
+      "seed": 96008884,
+      "base": {
+        "lanes": [
+          1,
+          2,
+          1,
+          1
+        ],
+        "colors": 3,
+        "palette": [
+          "blue",
+          "yellow",
+          "red"
+        ]
+      },
+      "property": "locked-short-receives",
+      "fork": {
+        "path": [],
+        "good": [
+          2,
+          3
+        ],
+        "bad": [
+          1
+        ]
+      },
+      "traps": {
+        "latch": "DBCC",
+        "short": "CCBD"
+      }
+    }
+  },
+  {
+    "round": 97,
+    "slot": "relief",
+    "id": "loop-133",
+    "game": "loop",
+    "hash": "eac76c165589c984",
+    "decision": "Pour the short truck's six yellows first: it takes the six reds and leaves, and the truck behind it takes every yellow; pouring lane 3's eighteen reds or lane 2's six greens first leaves too little room.",
+    "source": {
+      "family": "expansion-81-guided",
+      "seed": 97004737,
+      "base": {
+        "lanes": [
+          2,
+          1,
+          2
+        ],
+        "colors": 4,
+        "palette": [
+          "red",
+          "blue",
+          "green",
+          "yellow"
+        ]
+      },
+      "property": "short-pour-first",
+      "fork": {
+        "path": [],
+        "good": [
+          0
+        ],
+        "bad": [
+          1,
+          2
+        ]
+      },
+      "traps": {
+        "short": "ACB"
+      }
+    }
+  },
+  {
+    "round": 98,
+    "slot": "ordinary",
+    "id": "loop-134",
+    "game": "loop",
+    "hash": "4409c0fc130dae48",
+    "decision": "Finish lane 2, the key, and keep its four reds on the loop for the red truck queued behind it; lane 1 can empty its whole lane first, but it takes greens the key needs while others stay locked in lane 3.",
+    "source": {
+      "family": "expansion-81-guided",
+      "seed": 98000580,
+      "base": {
+        "lanes": [
+          2,
+          2,
+          1,
+          1
+        ],
+        "colors": 3,
+        "palette": [
+          "red",
+          "blue",
+          "green"
+        ]
+      },
+      "property": "successor-finds-colour",
+      "fork": {
+        "path": [],
+        "good": [
+          1,
+          3
+        ],
+        "bad": [
+          0
+        ]
+      },
+      "traps": {
+        "latch": "DBAB"
+      }
+    }
+  },
+  {
+    "round": 99,
+    "slot": "ordinary",
+    "id": "loop-135",
+    "game": "loop",
+    "hash": "403d9555dc38ef4c",
+    "decision": "Tap the linked pair first so the full truck leaves and the short one can pour its next stretch alone; pouring lane 4 first jams at once, and lane 3's ten oranges first leave too little room for the pours that must follow.",
+    "source": {
+      "family": "expansion-81-guided",
+      "seed": 99005544,
+      "base": {
+        "lanes": [
+          1,
+          2,
+          2,
+          1
+        ],
+        "colors": 5,
+        "palette": [
+          "red",
+          "blue",
+          "green",
+          "yellow",
+          "orange"
+        ]
+      },
+      "property": "full-partner-first",
+      "fork": {
+        "path": [],
+        "good": [
+          0
+        ],
+        "bad": [
+          2,
+          3
+        ]
+      },
+      "traps": {
+        "coupling": "ABAD",
+        "short": "CABAD"
+      }
+    }
+  },
+  {
+    "round": 100,
+    "slot": "peak",
+    "id": "loop-136",
+    "game": "loop",
+    "hash": "d31320cf76417662",
+    "decision": "Dig lane 2 to its yellow mouth before tapping the linked pair, let lane 4 leave, and win with lane 3 pouring its last twelve greens alone; tapping the pair first leaves the loop two places short.",
+    "source": {
+      "family": "expansion-81-guided",
+      "seed": 100000645,
+      "base": {
+        "lanes": [
+          2,
+          2,
+          1,
+          1
+        ],
+        "colors": 4,
+        "palette": [
+          "red",
+          "blue",
+          "green",
+          "yellow"
+        ]
+      },
+      "property": "solo-survivor",
+      "fork": {
+        "path": [],
+        "good": [
+          1
+        ],
+        "bad": [
+          2
+        ]
+      },
+      "traps": {
+        "coupling": "CBBA"
+      }
+    }
+  },
+  {
+    "round": 81,
+    "slot": "lesson",
+    "id": "tube-114",
+    "game": "tube",
+    "hash": "97b825de9b507bd1",
+    "decision": "Send the two blues of the tall home to the spare first; starting a pile of rings there with tube 3’s single red loses, and the four reds later gathered in a short tube still have to move on to the marked six.",
+    "source": "output/current/expansion-81/levels/tube/screen-b/r81.jsonl 81:5337 (briefs.ts round 81, seed 5337)"
+  },
+  {
+    "round": 82,
+    "slot": "peak",
+    "id": "tube-115",
+    "game": "tube",
+    "hash": "d547362bfb706081",
+    "decision": "Park tube 0’s double orange in the only spare so the single red above the last two oranges can leave; parking tube 1’s single red there instead loses.",
+    "source": "output/current/expansion-81/levels/tube/screen-b/r82.jsonl 82:8626 (briefs.ts round 82, seed 8626)"
+  },
+  {
+    "round": 83,
+    "slot": "ordinary",
+    "id": "tube-116",
+    "game": "tube",
+    "hash": "c2f92875f60edee0",
+    "decision": "Use the spare for tube 1’s green pair and clear the orange and yellow out of the five before any blue goes in; gathering blue in the spare with tube 3’s single loses.",
+    "source": "output/current/expansion-81/levels/tube/screen-b/r83.jsonl 83:253 (briefs.ts round 83, seed 253)"
+  },
+  {
+    "round": 84,
+    "slot": "relief",
+    "id": "tube-117",
+    "game": "tube",
+    "hash": "9d723ae0cbb4a52a",
+    "decision": "Gather green, the key, in the spare so that one single green is left to finish it and open the cap; parking the yellow pair of tube 0 there loses while the cap is shut.",
+    "source": "output/current/expansion-81/levels/tube/screen-b/r84.jsonl 84:749 (briefs.ts round 84, seed 749)"
+  },
+  {
+    "round": 85,
+    "slot": "ordinary",
+    "id": "tube-118",
+    "game": "tube",
+    "hash": "af1b4ac4845b2580",
+    "decision": "Once the yellow over tube 2’s blue pair is gone, put the single red of tube 3 on tube 4 and keep the cup for that pair; dropping the single red into the cup loses.",
+    "source": "output/current/expansion-81/levels/tube/screen-c/r85.jsonl 85:629 (briefs.ts round 85, seed 629)"
+  },
+  {
+    "round": 86,
+    "slot": "ordinary",
+    "id": "tube-119",
+    "game": "tube",
+    "hash": "dbfabf95f911dbf5",
+    "decision": "Start yellow, the key, in the spare with tube 3’s single; starting red there lets orange fill a home early while yellow stays buried and the cap shut, and loses.",
+    "source": "output/current/expansion-81/levels/tube/screen-c/r86.jsonl 86:13591 (briefs.ts round 86, seed 13591)"
+  },
+  {
+    "round": 87,
+    "slot": "peak",
+    "id": "tube-120",
+    "game": "tube",
+    "hash": "6bcb67cef01e4404",
+    "decision": "Pour the whole blue base out of the marked six at once, the only winning first move; parking tube 0’s orange pair in the spare instead leaves the six on its wrong base and loses.",
+    "source": "output/current/expansion-81/levels/tube/screen-b/r87.jsonl 87:27833 (briefs.ts round 87, seed 27833)"
+  },
+  {
+    "round": 88,
+    "slot": "ordinary",
+    "id": "tube-121",
+    "game": "tube",
+    "hash": "05f9eaaa18cca306",
+    "decision": "With yellow on top of tubes 0 and 3, pour 0 onto 3, which empties tube 0 two moves later; pouring 3 onto 0 joins the same pair and loses.",
+    "source": "output/current/expansion-81/levels/tube/screen-b/r88.jsonl 88:8494 (briefs.ts round 88, seed 8494)"
+  },
+  {
+    "round": 89,
+    "slot": "relief",
+    "id": "tube-122",
+    "game": "tube",
+    "hash": "edcfc76dedef15be",
+    "decision": "Add tube 1’s green to the one already in the cup before emptying it; moving the first green out alone folds the cup at half use and loses.",
+    "source": "output/current/expansion-81/levels/tube/screen-b/r89.jsonl 89:12 (briefs.ts round 89, seed 12)"
+  },
+  {
+    "round": 90,
+    "slot": "ordinary",
+    "id": "tube-123",
+    "game": "tube",
+    "hash": "6619168d86612968",
+    "decision": "Lend the empty six to orange and have it empty again four moves later; giving it to its own green at once, which looks right, loses.",
+    "source": "output/current/expansion-81/levels/tube/screen-b/r90.jsonl 90:999 (briefs.ts round 90, seed 999)"
+  },
+  {
+    "round": 91,
+    "slot": "ordinary",
+    "id": "tube-124",
+    "game": "tube",
+    "hash": "6b320c68eb58c341",
+    "decision": "Of the single tops that fit the one opening, tube 1’s red uncovers a blue that two other blues can join at once; tube 0’s black uncovers a yellow with no partner in sight, and loses.",
+    "source": "output/current/expansion-81/levels/tube/screen-b/r91.jsonl 91:7054 (briefs.ts round 91, seed 7054)"
+  },
+  {
+    "round": 92,
+    "slot": "peak",
+    "id": "tube-125",
+    "game": "tube",
+    "hash": "ecd6908522a5e895",
+    "decision": "Bring tube 3’s red to the one in the cup, which frees the last blues and opens the cap; taking the red out of the cup first spends it with the cap still shut, and loses.",
+    "source": "output/current/expansion-81/levels/tube/screen-b/r92.jsonl 92:891 (briefs.ts round 92, seed 891)"
+  },
+  {
+    "round": 93,
+    "slot": "ordinary",
+    "id": "tube-126",
+    "game": "tube",
+    "hash": "7a04c73c3cb5d60f",
+    "decision": "Keep the short home for yellow, which finishes first and frees a long tube; tube 3’s blue triple fits it exactly, and pouring it there loses.",
+    "source": "output/current/expansion-81/levels/tube/screen-b/r93.jsonl 93:1077 (briefs.ts round 93, seed 1077)"
+  },
+  {
+    "round": 94,
+    "slot": "relief",
+    "id": "tube-127",
+    "game": "tube",
+    "hash": "8cdb907cf5c29810",
+    "decision": "The oranges on tubes 0 and 1 meet in the spare in two moves; parking tube 3’s ready-made red pair there first loses.",
+    "source": "output/current/expansion-81/levels/tube/screen-b/r94.jsonl 94:3116 (briefs.ts round 94, seed 3116)"
+  },
+  {
+    "round": 95,
+    "slot": "ordinary",
+    "id": "tube-128",
+    "game": "tube",
+    "hash": "849de3c968addcd0",
+    "decision": "Fill the cup with two single blacks, one after the other, and fold it at the very end; filling it at once with tube 4’s yellow pair loses.",
+    "source": "output/current/expansion-81/levels/tube/screen-b/r95.jsonl 95:101 (briefs.ts round 95, seed 101)"
+  },
+  {
+    "round": 96,
+    "slot": "ordinary",
+    "id": "tube-129",
+    "game": "tube",
+    "hash": "a20e5daa9f57a034",
+    "decision": "Give the spare to red and keep black for the marked six; pouring tube 2’s black pair into the spare does lead to a full four of black, but that opens no cap, and loses.",
+    "source": "output/current/expansion-81/levels/tube/screen-b/r96.jsonl 96:1151830 (briefs.ts round 96, seed 1151830)"
+  },
+  {
+    "round": 97,
+    "slot": "peak",
+    "id": "tube-130",
+    "game": "tube",
+    "hash": "f4c809b4550b8344",
+    "decision": "Bring the oranges of tubes 1 and 2 together in the spare until the pair under tube 2’s black is free; building the easy red pile on tube 1 first loses.",
+    "source": "output/current/expansion-81/levels/tube/screen-b/r97.jsonl 97:4057 (briefs.ts round 97, seed 4057)"
+  },
+  {
+    "round": 98,
+    "slot": "ordinary",
+    "id": "tube-131",
+    "game": "tube",
+    "hash": "8984c9873b68f261",
+    "decision": "Give the spare to orange, the key, and keep its pair there until tube 3 is cleared down to orange; parking tube 0’s single green there loses while the cap is shut.",
+    "source": "output/current/expansion-81/levels/tube/screen-b/r98.jsonl 98:228511 (briefs.ts round 98, seed 228511)"
+  },
+  {
+    "round": 99,
+    "slot": "relief",
+    "id": "tube-132",
+    "game": "tube",
+    "hash": "e356b77e5a5fc80e",
+    "decision": "Finish red in its five first and three ordinary colours remain; stacking tube 1’s orange pair on the orange in the five gains a tube for now and loses.",
+    "source": "output/current/expansion-81/levels/tube/screen-b/r99.jsonl 99:23458 (briefs.ts round 99, seed 23458)"
+  },
+  {
+    "round": 100,
+    "slot": "ordinary",
+    "id": "tube-133",
+    "game": "tube",
+    "hash": "9312c7fcd70139c7",
+    "decision": "Bring tube 3’s single yellow to tube 1 so that tube 3 empties and the pair in tube 2 can wait for the last pour onto four in the six; the same join made the other way loses.",
+    "source": "output/current/expansion-81/levels/tube/screen-c/r100.jsonl 100:26861 (briefs.ts round 100, seed 26861)"
+  }
+]

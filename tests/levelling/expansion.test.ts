@@ -7,15 +7,18 @@ import { hashBoard } from '../../scripts/level-curve';
 import { SLOTS } from '../../scripts/level-slots';
 import { WORKSHOP_PROJECTS } from '../../src/world/workshop-projects';
 import { enterStop, worldProgress } from '../../src/world/progression';
-import islandRounds from '../fixtures/campaign-61-80.json';
+import coastRounds from '../fixtures/campaign-61-80.json';
+import summitRounds from '../fixtures/campaign-81-100.json';
 import firstStretch from '../fixtures/campaign-41-60.json';
 import opening from '../fixtures/campaign-first-40.json';
 
-describe('the next twenty rounds', () => {
-  it('adds sixty playable levels after the existing campaign without moving saved IDs', () => {
-    expect(CAMPAIGN).toHaveLength(240);
+const islandRounds = [...coastRounds, ...summitRounds];
+
+describe('rounds 41 to 100', () => {
+  it('add playable levels after the existing campaign without moving saved IDs', () => {
+    expect(CAMPAIGN).toHaveLength(300);
     for (const kind of ['conveyor', 'loop', 'tube'] as const) {
-      expect(PLAY_ORDER[kind]).toHaveLength(80);
+      expect(PLAY_ORDER[kind]).toHaveLength(100);
       expect(PLAY_ORDER[kind].slice(0, 40)).toEqual(opening[kind]);
       const prefix = kind === 'conveyor' ? 'board-' : kind + '-';
       expect(PLAY_ORDER[kind].slice(40, 60)).toEqual(firstStretch.filter(row => row.id.startsWith(prefix)).map(row => row.id));
@@ -29,11 +32,11 @@ describe('the next twenty rounds', () => {
   it('gives each new island a triangular and a concave belt in both conveyor games', () => {
     for (const [kind, bank] of [['conveyor', BOARDS], ['loop', LOOP_BOARDS]] as const) {
       const shapes = PLAY_ORDER[kind].map(id => bank.find(board => board.id === id)!.trackShape ?? 'oval');
-      for (const first of [60, 70]) {
+      for (const first of [60, 70, 80, 90]) {
         const island = shapes.slice(first, first + 10);
         expect(island, `${kind} rounds ${first + 1}–${first + 10}`).toEqual(expect.arrayContaining(['delta', 'kidney']));
       }
-      expect(shapes.slice(60, 70)).toContain('eight');
+      for (const first of [60, 80, 90]) expect(shapes.slice(first, first + 10).some(shape => shape.includes('eight'))).toBe(true);
     }
   });
 
@@ -54,11 +57,13 @@ describe('the next twenty rounds', () => {
     checkLesson(funnel, 73, board => Boolean(board.seals?.length));
     checkLesson(loop, 75, board => Boolean(board.couplings?.length));
     checkLesson(tube, 61, board => board.containers?.some(container => container.role === 'cup') ?? false);
+    checkLesson(tube, 81, board => board.colorCapacities !== undefined);
+    checkLesson(funnel, 83, board => Boolean(board.pallets?.length));
     checkLesson(tube, 45, board => board.containers?.some(container => container.role === 'capped') ?? false);
   });
 
-  it('opens both new islands from a returning player’s save, including completed Workshop projects', () => {
-    for (const previous of [180, 210]) {
+  it('opens every new island from a returning player’s save, including completed Workshop projects', () => {
+    for (const previous of [180, 210, 240, 270]) {
       const completed = new Set([...CAMPAIGN.slice(0, previous).map(level => level.id), ...WORKSHOP_PROJECTS.map(p => p.id)]);
       const map = worldProgress(CAMPAIGN, completed);
       expect(map.frontier).toBe(previous / 3);

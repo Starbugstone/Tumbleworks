@@ -31,4 +31,17 @@ export const SLOTS: Readonly<Record<string, Slot>> = {
   'tube-99': 'ordinary', 'tube-100': 'peak', 'tube-101': 'ordinary', 'tube-102': 'relief', 'tube-103': 'ordinary',
   'tube-104': 'ordinary', 'tube-105': 'peak', 'tube-106': 'ordinary', 'tube-107': 'relief', 'tube-108': 'ordinary',
   'tube-109': 'ordinary', 'tube-110': 'peak', 'tube-111': 'ordinary', 'tube-112': 'relief', 'tube-113': 'ordinary',
+  // Rounds 81–100.
+  'board-113': 'relief', 'board-114': 'ordinary', 'board-115': 'lesson', 'board-116': 'peak', 'board-117': 'ordinary',
+  'board-118': 'relief', 'board-119': 'ordinary', 'board-120': 'ordinary', 'board-121': 'peak', 'board-122': 'ordinary',
+  'board-123': 'relief', 'board-124': 'ordinary', 'board-125': 'ordinary', 'board-126': 'peak', 'board-127': 'ordinary',
+  'board-128': 'relief', 'board-129': 'ordinary', 'board-130': 'ordinary', 'board-131': 'peak', 'board-132': 'ordinary',
+  'loop-117': 'ordinary', 'loop-118': 'relief', 'loop-119': 'ordinary', 'loop-120': 'ordinary', 'loop-121': 'peak',
+  'loop-122': 'ordinary', 'loop-123': 'relief', 'loop-124': 'ordinary', 'loop-125': 'ordinary', 'loop-126': 'peak',
+  'loop-127': 'ordinary', 'loop-128': 'relief', 'loop-129': 'ordinary', 'loop-130': 'ordinary', 'loop-131': 'peak',
+  'loop-132': 'ordinary', 'loop-133': 'relief', 'loop-134': 'ordinary', 'loop-135': 'ordinary', 'loop-136': 'peak',
+  'tube-114': 'lesson', 'tube-115': 'peak', 'tube-116': 'ordinary', 'tube-117': 'relief', 'tube-118': 'ordinary',
+  'tube-119': 'ordinary', 'tube-120': 'peak', 'tube-121': 'ordinary', 'tube-122': 'relief', 'tube-123': 'ordinary',
+  'tube-124': 'ordinary', 'tube-125': 'peak', 'tube-126': 'ordinary', 'tube-127': 'relief', 'tube-128': 'ordinary',
+  'tube-129': 'ordinary', 'tube-130': 'peak', 'tube-131': 'ordinary', 'tube-132': 'relief', 'tube-133': 'ordinary',
 };

@@ -69,8 +69,8 @@ jobs:
         run: docker compose up -d --build dev
       - name: Wait for the game to answer
         run: timeout 180 sh -c 'until curl -fsS -o /dev/null http://localhost:5180/; do sleep 2; done'
-      - name: Play the win sheet, the jar and the payoffs
-        run: docker compose --profile e2e run --rm e2e npx playwright test tests/e2e/win-sheet.spec.ts tests/e2e/win-clock.spec.ts tests/e2e/jar.spec.ts tests/e2e/funnel-payoff.spec.ts tests/e2e/loop-departure.spec.ts tests/e2e/drag.spec.ts --project game --workers=2
+      - name: Play the win sheet, the jar, the gold trail, the continuation and the payoffs
+        run: docker compose --profile e2e run --rm e2e npx playwright test tests/e2e/win-sheet.spec.ts tests/e2e/win-clock.spec.ts tests/e2e/jar.spec.ts tests/e2e/gold-trail.spec.ts tests/e2e/continuation.spec.ts tests/e2e/funnel-payoff.spec.ts tests/e2e/loop-departure.spec.ts tests/e2e/drag.spec.ts --project game --workers=2
       - name: Show server diagnostics on failure
         if: failure()
         run: docker compose logs dev

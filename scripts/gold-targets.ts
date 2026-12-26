@@ -1,7 +1,8 @@
 /**
  * The third gold marble's target for every campaign level and Workshop project: a chain of finishes, or in Tube Sort the most moves.
- *   npx tsx scripts/gold-targets.ts play <shard> <shards> <dir> [board|loop|tube]   plays the levels of one shard, a minute or two with 40 shards
- *   npx tsx scripts/gold-targets.ts emit <dir>   writes src/rewards/targets.ts and tests/rewards/chain-runs.json
+ *   npx tsx scripts/gold-targets.ts play <shard> <shards> <dir> [board|loop|tube|new]   plays the levels of one shard, a minute or two with 40 shards
+ *   Pass `new` as the last word to play only the levels that have no target yet.
+ *   npx tsx scripts/gold-targets.ts emit <dir>   writes src/rewards/targets.ts and tests/rewards/chain-runs.json; a level not played again keeps its own
  */
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { CAMPAIGN } from '../src/campaign';
@@ -16,6 +17,7 @@ import { solveTube, TubeRules } from '../src/puzzles/rules';
 import { TUBE_VARIETY_BOARDS } from '../src/puzzles/variety-boards';
 import { BOARDS } from '../src/sim/boards';
 import { FUNNEL_VARIETY_BOARDS } from '../src/sim/variety-boards';
+import { targetFor } from '../src/rewards/gold';
 import { CHAIN_SECONDS, Combo } from '../src/rewards/combo';
 import { FAST_WITNESSES, FUNNEL_WITNESSES, LOOP_WITNESSES } from '../tests/witnesses';
 
@@ -132,7 +134,7 @@ if (command === 'play') {
   const [shard, shards, dir, kind = ''] = [Number(rest[0]), Number(rest[1]), rest[2]!, rest[3]];
   await initPhysics();
   mkdirSync(dir, { recursive: true });
-  for (const [index, id] of TARGET_IDS.filter((id) => id.startsWith(kind)).entries()) {
+  for (const [index, id] of TARGET_IDS.filter((id) => kind === 'new' ? targetFor(id) === undefined : id.startsWith(kind)).entries()) {
     if (index % shards !== shard) continue;
     const row = measure(id);
     writeFileSync(`${dir}/${id}.json`, JSON.stringify(row));
@@ -140,18 +142,25 @@ if (command === 'play') {
   }
 } else if (command === 'emit') {
   const rows = readdirSync(rest[0]!).filter((name) => name.endsWith('.json')).map((name) => JSON.parse(readFileSync(`${rest[0]}/${name}`, 'utf8')) as Row);
-  const missing = TARGET_IDS.filter((id) => !rows.some((row) => row.id === id));
+  const kept = TARGET_IDS.filter((id) => !rows.some((row) => row.id === id)), missing = kept.filter((id) => targetFor(id) === undefined);
+  const runs = JSON.parse(readFileSync('tests/rewards/chain-runs.json', 'utf8')) as Record<string, readonly Run[]>;
   if (missing.length) throw new Error(`No target for ${missing.join(', ')}: run every shard first`);
   const lines: string[] = [], targets: { id: string; target: number }[] = [];
   const spread: Record<string, Record<number, number>> = { board: {}, loop: {} }, automatic: string[] = [];
-  for (const row of rows.sort((a, b) => TARGET_IDS.indexOf(a.id) - TARGET_IDS.indexOf(b.id))) {
+  for (const id of TARGET_IDS) {
+    const row = rows.find((candidate) => candidate.id === id);
+    if (!row) {
+      targets.push({ id, target: targetFor(id)! });
+      if (runs[id]) lines.push(`${JSON.stringify(id)}: ${JSON.stringify(runs[id])}`);
+      continue;
+    }
     if ('moves' in row) { targets.push({ id: row.id, target: row.moves }); continue; }
     const wins = [...new Map(row.wins.map((played) => [JSON.stringify(played.run), { ...played, chain: longestChain(played.finishes, windowOf(row.id)) }])).values()].sort((a, b) => b.chain - a.chain);
     const needed = winsNeeded(row.id), target = chainTarget(wins.map((win) => win.chain), needed);
     targets.push({ id: row.id, target });
     // The wins that reach it, then the calmest.
-    const kept = new Set([...wins.slice(0, needed), wins.at(-1)!]);
-    lines.push(`${JSON.stringify(row.id)}: ${JSON.stringify([...kept].map((win) => win.run))}`);
+    const shown = new Set([...wins.slice(0, needed), wins.at(-1)!]);
+    lines.push(`${JSON.stringify(row.id)}: ${JSON.stringify([...shown].map((win) => win.run))}`);
     const counts = spread[row.id.split('-')[0]!]!;
     if (TARGET_IDS.indexOf(row.id) < CAMPAIGN.length) counts[target] = (counts[target] ?? 0) + 1;
     if (wins.at(-1)!.chain >= target) automatic.push(`${row.id} (${wins.map((win) => win.chain).join(' ')})`);

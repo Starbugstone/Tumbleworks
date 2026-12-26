@@ -575,5 +575,496 @@ export const LOOP_ISLAND_BOARDS: readonly LoopBoardDef[] = [
     ],
     "loop": [{"color": "blue", "count": 2}],
     "couplings": [["0:0", "1:0"]]
+  },
+  // Windward Ridge and Starwatch Terrace.
+  {
+    "id": "loop-117",
+    "title": "The short sledge",
+    "loopCapacity": 24,
+    "truckCapacity": 24,
+    "lanes": [
+      [
+        {"capacity": 12, "segments": [{"color": "green", "count": 6}, {"color": "red", "count": 6}]},
+        {
+          "segments": [{"color": "red", "count": 6}, {"color": "blue", "count": 6}, {"color": "orange", "count": 12}]
+        }
+      ],
+      [
+        {
+          "segments": [{"color": "green", "count": 14}, {"color": "orange", "count": 6}, {"color": "green", "count": 4}]
+        }
+      ],
+      [{"segments": [{"color": "orange", "count": 6}, {"color": "red", "count": 6}]}],
+      [{"segments": [{"color": "blue", "count": 18}]}]
+    ],
+    "loop": [{"color": "red", "count": 18}]
+  },
+  {
+    "id": "loop-118",
+    "title": "Room in the drift",
+    "loopCapacity": 20,
+    "truckCapacity": 24,
+    "lanes": [
+      [
+        {"segments": [{"color": "red", "count": 6}, {"color": "black", "count": 14}]},
+        {"segments": [{"color": "black", "count": 4}, {"color": "red", "count": 18}]}
+      ],
+      [{"segments": [{"color": "orange", "count": 4}, {"color": "black", "count": 18}]}],
+      [
+        {"segments": [{"color": "orange", "count": 8}, {"color": "blue", "count": 14}]},
+        {"segments": [{"color": "black", "count": 10}, {"color": "orange", "count": 12}]}
+      ]
+    ],
+    "loop": [{"color": "blue", "count": 10}, {"color": "black", "count": 2}],
+    "trackShape": "delta"
+  },
+  {
+    "id": "loop-119",
+    "title": "Snowbound",
+    "loopCapacity": 32,
+    "truckCapacity": 24,
+    "lanes": [
+      [
+        {
+          "segments": [{"color": "blue", "count": 4}, {"color": "green", "count": 10}, {"color": "orange", "count": 8}],
+          "pourAfter": "2:0"
+        },
+        {"segments": [{"color": "orange", "count": 20}]}
+      ],
+      [{"segments": [{"color": "blue", "count": 14}, {"color": "green", "count": 6}]}],
+      [
+        {
+          "segments": [{"color": "green", "count": 8}, {"color": "blue", "count": 4}, {"color": "green", "count": 4}]
+        }
+      ],
+      [
+        {
+          "segments": [{"color": "orange", "count": 2}, {"color": "green", "count": 20}, {"color": "blue", "count": 2}]
+        }
+      ]
+    ],
+    "loop": [{"color": "orange", "count": 18}],
+    "trackShape": "eight"
+  },
+  {
+    "id": "loop-120",
+    "title": "The long descent",
+    "loopCapacity": 22,
+    "truckCapacity": 24,
+    "lanes": [
+      [
+        {
+          "segments": [{"color": "red", "count": 18}, {"color": "yellow", "count": 2}, {"color": "red", "count": 4}]
+        }
+      ],
+      [
+        {"segments": [{"color": "green", "count": 4}, {"color": "yellow", "count": 20}]},
+        {"segments": [{"color": "yellow", "count": 14}, {"color": "red", "count": 8}]},
+        {"segments": [{"color": "black", "count": 8}, {"color": "green", "count": 16}]}
+      ],
+      [
+        {"segments": [{"color": "red", "count": 22}]},
+        {"segments": [{"color": "red", "count": 20}, {"color": "yellow", "count": 4}]}
+      ],
+      [
+        {"segments": [{"color": "green", "count": 4}, {"color": "yellow", "count": 20}]},
+        {"segments": [{"color": "yellow", "count": 2}, {"color": "black", "count": 16}]}
+      ]
+    ],
+    "loop": [{"color": "yellow", "count": 10}]
+  },
+  {
+    "id": "loop-121",
+    "title": "Tied on the ice",
+    "loopCapacity": 22,
+    "truckCapacity": 24,
+    "lanes": [
+      [
+        {
+          "segments": [{"color": "blue", "count": 10}, {"color": "red", "count": 2}, {"color": "blue", "count": 12}]
+        },
+        {"segments": [{"color": "blue", "count": 4}, {"color": "green", "count": 14}]}
+      ],
+      [
+        {"segments": [{"color": "blue", "count": 4}, {"color": "yellow", "count": 18}]},
+        {"segments": [{"color": "green", "count": 10}, {"color": "blue", "count": 12}]}
+      ],
+      [
+        {"segments": [{"color": "blue", "count": 4}, {"color": "red", "count": 20}]},
+        {"segments": [{"color": "yellow", "count": 6}, {"color": "blue", "count": 16}]}
+      ],
+      [{"segments": [{"color": "blue", "count": 10}, {"color": "red", "count": 14}]}]
+    ],
+    "loop": [{"color": "red", "count": 12}],
+    "couplings": [["0:0", "1:0"]]
+  },
+  {
+    "id": "loop-122",
+    "title": "Clear the small bed",
+    "loopCapacity": 24,
+    "truckCapacity": 24,
+    "lanes": [
+      [
+        {"capacity": 12, "segments": [{"color": "red", "count": 6}, {"color": "orange", "count": 6}]},
+        {
+          "segments": [{"color": "red", "count": 8}, {"color": "blue", "count": 8}, {"color": "black", "count": 8}]
+        }
+      ],
+      [
+        {"segments": [{"color": "red", "count": 4}, {"color": "orange", "count": 6}]},
+        {
+          "segments": [{"color": "red", "count": 6}, {"color": "black", "count": 14}, {"color": "red", "count": 2}]
+        }
+      ],
+      [
+        {
+          "segments": [{"color": "blue", "count": 4}, {"color": "orange", "count": 6}, {"color": "blue", "count": 12}],
+          "pourAfter": "0:0"
+        },
+        {"segments": [{"color": "black", "count": 2}, {"color": "red", "count": 22}]}
+      ]
+    ],
+    "loop": [{"color": "orange", "count": 18}],
+    "trackShape": "kidney"
+  },
+  {
+    "id": "loop-123",
+    "title": "The halfway hut",
+    "loopCapacity": 20,
+    "truckCapacity": 24,
+    "lanes": [
+      [{"segments": [{"color": "blue", "count": 10}, {"color": "yellow", "count": 14}]}],
+      [
+        {
+          "segments": [{"color": "black", "count": 4}, {"color": "green", "count": 4}, {"color": "black", "count": 16}]
+        },
+        {"segments": [{"color": "green", "count": 20}]},
+        {"segments": [{"color": "yellow", "count": 10}, {"color": "red", "count": 14}]}
+      ],
+      [
+        {"segments": [{"color": "blue", "count": 20}]},
+        {
+          "segments": [{"color": "blue", "count": 8}, {"color": "red", "count": 4}, {"color": "blue", "count": 10}]
+        }
+      ]
+    ],
+    "loop": [{"color": "red", "count": 6}, {"color": "black", "count": 4}]
+  },
+  {
+    "id": "loop-124",
+    "title": "Untie the little one",
+    "loopCapacity": 22,
+    "truckCapacity": 24,
+    "lanes": [
+      [
+        {"capacity": 12, "segments": [{"color": "green", "count": 2}, {"color": "orange", "count": 10}]},
+        {"segments": [{"color": "blue", "count": 2}, {"color": "orange", "count": 10}]}
+      ],
+      [
+        {
+          "segments": [{"color": "blue", "count": 4}, {"color": "green", "count": 16}, {"color": "blue", "count": 4}]
+        }
+      ],
+      [
+        {
+          "segments": [{"color": "blue", "count": 14}, {"color": "orange", "count": 4}, {"color": "green", "count": 2}]
+        }
+      ],
+      [
+        {
+          "segments": [{"color": "green", "count": 4}, {"color": "orange", "count": 12}, {"color": "blue", "count": 6}]
+        }
+      ]
+    ],
+    "loop": [{"color": "blue", "count": 18}],
+    "couplings": [["0:0", "1:0"]]
+  },
+  {
+    "id": "loop-125",
+    "title": "Two gusts",
+    "loopCapacity": 36,
+    "truckCapacity": 24,
+    "lanes": [
+      [
+        {"segments": [{"color": "green", "count": 12}, {"color": "red", "count": 12}]},
+        {
+          "segments": [{"color": "green", "count": 8}, {"color": "blue", "count": 4}, {"color": "yellow", "count": 8}]
+        }
+      ],
+      [{"segments": [{"color": "yellow", "count": 16}, {"color": "green", "count": 4}]}],
+      [
+        {
+          "segments": [{"color": "red", "count": 4}, {"color": "green", "count": 8}, {"color": "red", "count": 12}]
+        },
+        {"segments": [{"color": "red", "count": 10}, {"color": "green", "count": 14}]}
+      ],
+      [{"segments": [{"color": "blue", "count": 20}]}]
+    ],
+    "loop": [{"color": "red", "count": 10}, {"color": "green", "count": 2}],
+    "trackShape": "eight"
+  },
+  {
+    "id": "loop-126",
+    "title": "Through the white gate",
+    "loopCapacity": 28,
+    "truckCapacity": 24,
+    "lanes": [
+      [{"segments": [{"color": "blue", "count": 2}, {"color": "red", "count": 20}], "pourAfter": "1:1"}],
+      [
+        {"segments": [{"color": "yellow", "count": 10}, {"color": "green", "count": 8}]},
+        {"segments": [{"color": "red", "count": 4}, {"color": "blue", "count": 20}]}
+      ],
+      [
+        {"segments": [{"color": "blue", "count": 16}, {"color": "yellow", "count": 6}]},
+        {
+          "segments": [{"color": "yellow", "count": 4}, {"color": "green", "count": 16}, {"color": "blue", "count": 4}]
+        }
+      ],
+      [{"segments": [{"color": "blue", "count": 6}, {"color": "yellow", "count": 12}]}]
+    ],
+    "loop": [{"color": "yellow", "count": 16}],
+    "trackShape": "delta"
+  },
+  {
+    "id": "loop-127",
+    "title": "Waiting for the night",
+    "loopCapacity": 28,
+    "truckCapacity": 24,
+    "lanes": [
+      [
+        {"segments": [{"color": "red", "count": 2}, {"color": "yellow", "count": 22}]},
+        {
+          "capacity": 12,
+          "segments": [{"color": "black", "count": 2}, {"color": "red", "count": 6}, {"color": "black", "count": 4}]
+        }
+      ],
+      [
+        {
+          "segments": [{"color": "black", "count": 2}, {"color": "yellow", "count": 6}, {"color": "black", "count": 4}]
+        },
+        {"segments": [{"color": "yellow", "count": 2}, {"color": "black", "count": 22}]}
+      ],
+      [
+        {"segments": [{"color": "black", "count": 4}, {"color": "yellow", "count": 18}]},
+        {"segments": [{"color": "black", "count": 22}, {"color": "red", "count": 2}]}
+      ]
+    ],
+    "loop": [{"color": "red", "count": 14}]
+  },
+  {
+    "id": "loop-128",
+    "title": "The dark side",
+    "loopCapacity": 30,
+    "truckCapacity": 24,
+    "lanes": [
+      [
+        {"segments": [{"color": "orange", "count": 4}, {"color": "green", "count": 16}]},
+        {"segments": [{"color": "orange", "count": 22}]}
+      ],
+      [
+        {
+          "segments": [{"color": "orange", "count": 4}, {"color": "blue", "count": 6}, {"color": "green", "count": 10}]
+        },
+        {"segments": [{"color": "green", "count": 22}]}
+      ],
+      [
+        {"segments": [{"color": "orange", "count": 4}, {"color": "blue", "count": 18}], "pourAfter": "1:0"},
+        {"segments": [{"color": "green", "count": 8}, {"color": "orange", "count": 12}]}
+      ]
+    ],
+    "loop": [{"color": "green", "count": 16}, {"color": "orange", "count": 2}],
+    "trackShape": "kidney"
+  },
+  {
+    "id": "loop-129",
+    "title": "Third light",
+    "loopCapacity": 32,
+    "truckCapacity": 24,
+    "lanes": [
+      [
+        {"segments": [{"color": "green", "count": 10}, {"color": "blue", "count": 14}]},
+        {
+          "segments": [{"color": "green", "count": 8}, {"color": "orange", "count": 8}, {"color": "green", "count": 8}]
+        }
+      ],
+      [{"segments": [{"color": "blue", "count": 6}, {"color": "orange", "count": 16}]}],
+      [
+        {
+          "segments": [{"color": "green", "count": 6}, {"color": "blue", "count": 10}, {"color": "green", "count": 8}]
+        },
+        {"segments": [{"color": "green", "count": 6}, {"color": "blue", "count": 8}]}
+      ]
+    ],
+    "loop": [{"color": "green", "count": 2}, {"color": "blue", "count": 10}],
+    "couplings": [["0:0", "1:0"]],
+    "trackShape": "delta"
+  },
+  {
+    "id": "loop-130",
+    "title": "Two small satellites",
+    "loopCapacity": 30,
+    "truckCapacity": 24,
+    "lanes": [
+      [
+        {"capacity": 12, "segments": [{"color": "orange", "count": 4}, {"color": "blue", "count": 8}]},
+        {"segments": [{"color": "blue", "count": 10}]}
+      ],
+      [
+        {"capacity": 12, "segments": [{"color": "orange", "count": 4}, {"color": "blue", "count": 8}]},
+        {"segments": [{"color": "orange", "count": 8}, {"color": "green", "count": 12}]}
+      ],
+      [
+        {"segments": [{"color": "green", "count": 20}, {"color": "orange", "count": 4}]},
+        {"segments": [{"color": "blue", "count": 8}, {"color": "green", "count": 16}]}
+      ],
+      [{"segments": [{"color": "blue", "count": 14}, {"color": "orange", "count": 10}]}]
+    ],
+    "loop": [{"color": "orange", "count": 18}]
+  },
+  {
+    "id": "loop-131",
+    "title": "Orbital rendezvous",
+    "loopCapacity": 20,
+    "truckCapacity": 24,
+    "lanes": [
+      [
+        {"segments": [{"color": "green", "count": 10}, {"color": "red", "count": 8}]},
+        {"segments": [{"color": "blue", "count": 4}, {"color": "orange", "count": 20}]}
+      ],
+      [{"segments": [{"color": "red", "count": 2}, {"color": "blue", "count": 20}]}],
+      [
+        {
+          "segments": [{"color": "orange", "count": 4}, {"color": "red", "count": 6}, {"color": "black", "count": 14}]
+        },
+        {"segments": [{"color": "green", "count": 22}]},
+        {"segments": [{"color": "red", "count": 12}, {"color": "green", "count": 12}]}
+      ],
+      [{"segments": [{"color": "green", "count": 4}, {"color": "red", "count": 20}]}]
+    ],
+    "loop": [{"color": "black", "count": 10}],
+    "couplings": [["0:1", "1:0"]],
+    "trackShape": "eight"
+  },
+  {
+    "id": "loop-132",
+    "title": "The eclipse",
+    "loopCapacity": 30,
+    "truckCapacity": 24,
+    "lanes": [
+      [
+        {
+          "capacity": 12,
+          "segments": [{"color": "red", "count": 2}, {"color": "blue", "count": 8}],
+          "pourAfter": "2:0"
+        },
+        {"segments": [{"color": "yellow", "count": 8}, {"color": "blue", "count": 4}]}
+      ],
+      [{"segments": [{"color": "blue", "count": 10}, {"color": "yellow", "count": 14}]}],
+      [
+        {
+          "segments": [{"color": "blue", "count": 4}, {"color": "red", "count": 4}, {"color": "yellow", "count": 16}]
+        }
+      ],
+      [{"segments": [{"color": "blue", "count": 10}, {"color": "red", "count": 10}]}]
+    ],
+    "loop": [{"color": "red", "count": 8}, {"color": "yellow", "count": 10}]
+  },
+  {
+    "id": "loop-133",
+    "title": "A small spark",
+    "loopCapacity": 20,
+    "truckCapacity": 24,
+    "lanes": [
+      [
+        {"capacity": 12, "segments": [{"color": "yellow", "count": 6}, {"color": "red", "count": 6}]},
+        {"segments": [{"color": "yellow", "count": 6}, {"color": "red", "count": 6}]}
+      ],
+      [{"segments": [{"color": "green", "count": 6}, {"color": "blue", "count": 18}]}],
+      [
+        {"segments": [{"color": "red", "count": 18}, {"color": "yellow", "count": 6}]},
+        {"segments": [{"color": "blue", "count": 6}, {"color": "green", "count": 18}]}
+      ]
+    ],
+    "loop": [{"color": "yellow", "count": 6}, {"color": "red", "count": 6}],
+    "trackShape": "eight"
+  },
+  {
+    "id": "loop-134",
+    "title": "The observatory gate",
+    "loopCapacity": 32,
+    "truckCapacity": 24,
+    "lanes": [
+      [
+        {"segments": [{"color": "blue", "count": 6}, {"color": "green", "count": 16}]},
+        {"segments": [{"color": "blue", "count": 18}]}
+      ],
+      [
+        {
+          "segments": [{"color": "red", "count": 4}, {"color": "blue", "count": 4}, {"color": "green", "count": 12}]
+        },
+        {"segments": [{"color": "red", "count": 20}]}
+      ],
+      [{"segments": [{"color": "green", "count": 6}, {"color": "blue", "count": 16}], "pourAfter": "1:0"}],
+      [{"segments": [{"color": "blue", "count": 4}, {"color": "green", "count": 20}]}]
+    ],
+    "loop": [{"color": "green", "count": 18}],
+    "trackShape": "kidney"
+  },
+  {
+    "id": "loop-135",
+    "title": "Cast off the big one",
+    "loopCapacity": 30,
+    "truckCapacity": 24,
+    "lanes": [
+      [
+        {
+          "capacity": 12,
+          "segments": [{"color": "green", "count": 2}, {"color": "yellow", "count": 2}, {"color": "orange", "count": 8}]
+        }
+      ],
+      [
+        {"segments": [{"color": "red", "count": 2}, {"color": "green", "count": 22}]},
+        {"segments": [{"color": "yellow", "count": 6}, {"color": "red", "count": 16}]}
+      ],
+      [
+        {"segments": [{"color": "orange", "count": 10}, {"color": "yellow", "count": 14}]},
+        {"segments": [{"color": "red", "count": 6}, {"color": "orange", "count": 4}]}
+      ],
+      [
+        {
+          "segments": [{"color": "orange", "count": 14}, {"color": "yellow", "count": 2}, {"color": "blue", "count": 8}]
+        }
+      ]
+    ],
+    "loop": [{"color": "blue", "count": 16}],
+    "couplings": [["0:0", "1:0"]]
+  },
+  {
+    "id": "loop-136",
+    "title": "Last orbit home",
+    "loopCapacity": 34,
+    "truckCapacity": 24,
+    "lanes": [
+      [
+        {"segments": [{"color": "green", "count": 14}]},
+        {
+          "segments": [{"color": "green", "count": 10}, {"color": "yellow", "count": 6}, {"color": "green", "count": 8}]
+        }
+      ],
+      [
+        {
+          "segments": [{"color": "blue", "count": 4}, {"color": "green", "count": 10}, {"color": "yellow", "count": 10}]
+        },
+        {"segments": [{"color": "blue", "count": 18}, {"color": "green", "count": 4}]}
+      ],
+      [
+        {
+          "segments": [{"color": "yellow", "count": 8}, {"color": "green", "count": 4}, {"color": "red", "count": 12}]
+        }
+      ],
+      [{"segments": [{"color": "green", "count": 22}, {"color": "blue", "count": 2}]}]
+    ],
+    "loop": [{"color": "red", "count": 12}],
+    "couplings": [["2:0", "3:0"]]
   }
 ];

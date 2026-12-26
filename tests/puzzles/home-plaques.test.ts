@@ -10,9 +10,14 @@ describe('home plaques', () => {
     expect(plaques.filter((colors) => colors.length)).toEqual([['red']]);
     expect(TUBE_211.containers![plaques.findIndex((colors) => colors.length)]!.capacity).toBe(6);
   });
-  it('leave every registered campaign tube board unchanged', () => {
-    const campaign = new Set(CAMPAIGN.map((level) => level.id));
-    for (const board of TUBE_BOARDS.filter((entry) => campaign.has(entry.id))) expect(homePlaques(board).flat(), board.id).toEqual([]);
+  it('first appear on the campaign with the mixed-height lesson, and only on homes of another size', () => {
+    const boards = CAMPAIGN.flatMap((level) => TUBE_BOARDS.filter((board) => board.id === level.id));
+    const marked = boards.filter((board) => homePlaques(board).flat().length);
+    expect(marked[0]!.id).toBe('tube-114');
+    expect(marked.map((board) => board.id)).toEqual(boards.filter((board) => board.colorCapacities).map((board) => board.id));
+    for (const board of marked) homePlaques(board).forEach((colors, index) => {
+      if (colors.length) expect(board.containers![index]!.capacity, board.id).not.toBe(board.capacity);
+    });
   });
   it('never stack more than two on one home', () => {
     for (const board of TUBE_BOARDS) for (const colors of homePlaques(board)) expect(colors.length, board.id).toBeLessThanOrEqual(2);
