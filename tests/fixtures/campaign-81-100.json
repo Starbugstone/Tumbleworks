@@ -502,7 +502,7 @@
     "slot": "ordinary",
     "id": "loop-125",
     "game": "loop",
-    "hash": "9491fb830e5eba1d",
+    "hash": "55b2085be2717d1b",
     "decision": "Open lane 2's green mouth or start digging lane 3 for a red one; lane 1 would take all ten loose reds at once, but then the reds lane 3 needs are in the truck queued behind it.",
     "source": {
       "family": "expansion-81-guided",
@@ -659,7 +659,7 @@
     "slot": "ordinary",
     "id": "loop-129",
     "game": "loop",
-    "hash": "a8a8dfb7ae9901dd",
+    "hash": "7921b987b54dc9ef",
     "decision": "Work down lane 3 to its green mouth before tapping the linked pair; tapping the pair first finishes lane 1 at once, but twelve greens stay on the loop and leave it two places short.",
     "source": {
       "family": "expansion-81-guided",
@@ -821,7 +821,7 @@
     "slot": "relief",
     "id": "loop-133",
     "game": "loop",
-    "hash": "eac76c165589c984",
+    "hash": "b9386b3f73509570",
     "decision": "Pour the short truck's six yellows first: it takes the six reds and leaves, and the truck behind it takes every yellow; pouring lane 3's eighteen reds or lane 2's six greens first leaves too little room.",
     "source": {
       "family": "expansion-81-guided",

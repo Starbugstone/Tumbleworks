@@ -112,7 +112,8 @@ describe('the flat belts above the lorry row', () => {
       const island = PLAY_ORDER.loop.slice(first, first + 10).map((id) => LOOP_BOARDS.find((board) => board.id === id)!.trackShape);
       expect(island).toEqual(expect.arrayContaining(['delta', 'kidney']));
     }
-    for (const board of campaign) {
+    const recent = PLAY_ORDER.loop.slice(80).map((id) => LOOP_BOARDS.find((board) => board.id === id)!);
+    for (const board of new Set([...campaign, ...recent])) {
       const machine = new LoopMachine(board);
       // Two rows or more per unit, about a marble apart: one sparse row made a nearly full belt look half empty.
       expect(machine.rowsPerUnit, board.id).toBeGreaterThanOrEqual(2);

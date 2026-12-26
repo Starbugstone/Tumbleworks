@@ -782,7 +782,7 @@ export const LOOP_ISLAND_BOARDS: readonly LoopBoardDef[] = [
   {
     "id": "loop-125",
     "title": "Two gusts",
-    "loopCapacity": 36,
+    "loopCapacity": 34,
     "truckCapacity": 24,
     "lanes": [
       [
@@ -897,7 +897,7 @@ export const LOOP_ISLAND_BOARDS: readonly LoopBoardDef[] = [
     ],
     "loop": [{"color": "green", "count": 2}, {"color": "blue", "count": 10}],
     "couplings": [["0:0", "1:0"]],
-    "trackShape": "delta"
+    "trackShape": "eight"
   },
   {
     "id": "loop-130",
@@ -986,7 +986,7 @@ export const LOOP_ISLAND_BOARDS: readonly LoopBoardDef[] = [
       ]
     ],
     "loop": [{"color": "yellow", "count": 6}, {"color": "red", "count": 6}],
-    "trackShape": "eight"
+    "trackShape": "delta"
   },
   {
     "id": "loop-134",
