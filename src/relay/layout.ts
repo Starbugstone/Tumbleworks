@@ -32,7 +32,7 @@ export const SPOUT = { y: 3.72, z: -1.46 } as const;
 
 const TURN = 0.8;
 export const TRACK = new Track((BELT * SLOT_PITCH - 2 * Math.PI * TURN) / 4, TURN, 0.5);
-export const DISH: Dish = { half: 1.7, mouthY: 3.4, rimY: 5.2, backRimY: 3.82, mouth: { back: -1.9, front: 0.72 }, neckY: 2.45, neck: { halfX: 0.5, halfZ: 0.45, z: -0.5 } };
+export const DISH: Dish = { half: 1.7, mouthY: 3.4, rimY: 5.2, mouth: { back: -1.9, front: 0.72 }, neckY: 2.45, neck: { halfX: 0.5, halfZ: 0.45, z: -0.5 } };
 
 /**
  * From the neck the marbles go down to the belt and round onto it as the belt itself would carry them: one file a slot

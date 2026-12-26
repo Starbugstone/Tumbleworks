@@ -16,7 +16,9 @@ const HOLD = 0.5;
 const STEP_UP = 11;
 const SHAKE = 0.24;
 /** A finished box jumps out over the front, not over its queue: the next box and its first marbles come from there while it is still in the air. */
-const FORWARD = 1.75, ASIDE = [0.35, 0.75] as const;
+const FORWARD = 1.75, ASIDE = [0.5, 1] as const;
+/** It first slips outward, so that both docks' boxes can turn in the air side by side. */
+const OUTWARD = 0.4, OUT_IN = 0.25;
 /** When the next box of the same dock is finished as well, the one still in the air is gone before that one takes off. */
 const MAKE_WAY = 0.1;
 const ease = (t: number): number => { const u = Math.max(0, Math.min(1, t)); return u * u * (3 - 2 * u); };
@@ -139,8 +141,8 @@ export class RelayBoxes {
       const bow = (this.bowed - 0.1 - box.dock * 0.14) / 0.34;
       if (bow > 0 && bow < 1) group.position.y += 0.5 * Math.sin(Math.PI * bow);
       if (box.leap >= 0) {
-        const leap = boxLeap(this.age(box, alpha), box.gain, Math.sign(dock.x), false, this.leaping);
-        group.position.set(dock.x + leap.x * ASIDE[box.index % 2]!, dock.y + leap.y, dock.z + leap.z * FORWARD);
+        const age = this.age(box, alpha), side = Math.sign(dock.x), leap = boxLeap(age, box.gain, side, false, this.leaping);
+        group.position.set(dock.x + leap.x * ASIDE[box.index % 2]! + side * OUTWARD * ease(age / OUT_IN), dock.y + leap.y, dock.z + leap.z * FORWARD);
         group.scale.set(leap.size * (1 + 0.1 * leap.squash), leap.size * (1 - 0.3 * leap.squash), leap.size * (1 + 0.1 * leap.squash));
         group.rotation.set(leap.tilt, leap.spin, 0);
         const next = this.boxes.find((other) => other.dock === box.dock && other.index === box.index + 1);

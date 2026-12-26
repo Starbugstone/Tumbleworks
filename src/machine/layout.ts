@@ -219,8 +219,6 @@ export interface Dish {
   readonly half: number;
   readonly mouthY: number;
   readonly rimY: number;
-  /** Lower at the back where a site's marbles roll in; the same height all round without it. */
-  readonly backRimY?: number;
   readonly mouth: { readonly back: number; readonly front: number };
   readonly neckY: number;
   readonly neck: { readonly halfX: number; readonly halfZ: number; readonly z: number };

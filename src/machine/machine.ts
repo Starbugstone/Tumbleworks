@@ -182,7 +182,7 @@ export class Machine implements Replayable {
     this.world.createCollider(
       RAPIER.ColliderDesc.cuboid(span, 0.25, span).setTranslation(0, floorY - 0.25, RACEWAY.centerZ).setFriction(0.5).setRestitution(0.28), body);
 
-    const { mouth, neck, mouthY, neckY, rimY, backRimY = rimY, half: mouthHalf } = this.dish;
+    const { mouth, neck, mouthY, neckY, rimY, half: mouthHalf } = this.dish;
     const midZ = (mouth.back + mouth.front) / 2;
     const halfZ = (mouth.front - mouth.back) / 2 + 0.2;
     const halfX = mouthHalf + 0.2;
@@ -193,13 +193,13 @@ export class Machine implements Replayable {
       this.world.createCollider(collider.setFriction(0.05).setRestitution(0.12), body);
     }
 
-    const rim = (x: number, z: number, hx: number, hz: number, top = rimY): void => {
-      const rimHalf = (top - mouthY) / 2;
+    const rim = (x: number, z: number, hx: number, hz: number): void => {
+      const rimHalf = (rimY - mouthY) / 2;
       this.world.createCollider(RAPIER.ColliderDesc.cuboid(hx, rimHalf, hz).setTranslation(x, mouthY + rimHalf, z).setFriction(0.05).setRestitution(0.08), body);
     };
     rim(-mouthHalf - 0.06, midZ, 0.06, halfZ);
     rim(mouthHalf + 0.06, midZ, 0.06, halfZ);
-    rim(0, mouth.back - 0.06, halfX, 0.06, backRimY);
+    rim(0, mouth.back - 0.06, halfX, 0.06);
     rim(0, mouth.front + 0.06, halfX, 0.06);
 
     // The pile rests on a closed floor under the drawn neck; the exit is scripted, so nothing can arch.
