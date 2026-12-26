@@ -7,7 +7,7 @@ import type { Color } from '../sim/types';
 import { ARCADE, bodyPlastic, fuse, roundRect, tinted } from './arcade';
 import { cargoInk, containerHex, drawSymbol } from './art';
 import { contours, type Field } from './switch-field';
-import { BEAM, FLOOR, FORK_AT, HUB, JAR, jarFloor, RADIUS, slotAt, WALL, type Flat } from './switch-layout';
+import { BEAM, FLOOR, FORK_AT, HUB, JAR, jarFloor, RADIUS, RING, slotAt, WALL, type Flat } from './switch-layout';
 
 /** How far the wall leans back, so marbles rest in their open grooves. */
 export const LEAN = 0.26;
@@ -111,9 +111,9 @@ export function beamGeometry(): THREE.BufferGeometry {
   shape.quadraticCurveTo(-half - 0.02, top - 0.17, -half, top);
   return moulded(tinted(pushed(shape, FLOOR + 0.03, 0.06, 0.035, 3), 0xffffff), 0.66, 1.12);
 }
-/** The block that props a fixed beam's high end. */
+/** The block that props a fixed beam's high end, cut to the round of its underside. */
 export function chockGeometry(right: boolean): THREE.BufferGeometry {
-  const corners = [[0.3, -0.34], [0.7, -0.34], [0.7, 0.13], [0.3, -0.05]].map(([x, y]) => new THREE.Vector2(right ? x : -x!, y));
+  const corners = [[0.3, -0.34], [0.7, -0.34], [0.7, 0.16], [0.45, 0.02], [0.3, -0.1]].map(([x, y]) => new THREE.Vector2(right ? x : -x!, y));
   const shape = new THREE.Shape(right ? corners : corners.reverse());
   return tinted(pushed(shape, FLOOR + 0.05, 0.02, 0.03), 0xffffff);
 }
@@ -170,10 +170,10 @@ export function faceGeometry(setting: Setting): THREE.BufferGeometry {
   return geometry;
 }
 
-/** A cup: two slanted cheeks that hold the heap, and a tag with its colour and pattern in front. */
+/** A cup: two slanted cheeks below its heap, and a tag with its colour and pattern in front. */
 export function cupGeometry(color: Color): THREE.BufferGeometry {
   const cheek = (side: number): THREE.BufferGeometry => {
-    const shape = new THREE.Shape([[0.5, -0.2], [0.55, -0.2], [0.47, -0.8], [0.4, -0.8]].map(([x, y]) => new THREE.Vector2(x! * side, y)));
+    const shape = new THREE.Shape([[0.515, -0.35], [0.57, -0.35], [0.51, -0.86], [0.46, -0.86]].map(([x, y]) => new THREE.Vector2(x! * side, y)));
     return tinted(pushed(shape, FLOOR + 0.04, 0.2), containerHex(color));
   };
   const tag = new THREE.Shape(), rim = new THREE.Shape();
@@ -204,12 +204,12 @@ export function jarGeometry(color: Color, capacity: number): THREE.BufferGeometr
   for (const [x, y] of [[out, mouth], [half, mouth], [half, floor], [-half, floor], [-half, mouth], [-out, mouth]] as const) shape.lineTo(x, y);
   const parts = [
     sunk(tinted(pushed(shape, FLOOR + 0.03, 0.22, 0.045, 3), containerHex(color)), FLOOR, 0.05, 0.6),
-    tinted(new THREE.BoxGeometry(half * 2, mouth - floor, 0.04).translate(0, (mouth + floor) / 2, FLOOR + 0.06), INK.well),
+    tinted(new THREE.BoxGeometry(half * 2, mouth - floor, 0.012).translate(0, (mouth + floor) / 2, FLOOR + 0.01), INK.well),
     ...[-1, 1].map((side) => tinted(new RoundedBoxGeometry(wall + 0.1, 0.12, 0.84, 2, 0.05).translate(side * (half + wall / 2 + 0.01), mouth, FLOOR + 0.47), ARCADE.gold)),
   ];
   for (let slot = 0; slot < capacity; slot++) {
     const at = slotAt('b', capacity, slot), x = at.x - slotAt('b', capacity, GROUP - 1).x;
-    parts.push(tinted(new THREE.RingGeometry(RADIUS * 0.6, RADIUS * 0.8, 20).translate(x, at.y, FLOOR + 0.09), INK.slate));
+    parts.push(tinted(new THREE.RingGeometry(RADIUS * 0.6, RADIUS * 0.8, 20).translate(x, at.y, FLOOR + 0.022), INK.slate));
   }
   return fuse(parts);
 }
@@ -264,8 +264,37 @@ export const pinGeometry = (): THREE.BufferGeometry =>
   tinted(new THREE.LatheGeometry([[0.13, 0], [0.13, 0.05], [0.1, 0.09], [0, 0.11]].map(([r, y]) => new THREE.Vector2(r, y)), 20).rotateX(Math.PI / 2).translate(0, -0.03, 0.05), 0xffffff);
 /** Round the fork that went wrong: white with a dark edge, so it shows on every part of the wall. */
 export const ringGeometry = (): THREE.BufferGeometry => fuse([
-  tinted(new THREE.TorusGeometry(1.12, 0.085, 10, 56), 0xffffff),
-  tinted(new THREE.TorusGeometry(1.12, 0.14, 8, 56).scale(1, 1, 0.5).translate(0, 0, -0.03), 0x1c1430)]);
+  tinted(new THREE.TorusGeometry(RING.radius, 0.085, 10, 56), 0xffffff),
+  tinted(new THREE.TorusGeometry(RING.radius, 0.14, 8, 56).scale(1, 1, 0.5).translate(0, 0, -0.03), 0x1c1430)]);
+/** Room for the longest way through the machine, at `TRAIL.spacing`. */
+export const TRAIL = { points: 144, spacing: 0.12 } as const;
+/** Across the band: a dark edge, white, a dark edge, so it shows on every groove, also without colour. */
+const BAND = [[-0.17, 0x1c1430], [-0.105, 0x1c1430], [-0.105, 0xffffff], [0.105, 0xffffff], [0.105, 0x1c1430], [0.17, 0x1c1430]] as const;
+export function trailGeometry(): THREE.BufferGeometry {
+  const geometry = new THREE.BufferGeometry(), across = BAND.length, count = TRAIL.points * across, index: number[] = [];
+  geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 3), 3));
+  geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(count * 4), 4));
+  for (let i = 0; i < TRAIL.points - 1; i++) for (let k = 0; k < across - 1; k += k === 0 || k === 2 ? 2 : 1) {
+    const a = i * across + k, b = a + across;
+    index.push(a, b, a + 1, a + 1, b, b + 1);
+  }
+  geometry.setIndex(index);
+  return geometry;
+}
+/** Lays the band along a way through the grooves: faint and narrow where it starts, clear where it ends. */
+export function layTrail(geometry: THREE.BufferGeometry, points: readonly Flat[]): void {
+  const at = geometry.getAttribute('position'), paint = geometry.getAttribute('color'), across = BAND.length, used = Math.min(points.length, TRAIL.points), color = new THREE.Color();
+  for (let i = 0; i < used; i++) {
+    const a = points[Math.max(0, i - 1)]!, b = points[Math.min(used - 1, i + 1)]!, length = Math.hypot(b.x - a.x, b.y - a.y) || 1, t = i / Math.max(1, used - 1), wide = 0.55 + 0.45 * t;
+    BAND.forEach(([off, hex], k) => {
+      at.setXYZ(i * across + k, points[i]!.x - (b.y - a.y) / length * off * wide, points[i]!.y + (b.x - a.x) / length * off * wide, FLOOR + 0.014);
+      color.setHex(hex);
+      paint.setXYZW(i * across + k, color.r, color.g, color.b, 0.32 + 0.63 * t * t);
+    });
+  }
+  at.needsUpdate = paint.needsUpdate = true;
+  geometry.setDrawRange(0, Math.max(0, used - 1) * 18);
+}
 /** A clear sky over the horizon that a standing toy shows and a lying one never does. */
 export function sky(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');

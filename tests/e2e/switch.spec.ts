@@ -102,6 +102,30 @@ test('a wrong run stops at the fork that lost the group, and the next tap alread
   expect(await state(page), 'the button stops a run too').toMatchObject({ phase: 'set', runs: 2, program: 'LRLl' });
 });
 
+test('one press on the triangle runs again, also while a mistake is on show or running back', async ({ page }) => {
+  await open(page, 'switch-2');
+  await tap(page, 'plunger');
+  for (const after of [100, 160]) {
+    await advance(page, after);
+    expect(['stop', 'back']).toContain((await state(page)).phase);
+    await tap(page, 'plunger');
+    expect(await state(page)).toMatchObject({ phase: 'run', mark: null, runs: 1 });
+  }
+});
+
+test('the picker and the counter give a puzzle on trial the same number', async ({ page }) => {
+  await open(page, 'switch-3');
+  await expect(page.locator('#level-name')).toHaveText('3 · Switch Machine');
+  await page.locator('#level-name').tap();
+  const chip = page.locator('#chips .chip');
+  await expect(chip).toHaveCount(1);
+  await expect(chip.locator('.level-number')).toHaveText('3');
+  await expect(chip).toHaveAttribute('aria-label', /^Level 3: /);
+  await chip.tap();
+  await expect(page.locator('#levels')).toBeHidden();
+  expect((await state(page)).levelId).toBe('switch-3');
+});
+
 test('undo, restart, hint and reload', async ({ page }) => {
   await open(page, 'switch-3');
   const start = board('switch-3').start.join('');
@@ -146,7 +170,25 @@ test('with reduced motion groups step from fork to fork, a mistake is still mark
   await advance(page, 110);
   expect((await state(page)).mark).toMatchObject({ fork: 3 });
   await page.screenshot({ path: `${output}/reduced-wrong.png` });
-  await win(page, 'switch-2');
+  await solve(page, 'switch-2');
+  await tap(page, 'plunger');
+  // Counted from the instances the renderer is given: rolling marbles would be somewhere new in every tick.
+  const seen = await page.evaluate(() => {
+    const { app } = (window as unknown as GameWindow).tumbleworks, places = new Map<number, Set<string>>(), tilts = new Map<number, Set<string>>();
+    const note = (into: Map<number, Set<string>>, id: number, value: string) => { if (!into.has(id)) into.set(id, new Set()); into.get(id)!.add(value); };
+    const { view } = app.runtime as unknown as { view: { crowd: { mesh: { count: number; instanceMatrix: { array: Float32Array } } }; forks: { beam: { rotation: { z: number } } }[] } };
+    for (let tick = 0; tick < 420 && app.debugState()['status'] !== 'won'; tick++) {
+      app.advance(1 / 60);
+      const { count, instanceMatrix: { array } } = view.crowd.mesh;
+      for (let id = 0; id < count; id++) note(places, id, `${array[id * 16 + 12]!.toFixed(2)},${array[id * 16 + 13]!.toFixed(2)}`);
+      view.forks.forEach(({ beam }, fork) => note(tilts, fork, beam.rotation.z.toFixed(3)));
+    }
+    return { marbles: places.size, places: Math.max(...[...places.values()].map((each) => each.size)), tilts: Math.max(...[...tilts.values()].map((each) => each.size)) };
+  });
+  expect(seen.marbles).toBe(24);
+  expect(seen.places, 'cup, forks, shaft and jar, and nothing between').toBeLessThanOrEqual(5);
+  expect(seen.tilts, 'a beam is on one side or the other').toBeLessThanOrEqual(2);
+  await expect(page.locator('#win-next')).toBeVisible();
 });
 
 test('an existing save keeps its village, its gold and its place', async ({ page }) => {

@@ -5,7 +5,7 @@ An upright wall with four forks. The player sets every fork, starts the marbles 
 ## Sub-features
 
 - **Forks.** One tap goes always left → takes turns, left first → takes turns, right first → always right → always left. A dark hub with one arrow and a wedge never moves; a light hub with two arrows takes turns.
-- **Wrong run.** It stops at the first fork that sends a group where its jar cannot be reached: a ring on the fork, an outline on the group, its cup raised. Then it runs backwards. Any fork or the button skips that.
+- **Wrong run.** It stops at the first fork that sends a group where its jar cannot be reached: a ring on the fork, an outline on the group, its cup raised, and a white band along the way it came. Then it runs backwards. A tap on a fork skips that; one press on the triangle runs again at once. The band stays until the first change, then 1.5 seconds.
 - **Hint.** Sets the first wrong fork and pins it in gold.
 
 ## How to get to it (user POV)

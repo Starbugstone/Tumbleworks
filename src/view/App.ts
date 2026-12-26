@@ -393,6 +393,8 @@ export class App {
   private mayEnter(id: string): boolean { return this.trial(id) >= 0 || canEnterProject(id, this.worldProgress(), new Set(completedLevels())); }
   /** A level's place among the puzzles on trial, or -1. */
   private trial(id: string): number { return this.trials?.levels.findIndex((level) => level.id === id) ?? -1; }
+  /** The number a player reads: a puzzle on trial counts from the first of its own. */
+  private numberOf(level: GameLevel, index: number): number { return (this.trial(level.id) + 1) || index + 1; }
   /** The puzzle on trial after this one, as a Workshop index. */
   private nextTrial(): number | null {
     const next = this.source === 'workshop' ? this.boardIndex + 1 : -1, level = this.levels[this.boardIndex];
@@ -912,7 +914,7 @@ export class App {
     }));
     const level = this.levels[this.boardIndex];
     if (!level) return;
-    element('level-name').textContent = `${(this.trial(level.id) + 1) || this.boardIndex + 1} · ${level.name}`;
+    element('level-name').textContent = `${this.numberOf(level, this.boardIndex)} · ${level.name}`;
     element('level-title').textContent = `${level.title} · ${difficultyName(level.difficulty)}`;
     element('level-help').textContent = level.instructions;
     element('instruction').textContent = this.runtime.guide?.().prompt ?? t('Follow the hand', 'Suivez la main');
@@ -1036,7 +1038,7 @@ export class App {
     const menuSource = this.screen === 'game' ? this.source : 'campaign';
     const level = (menuSource === 'campaign' ? CAMPAIGN : this.workshopLevels)[index]!;
     const chip = document.createElement('button');
-    const active = this.screen === 'game' && index === this.boardIndex;
+    const active = this.screen === 'game' && index === this.boardIndex, shown = this.numberOf(level, index);
     const completed = isCompleted(level.id);
     chip.className = 'chip';
     chip.dataset['level'] = String(index);
@@ -1051,9 +1053,9 @@ export class App {
     number.className = gold ? 'level-gold' : 'level-number';
     number.setAttribute('aria-hidden', 'true');
     if (gold) for (let marble = 1; marble <= 3; marble++) number.append(Object.assign(document.createElement('i'), { className: marble <= gold ? 'on' : '' }));
-    else number.textContent = String(index + 1);
+    else number.textContent = String(shown);
     chip.append(levelIcon(level.kind), name, number);
-    chip.setAttribute('aria-label', t(`Level ${index + 1}: ${level.name}${gold ? `, completed, ${goldLabel(gold)}` : ''}`, `Niveau ${index + 1} : ${level.name}${gold ? `, terminé, ${goldLabel(gold)}` : ''}`));
+    chip.setAttribute('aria-label', t(`Level ${shown}: ${level.name}${gold ? `, completed, ${goldLabel(gold)}` : ''}`, `Niveau ${shown} : ${level.name}${gold ? `, terminé, ${goldLabel(gold)}` : ''}`));
     chip.setAttribute('aria-current', active ? 'step' : 'false');
     chip.setAttribute('aria-disabled', String(locked));
     chip.addEventListener('click', () => {

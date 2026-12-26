@@ -6,7 +6,7 @@ export const BUTTON = 4, HINT = 5;
 
 /** `set`: waiting for the player. `run`: marbles rolling. `stop`: a wrong group on show. `back`: the run going backwards. */
 export type Phase = 'set' | 'run' | 'stop' | 'back' | 'won';
-/** `button` puts a stopped or rolling run away; only from `set` does it start one. */
+/** The button stops a rolling run; at any other moment it starts one, whatever is still on show. */
 export type Tap = 'set' | 'started' | 'put-away' | 'refused';
 export type MachineEvent =
   | { readonly type: 'fork'; readonly fork: Fork }
@@ -56,11 +56,9 @@ export class SwitchMachine implements Replayable {
   tap(at: number): Tap {
     if (this.phase === 'won') return 'refused';
     if (at === BUTTON) {
-      const rolling = this.phase !== 'set';
       this.record({ type: 'tap', at });
       if (this.phase === 'run') { this.phase = 'back'; this.from = this.clock; this.wait = 0; return 'put-away'; }
       this.ready();
-      if (rolling) return 'put-away';
       const program = this.program.join('');
       if (program !== this.lastRun) { this.runs++; this.lastRun = program; }
       this.phase = 'run';

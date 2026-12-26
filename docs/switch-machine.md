@@ -20,7 +20,8 @@ three are at the end of the Workshop there.
 - Fork 0 leads to forks 1 and 2; fork 1 to jar a and fork 3; fork 2 to fork 3 and jar d; fork 3 to jars b and c.
 - A fork is always left (`L`), takes turns from the left (`l`), takes turns from the right (`r`) or is always right (`R`).
   One tap goes to the next of these. A fork that takes turns counts the groups that reach **it**, whichever way they came.
-- Forks are set before a run and stay put during it. The button stops a run.
+- Forks are set before a run and stay put during it. The button means what it shows: the square stops a run, the triangle
+  always starts one, also while the last one is still on show or running back.
 - A run stops at the first fork that sends a group where its jar can no longer be reached.
 - A jar holds exactly what the puzzle sends it, so all four are full at the win and never before.
 
@@ -45,7 +46,22 @@ turns the ringed fork: that player must get there in the end, and on puzzles 2 a
 the third gold marble.
 
 With some wrong settings of puzzles 2 and 3 the ring still lands on a fork that is right, because the mistake is further
-up (32 of 256 settings each). It costs a run or two and never traps the player.
+up (32 of 256 settings each). So every failure also shows the way the lost group came: a white band with a dark edge from
+its raised cup to the ring, faint at the cup and clear at the ring. It is drawn alike for every failure and names no fork; a
+test proves that a wrong fork always lies on it. It stays until the player's first change, then for a second and a half.
+The dots are the other sign: where the *first* group would go now.
+
+## Marbles touch nothing
+
+`tests/switch/clearance.test.ts` plays the real view, with and without motion, and measures every drawn marble against the
+triangles of every visible part in every tick: out, stopped, running back, and when a tap, a press or an undo cuts in.
+`ROOMS=<file>` writes the smallest gap of each kind. What keeps them clear:
+
+- Without motion a beam turns in one step, once its group stands at the next fork. A group for an outer jar waits once more
+  in the shaft, so the next one can take its fork.
+- A lost group and its cup stand out in front of the wall until the player acts. The fork knocks and the ring appears only
+  when they are out.
+- When a run is put away, beams and cups wait until the marbles on them are gone.
 
 ## Saves
 

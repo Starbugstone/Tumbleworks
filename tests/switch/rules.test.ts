@@ -83,6 +83,15 @@ describe('switch machine rules', () => {
     }
   });
 
+  it('has a wrong fork on the way the lost group came, whatever the settings', () => {
+    for (const board of SWITCH_BOARDS) for (const program of allowed(board)) {
+      const { failure, routes } = planRun(program, board.delivery);
+      if (!failure) continue;
+      const way = routes[failure.group]!.passes.filter((pass) => pass.tick <= failure.tick).map((pass) => pass.fork);
+      expect(way.some((fork) => program[fork] !== board.solution[fork]), program.join('')).toBe(true);
+    }
+  });
+
   it('stops at the first exit, in time, that cannot reach the jar any more', () => {
     for (const board of SWITCH_BOARDS) for (const program of allowed(board)) {
       const { failure, routes, end } = planRun(program, board.delivery);

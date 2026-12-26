@@ -32,11 +32,8 @@ export class SwitchRuntime implements GameRuntime {
     if (fork === null && target !== 'plunger') return [];
     const result = this.machine.tap(fork ?? BUTTON);
     if (result === 'refused') { this.view.refuse(fork!); return [{ type: 'blocked' }]; }
-    if (result === 'set') this.view.changed(fork!);
-    else {
-      if (result === 'put-away') this.view.changed();
-      this.view.pushed();
-    }
+    this.view.changed(fork ?? undefined);
+    if (fork === null) this.view.pushed();
     return [{ type: result === 'started' ? 'move' : 'tap' }];
   }
 
@@ -65,7 +62,7 @@ export class SwitchRuntime implements GameRuntime {
     if (!this.machine.undo()) return false;
     this.view.restingWin = false;
     this.view.changed();
-    this.view.settle();
+    this.view.quiet();
     return true;
   }
 
@@ -79,7 +76,7 @@ export class SwitchRuntime implements GameRuntime {
     const places = [t('Top fork', 'Aiguillage du haut'), t('Left fork', 'Aiguillage de gauche'), t('Right fork', 'Aiguillage de droite'), t('Bottom fork', 'Aiguillage du bas')];
     return Object.fromEntries([
       ...FORKS.map((fork) => [`fork${fork}`, { ...at[`fork${fork}`]!, label: `${places[fork]}: ${names[this.machine.program[fork]]}${this.machine.pinned(fork) ? t(', locked', ', verrouillé') : ''}` }]),
-      ['plunger', { ...at['plunger']!, label: this.machine.phase === 'set' ? t('Start the marbles', 'Lancer les billes') : t('Stop', 'Arrêter') }],
+      ['plunger', { ...at['plunger']!, label: this.machine.phase === 'run' ? t('Stop', 'Arrêter') : t('Start the marbles', 'Lancer les billes') }],
     ]);
   }
 

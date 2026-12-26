@@ -61,8 +61,8 @@ describe('switch machine play', () => {
       const button = new SwitchMachine(real);
       button.tap(BUTTON);
       run(button, button.plan.end + after);
-      expect(button.tap(BUTTON)).toBe('put-away');
-      expect(button).toMatchObject({ phase: 'set', runs: 1 });
+      expect(button.tap(BUTTON), 'one press is a new run').toBe('started');
+      expect(button).toMatchObject({ phase: 'run', clock: 0, mark: null, runs: 1 });
     }
   });
 
@@ -74,6 +74,11 @@ describe('switch machine play', () => {
     expect(game.tap(0)).toBe('refused');
     expect(game.fingerprint()).toBe(before);
     expect(game.tap(BUTTON)).toBe('put-away');
+    expect(game.phase).toBe('back');
+    game.step();
+    expect(game.tap(BUTTON), 'also while the stopped run goes back').toBe('started');
+    run(game, 20);
+    game.tap(BUTTON);
     finish(game);
     expect(game).toMatchObject({ phase: 'set', clock: 0, mark: null });
   });

@@ -18,6 +18,8 @@ export const FORK_AT: readonly Flat[] = [{ x: 0, y: 3.55 }, { x: -2.57, y: 0.8 }
 /** A fork's beam: how far it tilts, its half length and the height of the face marbles roll on. */
 export const BEAM = { tilt: 0.35, half: 0.72, top: 0.14 } as const;
 export const HUB = { drop: 0.88, radius: 0.54 } as const;
+/** Round a fork that lost a group: its beam and its hub together. */
+export const RING = { radius: 1.12, drop: 0.34 } as const;
 export const BUTTON_AT: Flat = { x: 0, y: 1.15 };
 
 const JAR_X: Readonly<Record<Jar, number>> = { a: -3.6, b: -1.3, c: 1.3, d: 3.6 };
@@ -127,8 +129,9 @@ export const dropTrack = (fork: Fork, side: Side, capacity: number, slot: number
 });
 /** Out of the cup, along the run and down to the first fork. */
 export const feedTrack = (group: number, marble: number): Track => track(`feed${group}${marble}`, () => {
-  const cup = cupAt(group), rest = heapAt(group, marble), out = rest.x - cup.x;
-  const throat = [{ x: cup.x + out * 0.86, y: cup.y - 0.3, round: 0.3 }, { x: cup.x, y: cup.y - 0.72, round: 0.3 }];
+  const cup = cupAt(group), rest = heapAt(group, marble), side = Math.sign(rest.x - cup.x);
+  // The first rolls round its neighbour, which still lies there, and in past the edge of the cheek.
+  const throat = [{ x: cup.x + side * 0.264, y: cup.y - 0.17, round: 0.3 }, { x: cup.x + side * 0.19, y: cup.y - 0.34, round: 0.3 }, { x: cup.x, y: cup.y - 0.74, round: 0.3 }];
   return [rest, ...(marble === 2 ? [] : throat), { x: cup.x, y: gutter(cup.x), round: 0.3 }, { x: 0, y: gutter(0), round: 0.32 }, { x: 0, y: FORK_AT[0]!.y + STATION }];
 });
 
