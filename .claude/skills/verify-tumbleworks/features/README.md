@@ -37,6 +37,7 @@ Each feature file starts with an H1 title and a paragraph describing the player-
 - [Controls](controls.md) covers Undo, Restart, Hint, held fast forward and Sound.
 - [Wins and gold marbles](wins.md) covers the win sheet, its marbles, the combo and what follows a win.
 - [Level menu and progress](level-picker.md) covers level selection, Settings and help, and persisted wins.
+- [Switch Machine](switch-machine.md) covers the Workshop trial with forks and jars, on testers' hosts only.
 - [Ad preview](ad-preview.md) covers the preprod-only pretend ad break and its answers.
 - [World progression](world-progression.md) covers village stops, map inspection, films, the gold trail and Workshop. See [World and Workshop checks](../integration.md) for source references and earlier snapshots.
 - [Marble jar](marble-jar.md) covers the gold count on the map and the machine finishes it opens.

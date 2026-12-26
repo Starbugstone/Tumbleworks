@@ -1,0 +1,7 @@
+.trials { display: grid; gap: 5px; }
+.trials h2 {
+  display: flex; align-items: baseline; gap: 8px; margin: 2px 0; padding: 4px 0 5px; border-bottom: 1px solid #bbab8e;
+  color: #244145; font: 600 20px/1.1 Fredoka,system-ui,sans-serif;
+}
+.trials h2 small { padding: 2px 8px; border-radius: 9px; background: #5b4a86; color: #fff6e2; font-size: 13px; }
+.trials .level-icon { width: 34px; height: 34px; justify-self: center; fill: none; stroke: #5b4a86; stroke-width: 2.4; }

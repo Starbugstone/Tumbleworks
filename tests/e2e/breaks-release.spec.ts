@@ -16,12 +16,14 @@ const GAME = 'tumbleworks.starbugstone.com', PREPROD = `preprod.${GAME}`;
 const STOP = 11;
 const board = CAMPAIGN[STOP]!;
 
+const launch = () => chromium.launch({ args: [
+  '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist',
+  `--host-resolver-rules=MAP ${GAME} ${SITE}, MAP ${PREPROD} ${SITE}, MAP * ~NOTFOUND, EXCLUDE ${SITE}`,
+] });
+
 /** Wins the fourth stop's last puzzle through the page's own controls. Returns every address asked for. */
 async function finishStop(host: string, check: (page: Page) => Promise<void>): Promise<string[]> {
-  const browser = await chromium.launch({ args: [
-    '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist',
-    `--host-resolver-rules=MAP ${GAME} ${SITE}, MAP ${PREPROD} ${SITE}, MAP * ~NOTFOUND, EXCLUDE ${SITE}`,
-  ] });
+  const browser = await launch();
   try {
     // The host's proxy sets this header; without it .htaccess sends the browser to HTTPS.
     const page = await browser.newPage({ viewport: PHONE, hasTouch: true, isMobile: true, locale: 'en-GB', extraHTTPHeaders: { 'X-Forwarded-Proto': 'https' } });
@@ -59,7 +61,7 @@ test('a player on the production name never gets the preview, even by asking', a
     await expect(page.locator('#break-setting')).toHaveCount(0);
     expect(await page.evaluate(() => Object.keys(localStorage).filter(key => key.includes('breaks')))).toEqual([]);
   });
-  expect(asked.filter(url => /\/breaks-/.test(url))).toEqual([]);
+  expect(asked.filter(url => /\/(breaks|trials)-/.test(url))).toEqual([]);
 });
 
 test('a tester on the preprod name gets the question, and pretend windows only', async () => {
@@ -70,3 +72,21 @@ test('a tester on the preprod name gets the question, and pretend windows only',
   });
   expect(asked.filter(url => /\/breaks-.*\.js/.test(url))).toHaveLength(1);
 });
+
+/** docs/switch-machine.md: the puzzles on trial, asked for by their address with an empty save. */
+for (const [host, screen, files] of [[GAME, 'map', 0], [PREPROD, 'game', 1]] as const) {
+  test(`${host} ${files ? 'opens a puzzle on trial' : 'knows no puzzle on trial'}`, async () => {
+    const browser = await launch();
+    try {
+      const page = await browser.newPage({ viewport: PHONE, hasTouch: true, isMobile: true, extraHTTPHeaders: { 'X-Forwarded-Proto': 'https' } });
+      const asked: string[] = [];
+      page.on('request', request => asked.push(request.url()));
+      await page.goto(`http://${host}/?workshop=switch-2`);
+      await expect(page.locator('#boot')).toBeHidden({ timeout: 120_000 });
+      await expect(page.locator('body')).toHaveAttribute('data-screen', screen);
+      if (files) await expect(page.locator('#level-name')).toHaveText('2 · Switch Machine');
+      else { await page.locator('#world-workshop').tap({ timeout: 120_000 }); await expect(page.locator('.wv-experiments')).toBeVisible(); await expect(page.locator('.trials')).toHaveCount(0); }
+      expect(asked.filter(url => /\/trials-.*\.js/.test(url))).toHaveLength(files);
+    } finally { await browser.close(); }
+  });
+}

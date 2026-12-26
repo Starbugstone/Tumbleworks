@@ -474,7 +474,7 @@ const journeys: Record<string, (browser: Browser) => Promise<void>> = {
     await page.locator('#world-workshop').tap();
     check((await state(page)).screen === 'workshop', 'the map footer opens Workshop');
     const chooser = page.getByRole('navigation', { name: 'Workshop puzzles', exact: true });
-    check(await chooser.locator('.wv-experiment').count() === WORKSHOP_LEVELS.length, 'the chooser lists every exported Workshop puzzle');
+    check(await chooser.locator('.wv-experiment[data-workshop]').count() === WORKSHOP_LEVELS.length, 'the chooser lists every exported Workshop puzzle');
     await evidence(page, 'workshop-chooser');
     await chooser.locator(`[data-workshop="${level.id}"]`).tap();
     await touchReady(page);

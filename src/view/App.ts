@@ -5,7 +5,7 @@ import { demoEntry, demoFilmChapter, readDemoRoute, returnToDemoMenu } from '../
 import { sfx } from '../audio';
 import { CAMPAIGN, TRY_LEVEL } from '../campaign';
 import { canEnterProject, workshopProject } from '../world/workshop-projects';
-import type { Feedback, GameLevel, GameRuntime, GameServices, ScreenPoint } from '../engine/contracts';
+import type { Feedback, GameLevel, GameRuntime, GameServices, ScreenPoint, Trials } from '../engine/contracts';
 import { FIXED_SECONDS, physics } from '../engine/physics';
 import { frameDue } from '../engine/pacing';
 import { replayLog, type ReplayLog } from '../engine/replay';
@@ -124,6 +124,8 @@ export class App {
   /** A window of the break covers the game: no input, sound or drawing under it. */
   private covered = false;
 
+  private readonly workshopLevels: readonly GameLevel[];
+
   private get levels(): readonly GameLevel[] { return this.source === 'workshop' ? this.workshopLevels : CAMPAIGN; }
   private worldProgress(): WorldProgress {
     // Only the explicitly appended development trial is outside the registered triples.
@@ -133,7 +135,8 @@ export class App {
     return worldProgress(extraTrial ? CAMPAIGN.slice(0, -1) : CAMPAIGN, completed);
   }
 
-  constructor(canvas: HTMLCanvasElement, private readonly workshopLevels: readonly GameLevel[] = []) {
+  constructor(canvas: HTMLCanvasElement, projects: readonly GameLevel[] = [], private readonly trials?: Trials) {
+    this.workshopLevels = [...projects, ...trials?.levels ?? []];
     this.stage = new Stage(canvas);
     this.services = { stage: this.stage, physics };
     this.pointer = new BoardPointer(canvas, {
@@ -312,16 +315,16 @@ export class App {
     }
   }
 
-  static async start(canvas: HTMLCanvasElement, workshopLevels: readonly GameLevel[] = []): Promise<App> {
+  static async start(canvas: HTMLCanvasElement, projects: readonly GameLevel[] = [], trials?: Trials): Promise<App> {
     await physics.init();
-    const app = new App(canvas, workshopLevels);
+    const app = new App(canvas, projects, trials);
     void app.loadBreaks();
     const saved = currentLevel();
     const tried = CAMPAIGN.findIndex((level) => level.id === (demoEntry ?? TRY_LEVEL));
     const selected = CAMPAIGN.findIndex((level) => level.id === saved && !isCompleted(level.id));
     const open = CAMPAIGN.findIndex((level) => !isCompleted(level.id));
     const workshopId = new URLSearchParams(location.search).get('workshop');
-    const workshop = workshopLevels.findIndex(level => level.id === workshopId);
+    const workshop = app.workshopLevels.findIndex(level => level.id === workshopId);
     initializeValley(app.worldProgress().chapters);
     app.loadBoard(tried >= 0 ? tried : selected >= 0 ? selected : Math.max(0, open));
     if (demoEntry) document.body.classList.add('demo');
@@ -330,7 +333,7 @@ export class App {
       app.showMap(demoFilmChapter);
       app.world.playFilm(demoFilmChapter);
     } else if (workshop >= 0) {
-      if (canEnterProject(workshopId!, app.worldProgress(), new Set(completedLevels()))) app.loadBoard(workshop, 'workshop');
+      if (app.mayEnter(workshopId!)) app.loadBoard(workshop, 'workshop');
       else app.showWorkshop(workshopId!);
     }
     else if (tried < 0) app.showMap(undefined, false, true);
@@ -387,11 +390,22 @@ export class App {
     }
   }
 
+  private mayEnter(id: string): boolean { return this.trial(id) >= 0 || canEnterProject(id, this.worldProgress(), new Set(completedLevels())); }
+  /** A level's place among the puzzles on trial, or -1. */
+  private trial(id: string): number { return this.trials?.levels.findIndex((level) => level.id === id) ?? -1; }
+  /** The number a player reads: a puzzle on trial counts from the first of its own. */
+  private numberOf(level: GameLevel, index: number): number { return (this.trial(level.id) + 1) || index + 1; }
+  /** The puzzle on trial after this one, as a Workshop index. */
+  private nextTrial(): number | null {
+    const next = this.source === 'workshop' ? this.boardIndex + 1 : -1, level = this.levels[this.boardIndex];
+    return level && this.trial(level.id) >= 0 && next < this.levels.length ? next : null;
+  }
+
   private loadBoard(index: number, source = this.source): void {
     this.pointer.cancel();
     const level = (source === 'workshop' ? this.workshopLevels : CAMPAIGN)[index];
     if (!level) throw new Error(`No campaign level ${index}`);
-    if (source === 'workshop' && !canEnterProject(level.id, this.worldProgress(), new Set(completedLevels()))) { this.showWorkshop(level.id); return; }
+    if (source === 'workshop' && !this.mayEnter(level.id)) { this.showWorkshop(level.id); return; }
     this.breaks?.leave();
     sfx.cancel();
     window.clearTimeout(this.winTimer);
@@ -415,7 +429,7 @@ export class App {
     this.runtime = level.create(this.services);
     this.runtime.pace?.(this.speed);
     this.helped = false;
-    this.attempt = new Attempt(this.runtime.game.actions, targetFor(level.id), this.runtime.moves !== undefined);
+    this.attempt = new Attempt(this.runtime.game.actions, level.target ?? targetFor(level.id), this.runtime.moves !== undefined);
     this.combo = new Combo(this.runtime.comboWindow);
     this.ticks = 0;
     this.comboSeen = -Infinity;
@@ -519,7 +533,8 @@ export class App {
 
   private showWorkshop(focusId?: string): void {
     this.workshopRoute(null);
-    this.leaveBoard(); this.world.workshop(this.workshopLevels, this.worldProgress(), focusId);
+    this.leaveBoard();
+    this.world.workshop(this.workshopLevels, this.worldProgress(), focusId, this.trials?.cards((id) => this.loadBoard(this.workshopLevels.findIndex((level) => level.id === id), 'workshop')));
     element('level-name').textContent = t('Levels', 'Niveaux');
     this.world.reveal();
   }
@@ -783,7 +798,7 @@ export class App {
   private continue(): void {
     ignoreSecondTap(element('win-next'));
     if (demoEntry) returnToDemoMenu();
-    else if (this.source === 'workshop') this.showWorkshop();
+    else if (this.source === 'workshop') { const next = this.nextTrial(); if (next === null) this.showWorkshop(); else this.loadBoard(next, 'workshop'); }
     else {
       const next = this.nextRoundLevel();
       if (next !== null) { this.loadBoard(next); return; }
@@ -899,7 +914,7 @@ export class App {
     }));
     const level = this.levels[this.boardIndex];
     if (!level) return;
-    element('level-name').textContent = `${this.boardIndex + 1} · ${level.name}`;
+    element('level-name').textContent = `${this.numberOf(level, this.boardIndex)} · ${level.name}`;
     element('level-title').textContent = `${level.title} · ${difficultyName(level.difficulty)}`;
     element('level-help').textContent = level.instructions;
     element('instruction').textContent = this.runtime.guide?.().prompt ?? t('Follow the hand', 'Suivez la main');
@@ -937,8 +952,8 @@ export class App {
       place: project ? island : stop ? t(`${island} · Stop ${stop.local + 1}`, `${island} · Étape ${stop.local + 1}`) : level.title,
       pips: stop?.levels.map((entry) => ({ kind: entry.kind, done: isCompleted(entry.id), fresh: this.winFresh && entry.id === level.id })) ?? [],
       build,
-      action: demoEntry ? t('Back to demos', 'Retour aux démos') : this.source === 'workshop' ? t('Back to workshop', 'Retour à l’atelier')
-        : build ? t('Build', 'Construire') : this.nextRoundLevel() === null ? t('Back to village', 'Retour au village') : t('Play next', 'Niveau suivant'),
+      action: demoEntry ? t('Back to demos', 'Retour aux démos') : this.source === 'workshop' && this.nextTrial() === null ? t('Back to workshop', 'Retour à l’atelier')
+        : build ? t('Build', 'Construire') : this.source === 'campaign' && this.nextRoundLevel() === null ? t('Back to village', 'Retour au village') : t('Play next', 'Niveau suivant'),
     });
   }
 
@@ -1023,7 +1038,7 @@ export class App {
     const menuSource = this.screen === 'game' ? this.source : 'campaign';
     const level = (menuSource === 'campaign' ? CAMPAIGN : this.workshopLevels)[index]!;
     const chip = document.createElement('button');
-    const active = this.screen === 'game' && index === this.boardIndex;
+    const active = this.screen === 'game' && index === this.boardIndex, shown = this.numberOf(level, index);
     const completed = isCompleted(level.id);
     chip.className = 'chip';
     chip.dataset['level'] = String(index);
@@ -1038,9 +1053,9 @@ export class App {
     number.className = gold ? 'level-gold' : 'level-number';
     number.setAttribute('aria-hidden', 'true');
     if (gold) for (let marble = 1; marble <= 3; marble++) number.append(Object.assign(document.createElement('i'), { className: marble <= gold ? 'on' : '' }));
-    else number.textContent = String(index + 1);
+    else number.textContent = String(shown);
     chip.append(levelIcon(level.kind), name, number);
-    chip.setAttribute('aria-label', t(`Level ${index + 1}: ${level.name}${gold ? `, completed, ${goldLabel(gold)}` : ''}`, `Niveau ${index + 1} : ${level.name}${gold ? `, terminé, ${goldLabel(gold)}` : ''}`));
+    chip.setAttribute('aria-label', t(`Level ${shown}: ${level.name}${gold ? `, completed, ${goldLabel(gold)}` : ''}`, `Niveau ${shown} : ${level.name}${gold ? `, terminé, ${goldLabel(gold)}` : ''}`));
     chip.setAttribute('aria-current', active ? 'step' : 'false');
     chip.setAttribute('aria-disabled', String(locked));
     chip.addEventListener('click', () => {

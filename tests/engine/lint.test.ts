@@ -23,6 +23,7 @@ describe('the determinism lint', () => {
     ['src/sim/bad.ts', 'export const at = Date.now();'],
     ['src/loop/bad.ts', 'export const at = performance.now();'],
     ['src/puzzles/bad.ts', 'export const at = new Date();'],
+    ['src/switch/bad.ts', 'export const at = Math.random();'],
     ['src/loop/drawn.ts', "import * as THREE from 'three';\nexport const v = new THREE.Vector3();"],
     ['src/machine/page.ts', 'export const canvas = document.body;'],
     ['src/machine/trig.ts', 'export const turn = Math.cos(1);'],

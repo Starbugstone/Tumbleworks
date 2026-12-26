@@ -25,6 +25,15 @@ export interface GameLevel {
   readonly difficulty: Difficulty;
   readonly instructions: string;
   readonly create: (services: GameServices) => GameRuntime;
+  /** What the third gold marble asks for, where the campaign's list does not say. */
+  readonly target?: number;
+}
+
+/** Puzzles on trial, for testers only: they open without a village and lead to one another, then back to the Workshop. */
+export interface Trials {
+  readonly levels: readonly GameLevel[];
+  /** Their part of the Workshop screen. */
+  cards(play: (id: string) => void): HTMLElement;
 }
 
 /** No gameplay-specific state or branch belongs in the campaign controller. */

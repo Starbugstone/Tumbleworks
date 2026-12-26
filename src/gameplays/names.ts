@@ -3,4 +3,5 @@ export const GAME_NAMES = {
   conveyor: 'Funnel Sort',
   loop: 'Loop Sort',
   tube: 'Tube Sort',
+  switch: 'Switch Machine',
 } as const;

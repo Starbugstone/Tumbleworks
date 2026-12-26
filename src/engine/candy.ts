@@ -25,7 +25,11 @@ const WORLD = /* glsl */`
 
 const SHADE = /* glsl */`
   float candyFacing = normalize(vCandyUp).y;
-  diffuseColor.rgb *= mix(0.72, 1.0, smoothstep(0.26, 0.41, candyFacing));
+  float candyTop = candyFacing;
+  #ifdef CANDY_STANDING
+    candyTop = max(candyTop, normalize(vCandyUp).z);
+  #endif
+  diffuseColor.rgb *= mix(0.72, 1.0, smoothstep(0.26, 0.41, candyTop));
   #ifdef CANDY_GROUND
     vec2 candyUv = (vCandyAt.xz - uCandyArea.xy) * uCandyArea.zw;
     float candyInside = step(0.0, candyUv.x) * step(candyUv.x, 1.0) * step(0.0, candyUv.y) * step(candyUv.y, 1.0);
@@ -88,6 +92,12 @@ export function candy<T extends THREE.MeshStandardMaterial>(material: T, ground 
       .replace('void main() {', `${STUDIO_LIGHT}\nvoid main() {`).replace(LIT, GROUND_LIGHT);
   };
   material.customProgramCacheKey = () => (ground ? 'candy-ground' : 'candy');
+  return material;
+}
+
+/** For a toy that stands up and faces the player: its front keeps the full colour that a lying toy's top has. */
+export function standing<T extends THREE.MeshStandardMaterial>(material: T): T {
+  material.defines = { ...material.defines, CANDY_STANDING: '' };
   return material;
 }
 
