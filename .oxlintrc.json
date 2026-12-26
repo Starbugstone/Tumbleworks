@@ -16,6 +16,7 @@
         "src/machine/**",
         "src/loop/**",
         "src/puzzles/**",
+        "src/switch/**",
         "src/engine/belt-path.ts",
         "src/engine/physics.ts"
       ],
