@@ -9,6 +9,8 @@ import type { Color } from '../../src/sim/types';
 export interface Node { readonly rack: TubeState; readonly machine: MachineRules; readonly actions: RelayAction[]; readonly next: number[]; readonly won: boolean; readonly jammed: boolean }
 export interface Graph {
   readonly nodes: Node[];
+  /** The node for a rack and a machine at rest. Racks that differ only in the order of their tubes share one. */
+  find(rack: TubeState, machine: MachineRules): number;
   /** Steps to a win, and to a rack that is empty whatever the machine does. -1 where there is no way. */
   readonly win: Int32Array;
   readonly sorted: Int32Array;
@@ -49,7 +51,7 @@ export function explore(def: RelayDef): Graph {
     return far;
   };
   // The rack alone: whether its tubes can still be sorted has nothing to do with the machine, so a jam does not stop this count.
-  return { nodes, win: to((node) => node.won, () => true), sorted: rackDistance(def, nodes) };
+  return { nodes, find: (rack, machine) => ids.get(`${tubeKey(board, rack)}|${funnelStateKey(machine)}`)!, win: to((node) => node.won, () => true), sorted: rackDistance(def, nodes) };
 }
 
 /** Tube Sort by itself: the moves and tips until the rack is empty, with a machine that takes everything. */
