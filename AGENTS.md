@@ -138,6 +138,7 @@ docker compose exec -T dev npm run lint                       # determinism rule
 docker compose exec -T dev npm test
 docker compose exec -T dev npm run build
 docker compose --profile e2e run --rm e2e npx playwright test
+gh workflow run ci.yml --ref <branch>                         # the whole campaign by touch and every browser spec, on GitHub in parallel; screenshots as artifacts
 docker compose --profile e2e run --rm e2e npx playwright test tests/e2e/performance.spec.ts --no-deps   # busiest levels at 4x CPU slowdown, alone; the full run plays them last
 docker compose exec -T dev npx tsx scripts/replay.ts <log.json>   # plays a game copied from the level picker and checks it reproduces
 bash scripts/check-models.sh                                  # TLC in Docker: every model holds and every deliberate break is caught

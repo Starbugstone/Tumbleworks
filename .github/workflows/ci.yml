@@ -130,3 +130,40 @@ jobs:
           bash tests/o2switch/install-preprod-test.sh
       - name: Build like the host, serve with Apache, play in a browser
         run: bash tests/o2switch/site-test.sh
+
+  # Hours of play on one machine, so it runs only when asked: gh workflow run ci.yml --ref <branch>
+  playthrough:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [campaign, screens]
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Allow the game containers to write their bind mount
+        run: sudo chown -R 1000:1000 "$GITHUB_WORKSPACE"
+      - name: Start the game
+        run: docker compose up -d --build dev
+      - name: Wait for the game to answer
+        run: timeout 180 sh -c 'until curl -fsS -o /dev/null http://localhost:5180/; do sleep 2; done'
+      - name: Play every campaign level by touch
+        if: matrix.suite == 'campaign'
+        run: docker compose --profile e2e run --rm e2e npx playwright test tests/e2e/journey.spec.ts --grep "complete and record" --project game --workers=2 --fully-parallel --shard=${{ matrix.part }}/10
+      - name: Run every other browser check
+        if: matrix.suite == 'screens'
+        # The viewport sweep loads all levels twice in one test and outlasts a job.
+        run: docker compose --profile e2e run --rm e2e npx playwright test --grep-invert "complete and record|keep targets and controls inside" --project game --workers=1 --fully-parallel --shard=${{ matrix.part }}/10
+      - name: Keep the pictures
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ${{ matrix.suite }}-${{ matrix.part }}
+          path: |
+            output/current/**/*.png
+            output/current/**/error-context.md
+          retention-days: 7
