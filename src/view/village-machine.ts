@@ -315,7 +315,7 @@ export class VillageMachine {
   }
   dispose(): void {
     if (this.disposed) return; this.disposed = true; this.staticProof?.dispose(); this.staticConstruction?.dispose(); this.pending?.return(); this.pending = undefined;
-    this.axle?.dispose();
+    this.axle?.dispose(); this.avalanche?.dispose();
     this.geometries.forEach(g => g.dispose()); this.geometries.clear(); this.root.removeFromParent();
   }
   private mesh(parent: THREE.Group, geometry: THREE.BufferGeometry, color: number): THREE.Mesh {
