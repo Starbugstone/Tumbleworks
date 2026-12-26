@@ -49,6 +49,7 @@ general animation language or a random terrain generator.
 | High Glassworks | An amphitheatre open toward the camera, chimneys behind the tiers | Opposed ramps, tilting marver, ribbed cooling gallery, the vertical loop, gathering bowl and a ladle launch into the cooling rack | Steel channel on lattice supports |
 | Saltmere Pans | A low grid of evaporation pans with a diagonal dike, salt heaps and a timber windpump | A brine lift raises the marble onto the dike. It rolls through the sluice and crosses the weighbridge into the salt yard. | Flared timber launder on square piers |
 | Potters’ Reach | Two clay knolls around a drying court with blue-roofed workshops and low beehive kilns | The slip bowl feeds an underpass and a potter’s wheel. A hoist lifts the marble onto the return viaduct above its earlier path, then it strikes a chime and joins the glazed ware. | Cream stoneware channel with a glazed rim and a girder across the saddle |
+| Starwatch Terrace | A low ten-sided terrace round a dark reflecting pool, with observatory domes along its outer edge. Each stop adds one ivory point to the star in the water. | The marble leaves the north gantry and follows the whole rim. A brass pointer swings it inward without slowing it, and it rolls down the tongue to rest as the star’s centre. | Slate instrument rail with brass edges on squat stone piers |
 
 Ten construction stops may build supports and parts of one signature assembly.
 Each step still adds a visible mass of roughly 1.5 world units at map scale.

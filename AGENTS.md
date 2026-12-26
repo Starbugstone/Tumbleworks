@@ -40,7 +40,8 @@ player nauseous. The owner found the first films heavy and slow for a marble run
 keep the brisk pacing constants at the top of `src/world/village-cinematic.ts`. Preserve still-camera reduced-motion playback. The marble
 never stops at a seesaw, a swinging bar, the clock gate or a short sliding carriage: it crosses them at
 cruise while the part moves under or ahead of it. Only lift-class carries (lift, wheel, cable car, and
-for now the turntable and swing bridges) may catch, carry and release it. A film ends in its own
+for now the turntable and swing bridges) may catch, carry and release it. A turntable whose
+deck rides an arm, like Starwatch Terrace’s pointer, carries the marble at cruise instead. A film ends in its own
 village; the owner took the old closing glimpse of the preceding village for another level. The
 `tumbleworks-film-camera` skill records the direction and verification workflow.
 

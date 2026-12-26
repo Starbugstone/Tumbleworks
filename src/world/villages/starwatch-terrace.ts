@@ -66,8 +66,8 @@ const terrain: VillageTerrainSpec = {
   size: [34, 34], cells: [64, 64], base: STAR.terrace, water: -.82, skirtDepth: 2.4, beachWidth: .9, outline,
   smoothLandNormals: true, rockContour: true,
   features: [
-    { kind: 'cut', polygon: decagon(STAR.centre, STAR.pool + .24), depth: STAR.water },
-    { kind: 'paint', polygon: decagon(STAR.centre, STAR.pool + .24), color: 0x2f4058 },
+    { kind: 'cut', polygon: decagon(STAR.centre, STAR.pool + .34), depth: STAR.water },
+    { kind: 'paint', polygon: decagon(STAR.centre, STAR.pool + .34), color: 0x2f4058 },
   ],
   palette: { grass: 0x6d8b72, grassAlt: 0x86a17c, shore: 0xcfc4a8, rock: 0x8d8f97, cliff: 0x6d717d, water: 0x3f6d86 },
 };

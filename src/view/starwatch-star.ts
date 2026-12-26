@@ -63,7 +63,7 @@ export function starPointGeometry(stop: number): BufferGeometry {
 
 /** The permanent dial: a mitred coping round the pool, its brass degree marks and the empty hub. */
 export function starwatchDial(): BufferGeometry {
-  const g = new Solids(), inner = decagon(STAR.centre, STAR.pool - .30), outer = decagon(STAR.centre, STAR.pool + .84);
+  const g = new Solids(), inner = decagon(STAR.centre, STAR.pool - .30), outer = decagon(STAR.centre, STAR.pool + .94);
   const top = STAR.terrace + .17, water = STAR.water - .1, foot = STAR.terrace - .3;
   const mix = (a: readonly [number, number], b: readonly [number, number], t: number, y: number): Point => [a[0] + (b[0] - a[0]) * t, y, a[1] + (b[1] - a[1]) * t];
   for (let side = 0; side < 10; side++) {
