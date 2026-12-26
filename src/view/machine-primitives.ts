@@ -77,6 +77,11 @@ export function mechanismPorts(mechanism: VillageMechanism, anchor: VillageVec3)
   };
   return { entry: port(0, edges[0]), exit: port(1, edges[1]) };
 }
+/** A carriage, bucket or lift hangs from a counterweight, except on the last island, whose carriage runs on a bed beneath it. */
+export function hasCounterweight(chapter: number, { kind }: VillageMechanism): boolean {
+  return kind === 'wheelbucket' || kind === 'suspended' || kind === 'translating' && chapter !== 9;
+}
+
 export function hasVillageCarrier(mechanism: VillageMechanism): boolean {
   return !isVillageTrack(mechanism) && mechanism.kind !== 'escapement' && mechanism.kind !== 'striker' && mechanism.kind !== 'receiver';
 }

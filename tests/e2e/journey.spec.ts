@@ -195,6 +195,8 @@ test.describe('the whole campaign completes through real touch input', () => {
         expect((await state(page)).levelIndex).toBe(index);
         // A level may start with trucks loading from the ring or marbles settling: let it come to rest before the first tap.
         await settle(page);
+        // The board before still fades out over this one.
+        await expect(page.locator('#journey-transition')).toBeHidden();
         await page.screenshot({ path: `output/current/campaign-level${index + 1}.png` });
         await solve(page, index);
         const levelId = CAMPAIGN[index]!.id;
@@ -207,7 +209,11 @@ test.describe('the whole campaign completes through real touch input', () => {
           await page.getByRole('button', { name: 'Build', exact: true }).click();
           await expect.poll(async () => (await state(page)).screen).not.toBe('game');
           if ((await state(page)).screen === 'film') await page.locator('#film-skip').click();
-          if (index + 1 < last) await enterNextStop(page);
+          if (index + 1 < last) {
+            // The map's Play stands where Build was, and ignores the second half of a double tap (src/view/second-tap.ts).
+            await page.clock.fastForward(450);
+            await enterNextStop(page);
+          }
         } else if (index + 1 < last) await page.getByRole('button', { name: 'Play next', exact: true }).click();
       }
       if (last === CAMPAIGN.length) await expect(page.locator('body')).toHaveAttribute('data-screen', 'map');

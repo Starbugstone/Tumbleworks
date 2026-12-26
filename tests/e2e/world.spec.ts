@@ -306,8 +306,10 @@ test('Play continues from an earlier location in English and French with Film se
   expect(await state(page)).toMatchObject({ screen: 'game', source: 'campaign', levelIndex: 31 });
 });
 
-test('a completed campaign makes its film the single primary action', async ({ page }) => {
-  await page.addInitScript(completed => localStorage.setItem('tumbleworks.progress.v1', JSON.stringify({ completed, muted: true })), CAMPAIGN.map(level => level.id));
+test('a completed campaign with every gold marble makes its film the single primary action', async ({ page }) => {
+  await page.addInitScript(completed => localStorage.setItem('tumbleworks.progress.v1', JSON.stringify({
+    completed, muted: true, best: Object.fromEntries(completed.map(id => [id, 3])), poured: 3 * completed.length, looked: 3 * completed.length,
+  })), CAMPAIGN.map(level => level.id));
   await page.goto('/'); await ready(page);
   await expect(page.locator('.wv-play')).toHaveCount(0);
   await expect(page.locator('.wv-primary .wv-film-button')).toHaveCount(1);

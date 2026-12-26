@@ -21,6 +21,10 @@ const named = (name: string): Object3D => {
   return found;
 };
 
+it('names only moving parts it really has', () => {
+  for (const { moverIds } of route.contacts) for (const id of moverIds) expect(() => named(id)).not.toThrow();
+});
+
 it('adds exactly one star point for each stop built, and none before the first', () => {
   try {
     for (const built of [0, 1, 2, 5, 9, 10]) {
