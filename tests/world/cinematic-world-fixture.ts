@@ -6,7 +6,7 @@ import type { Stage } from "../../src/engine/stage";
 import * as progress from "../../src/progress";
 import { VillageMachine } from "../../src/view/village-machine";
 import { WorldScene } from "../../src/view/world-scene";
-import { worldProgress } from "../../src/world/progression";
+import { builtChapter } from "./built-chapter";
 import { WORKSHOP_PROJECTS } from "../../src/world/workshop-projects";
 
 /** Native route and envelopes from the normal construction, before unrelated coastal dressing. */
@@ -80,10 +80,7 @@ export function cinematicWorld(chapter: number, unbatched = false) {
   let world: WorldScene;
   try {
     world = new WorldScene(stage, chapter, { motion: "cinematic" });
-    world.update(
-      worldProgress(CAMPAIGN, new Set(ids)).chapters[chapter]!,
-      false,
-    );
+    world.update(builtChapter(chapter), false);
   } finally {
     complete.mockRestore();
     batching?.mockRestore();

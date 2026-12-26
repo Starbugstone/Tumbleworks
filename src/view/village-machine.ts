@@ -20,6 +20,7 @@ import { PierHammer, pierBellShell, pierHammerGeometry, hammerAngle } from './pi
 import { carriageGuideParts } from './carriage-guide-parts';
 import { postBraceGeometry, slotLegGeometry, captiveSlotCornerGeometry } from './retained-support';
 import * as THREE from 'three';
+import { northGantry, PIER, PIER_CAP, pointerHand, RAIL, releaseCatch, releaseMast, slideBed, slideShoes, starPointGeometry, starSocket } from './starwatch-star';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { counterweightGeometry, groundedGuideGeometry, sourceMountLayout } from './counterweight';
 import {cinematicSource,type CinematicSource}from'./cinematic-source';
@@ -220,7 +221,7 @@ export class VillageMachine {
       const receiving = plan.stations.find(s => s.stop === link.to)!;
       const selected=plan.stations.find(s=>s.mechanism.kind==='wheelbucket'&&s.mechanism.axleCarry&&(link.to===s.stop&&link.from===s.stop+1||link.from===s.stop&&link.to===s.stop-1));
       const connectorGeometry=selected?this.requireAxle().splice(link,selected):villageChannelGeometry(link.points,plan.profile,{start:dockingTravel(station),end:dockingTravel(receiving)},link.refineFloor??false,undefined,this.staticConstruction!==undefined);
-      const connectorMesh=this.mesh(this.staticSolids[link.from]!,connectorGeometry,station.color);if(selected)this.requireAxle().spliced(link,connectorMesh,selected);connectorMesh.name=`village-track-connector-${link.from}-${link.to}`;
+      const connectorMesh=this.mesh(this.staticSolids[link.from]!,connectorGeometry,plan.chapter===9?RAIL:station.color);if(selected)this.requireAxle().spliced(link,connectorMesh,selected);connectorMesh.name=`village-track-connector-${link.from}-${link.to}`;
       this.staticConstruction?.track({kind:'connector',connector:link},connectorMesh);
       if (link.span) this.mesh(this.staticSolids[link.from]!, villageSpanGeometry(link.points, plan.profile), 0x657578).name = `village-span-${link.from}-${link.to}`;
       if (link.span && (!link.supports || link.supports.length < 2)) throw new Error('Structural connector span requires two authored bank supports');
@@ -236,6 +237,8 @@ export class VillageMachine {
     }
     if(this.staticConstruction)yield* this.staticConstruction.buildSeats((post,geometry)=>{const parent=post.mesh.parent;if(!(parent instanceof THREE.Group))throw Error('Actual seat home missing');const mesh=this.mesh(parent,geometry,0x657578);mesh.name=`village-seat-${post.id}`;return mesh;});
     for (const box of this.stationBounds.values()) this.wholeBounds.union(box);
+    // Each stop of the last island lays its own point of the star. The film frames the working part, not the dial.
+    if (plan.chapter === 9) for (const [stop, fixed] of this.staticSolids.entries()) this.painted(fixed, starPointGeometry(stop)).name = `star-point-${stop}`;
     for (const fixed of this.staticSolids) this.wholeBounds.union(new THREE.Box3().setFromObject(fixed));
     for (const fixed of this.staticSolids) { this.merge(fixed); yield 'merge:'+fixed.name; }
     for (const mover of this.movers) { this.merge(mover.group); yield 'merge:'+mover.group.name; }
@@ -330,8 +333,17 @@ export class VillageMachine {
         for (const edge of rimVertices) glaze.toArray(values, (ring + edge) * 3);
       }
     }
+    if (this.plan.chapter === 9 && geometry.userData.girderRingVertices) {
+      const rim = new THREE.Color(color === RAIL ? 0xd8a441 : 0xf6dc9a), rimVertices = [0,3,4,7];
+      for (let ring = 0; ring < geometry.userData.girderRingVertices; ring += 8) for (const edge of rimVertices) rim.toArray(values, (ring + edge) * 3);
+    }
     geometry.setAttribute('color', new THREE.BufferAttribute(values, 3)); this.geometries.add(geometry);
     const mesh = new THREE.Mesh(geometry, this.material); mesh.name = `${parent.name}-${geometry.type}-${parent.children.length}`; parent.add(mesh); return mesh;
+  }
+  /** A piece that already carries its own colours. */
+  private painted(parent: THREE.Group, geometry: THREE.BufferGeometry): THREE.Mesh {
+    this.geometries.add(geometry);
+    const mesh = new THREE.Mesh(geometry, this.material); parent.add(mesh); return mesh;
   }
   private box(parent: THREE.Group, position: readonly [number, number, number], size: readonly [number, number, number], color: number): void {
     this.mesh(parent, new THREE.BoxGeometry(...size).translate(...position), color);
@@ -391,6 +403,14 @@ export class VillageMachine {
         this.box(fixed, [position[0], y, position[2] - 0.6], [0.09, height, 0.09], 0xb5925a);
         this.box(fixed, [position[0], top + 0.025, position[2] - 0.2], [0.12, 0.1, 0.9], 0xb5925a); break;
       case 'girder':
+        if (this.plan.chapter === 9) {
+          // Squat stone piers carry the instrument rail round the terrace.
+          const shaft = new THREE.CylinderGeometry(.20, .31, height - .1, 4).rotateY(Math.PI / 4).translate(position[0], y - .05, position[2]);
+          this.mesh(fixed, shaft, PIER);
+          this.box(fixed, [position[0], top - .05, position[2]], [.36, .10, .68], PIER_CAP);
+          this.box(fixed, [position[0], ground + .02, position[2]], [.52, .24, .52], PIER_CAP);
+          break;
+        }
         if (frame || !station.span || isVillageTrack(station.mechanism)) {
           for (const side of [-1, 1]) this.box(fixed,
             [position[0], y - Math.min(0.06, (height - 0.01) / 2), position[2] + side * 0.3],
@@ -581,6 +601,12 @@ export class VillageMachine {
         matrix.setPosition(...station.entry.position); matrix.decompose(pin.position, pin.quaternion, pin.scale);
         this.groups[station.stop]!.add(pin); this.movers.push({ group: pin, station, auxiliary: 'gate' });
         this.box(pin, [.34, .15, 0], [.08, .5, .12], 0xb5925a);
+        if (this.plan.chapter === 9) {
+          const [x, , z] = station.entry.position;
+          this.painted(fixed, northGantry(z, this.groundHeightAt(x, z - 1.25) ?? 0)).name = 'north-gantry';
+          this.painted(fixed, releaseMast(station.entry.position, this.groundHeightAt(x, z - .6) ?? 0)).name = 'release-mast';
+          this.painted(pin, releaseCatch()).name = 'release-catch';
+        }
       }
       if (station.span) this.mesh(fixed, villageSpanGeometry(mechanism.points, this.plan.profile), 0x657578).name = `village-span-${station.stop}`;
       if (station.span === 'girder' && this.plan.profile === 'stoneware') {
@@ -599,7 +625,9 @@ export class VillageMachine {
       mechanismMatrix(mechanism, station.anchor, 0, group.matrix);
       group.matrixWorldNeedsUpdate = true; fixed.add(group);
     }
-    if (station.retention || mechanism.kind === 'wheelbucket' || mechanism.kind === 'translating' || mechanism.kind === 'suspended') {
+    // The last island's carriage runs on a bed beneath it instead of hanging from a gallows.
+    const bed = this.plan.chapter === 9 && mechanism.kind === 'translating' ? mechanism.travel : undefined;
+    if (!bed && (station.retention || mechanism.kind === 'wheelbucket' || mechanism.kind === 'translating' || mechanism.kind === 'suspended')) {
       const cinematic=this.route.mode==='cinematic';
       const source:CinematicSource = cinematic?cinematicSource(station,this.driveDistance(station),this.groundHeightAt,VILLAGE_SHAPES[this.plan.chapter]?.[station.stop]?.sourceX):sourceMountLayout(station, this.driveDistance(station), this.groundHeightAt);
       const weight = new THREE.Group(); weight.name = `village-${station.stop}-weight`;
@@ -686,6 +714,7 @@ export class VillageMachine {
         contact[0] + (vertices.getX(i) < 0 ? 1.15 : 1.25),
         vertices.getY(i) + contact[1] - 0.12, vertices.getZ(i) + contact[2]);
       this.mesh(group, wall, station.color);
+      if (this.plan.chapter === 9) this.painted(group, starSocket()).name = 'star-socket';
       if (this.plan.profile === 'stoneware') {
         // The finishing marble takes the open place beside the glazed ware on the drying bench.
         for (const x of [-.55,.89]) this.box(group,[x,-.46,-.44],[.13,.12,1.48],0x795f49);
@@ -714,6 +743,7 @@ export class VillageMachine {
         .translate(station.anchor[0] + p[0], station.anchor[1] + p[1], station.anchor[2] + p[2]), 0x657578);
       this.support(station,[station.anchor[0]+p[0],station.anchor[1]+p[1]+0.2,station.anchor[2]+p[2]],false,undefined,undefined,this.plan.profile,undefined,this.staticConstruction?{kind:'anchor',station,site:'pivot'}:undefined);
       }
+      if (mechanism.kind === 'turntable' && this.plan.chapter === 9) this.painted(group, pointerHand(p)).name = 'star-pointer';
       if (mechanism.kind === 'turntable' && this.plan.profile === 'stoneware') {
         // A hollow throwing wheel seats against the rotating crossbeam and clears the fixed spindle.
         const rim = [[.115,-.66],[.71,-.66],[.75,-.56],[.71,-.52],[.115,-.52],[.115,-.66]];
@@ -757,6 +787,10 @@ export class VillageMachine {
       this.mesh(fixed, new THREE.CylinderGeometry(0.09, 0.09, 0.5, 10).rotateX(Math.PI / 2)
         .translate(wheel.position.x, wheel.position.y, wheel.position.z - 0.25), 0x657578);
       this.support(station, [wheel.position.x, wheel.position.y - 0.09 + VILLAGE_RADIUS + villageFloorDepth(this.plan.profile), wheel.position.z - 0.5]);
+    } else if (bed) {
+      this.painted(group, slideShoes()).name = 'star-slide-shoes';
+      this.painted(fixed, slideBed(station.anchor, bed)).name = 'star-slide-bed';
+      for (const along of [-.35, bed[0] + .35]) this.support(station, [station.anchor[0] + along, station.anchor[1] - .85, station.anchor[2]], true);
     } else if ('travel' in mechanism && typeof mechanism.travel !== 'number') {
       // Rigid visible yoke and suspension travel with the same carrier matrix.
       const underside = this.plan.profile === 'twinrail'

@@ -372,15 +372,21 @@ export class VillageCinematic implements VillageRoute {
                 : local[0]),
           start = stop === 9 ? 0 : time,
           moving = hasVillageCarrier(m),
+          // A deck on the end of a long arm carries the marble along the arc the arm draws.
+          sweep =
+            m.kind === "turntable" && !m.dockingLift
+              ? Math.hypot(m.pivot[0], m.pivot[2]) * Math.abs(m.angle)
+              : 0,
           // A short carriage sliding along its own deck is a moving walkway, not a lift.
-          slide =
+          slide = sweep ||
+            (
             m.kind === "translating" &&
             m.travel[0] > 0 &&
             Math.abs(m.travel[1]) < 0.2 &&
             m.travel[2] === 0
               ? m.travel[0] * Math.cos(m.deckPitch ?? 0) +
                 m.travel[1] * Math.sin(m.deckPitch ?? 0)
-              : 0,
+              : 0),
           through =
             stop !== 9 &&
             stop !== 0 &&

@@ -284,6 +284,7 @@ export function villageChannelGeometry(points: readonly VillagePort[], style: Vi
   geometry.setIndex(indices);
   if (style === 'plank') geometry.userData.plankRingVertices = points.length * profile.length;
   if (style === 'stoneware') geometry.userData.stonewareRingVertices = points.length * profile.length;
+  if (style === 'girder') geometry.userData.girderRingVertices = points.length * profile.length;
   if (lip) {
     try { trimChannelLip(geometry, points, points.map(p => originalPoints.indexOf(p)), originalPoints.length, lip, refineFloor); }
     catch (error) { geometry.dispose(); throw error; }
