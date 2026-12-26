@@ -17,8 +17,8 @@ export const WALL = { half: 5.12, top: 7.84, bottom: -7.86, panel: 4.84 } as con
 export const FORK_AT: readonly Flat[] = [{ x: 0, y: 3.55 }, { x: -2.57, y: 0.8 }, { x: 2.57, y: 0.8 }, { x: 0, y: -1.95 }];
 /** A fork's beam: how far it tilts, its half length and the height of the face marbles roll on. */
 export const BEAM = { tilt: 0.35, half: 0.72, top: 0.14 } as const;
-export const HUB = { drop: 0.84, radius: 0.48 } as const;
-export const BUTTON_AT: Flat = { x: 0, y: 1.17 };
+export const HUB = { drop: 0.88, radius: 0.54 } as const;
+export const BUTTON_AT: Flat = { x: 0, y: 1.15 };
 
 const JAR_X: Readonly<Record<Jar, number>> = { a: -3.6, b: -1.3, c: 1.3, d: 3.6 };
 /** A jar's inside holds three across; every mouth is level, and a jar for fewer marbles stands on a taller foot. */

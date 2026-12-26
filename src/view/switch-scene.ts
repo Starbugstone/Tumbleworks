@@ -16,7 +16,7 @@ import { ArcadeYard } from './arcade';
 import { COLORS } from './art';
 import { carvedField } from './switch-field';
 import { BEAM, BUTTON_AT, cupAt, FLOOR, FORK_AT, HUB, JAR, jarFloor, jarX, MARBLE_Z, RADIUS, WALL, type Flat } from './switch-layout';
-import { beamGeometry, buttonFace, buttonParts, chockGeometry, cupGeometry, cupGlow, faceGeometry, faceMaterial, FACES, grooveFloor, hubGeometry, INK, jarGeometry, jarGlass, lacquer, LEAN, pinGeometry, printMaterial, ringGeometry, wallBody } from './switch-parts';
+import { beamGeometry, buttonFace, buttonParts, chockGeometry, cupGeometry, cupGlow, faceGeometry, faceMaterial, FACES, grooveFloor, hubGeometry, INK, jarGeometry, jarGlass, lacquer, LEAN, pinGeometry, printMaterial, ringGeometry, sky, wallBody } from './switch-parts';
 import { beamAngle, Rolling } from './switch-rolling';
 
 const VIEW = new THREE.Vector3(0, Math.sin(LEAN + 0.21), Math.cos(LEAN + 0.21)), LIGHT = new THREE.Vector3(-0.62, 0.95, 0.85);
@@ -85,16 +85,18 @@ export class SwitchScene {
   constructor(private readonly stage: Stage, private readonly machine: SwitchMachine) {
     const { board } = machine;
     this.scene = stage.createScene('arcade');
+    const above = sky();
+    this.scene.background = above;
     this.wall.rotation.x = -LEAN;
     this.scene.add(this.wall);
     this.sparks = new Sparks(this.scene, 1.5, 0.7);
     this.rolling = new Rolling(board, machine.plan);
     this.faces = FACES.map(faceGeometry);
-    this.spare.push(this.gold, this.slate, this.ivory, this.dark, ...this.faces);
+    this.spare.push(this.gold, this.slate, this.ivory, this.dark, above, ...this.faces);
 
     const field = carvedField(), body = wallBody(field);
     this.wall.add(body, grooveFloor(field));
-    this.yard = new ArcadeYard(this.scene, WALL.half + 0.35, -1.4, 3.6, -8.24);
+    this.yard = new ArcadeYard(this.scene, WALL.half + 0.35, -1.4, 3.2, -8.46);
     this.buildForks();
     const counts = new Map<Color, number>();
     for (const jar of board.delivery) counts.set(board.colors[jar], (counts.get(board.colors[jar]) ?? 0) + GROUP);
@@ -128,7 +130,7 @@ export class SwitchScene {
 
     this.wall.updateMatrixWorld(true);
     const corners = (z: number, half: number, low: number, high: number): Point3[] => [-half, half].flatMap((x) => [low, high].map((y) => this.world(x, y, z)));
-    this.framing = [...corners(0.3, WALL.half, WALL.bottom, WALL.top), ...corners(FLOOR - 0.45, WALL.half, WALL.bottom, WALL.top), ...corners(1.2, WALL.half + 0.1, WALL.bottom - 0.4, WALL.bottom)];
+    this.framing = [...corners(0.3, WALL.half, WALL.bottom, WALL.top), ...corners(FLOOR - 0.45, WALL.half, WALL.bottom, WALL.top), ...corners(1.2, WALL.half + 0.1, WALL.bottom - 0.6, WALL.bottom)];
     stage.lightFrom(this.scene, LIGHT);
     stage.fitShadows(this.scene, this.framing, 1.4);
     this.changed();

@@ -11,7 +11,7 @@ import { BEAM, FLOOR, FORK_AT, HUB, JAR, jarFloor, RADIUS, slotAt, WALL, type Fl
 
 /** How far the wall leans back, so marbles rest in their open grooves. */
 export const LEAN = 0.26;
-export const INK = { groove: 0x57426e, face: 0x7667a4, ivory: 0xfff0d2, slate: 0x7c7698, dark: 0x2a2140, well: 0x4b3b68 } as const;
+export const INK = { groove: 0x7a6694, face: 0x7667a4, ivory: 0xfff0d2, slate: 0x7c7698, dark: 0x2a2140, well: 0x66558a } as const;
 
 const path = (points: readonly Flat[]): THREE.Vector2[] => points.map(({ x, y }) => new THREE.Vector2(x, y));
 const inside = (point: Flat, loop: readonly Flat[]): boolean => {
@@ -53,17 +53,22 @@ const ring = (outer: THREE.Vector2[], inner: THREE.Vector2[]): THREE.Shape => { 
 export function wallBody(field: Field): THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial> {
   const { half, top, bottom, panel } = WALL;
   const edge = half - panel, face = rectangle(panel + 0.03, bottom + edge - 0.03, top - edge + 0.03, 0.36);
+  // Islands too small to show any face stay solid gold.
+  const edging = contours(field, 0.085).filter((loop) => Math.abs(THREE.ShapeUtils.area(loop.map(({ x, y }) => new THREE.Vector2(x, y)))) > 0.3);
   const parts = [
     sunk(tinted(pushed(shapes([face, ...contours(field, 0)]), FLOOR - 0.02, 0), INK.face), FLOOR, -0.05, 0.42),
     // Set back a hair from the groove's own wall and proud of the face: gold and lacquer never share a plane.
-    tinted(pushed(shapes([...contours(field, 0.016), ...contours(field, 0.085)]), -0.03, 0.05), ARCADE.gold),
+    tinted(pushed(shapes([...contours(field, 0.016), ...edging]), -0.03, 0.05), ARCADE.gold),
     tinted(pushed(ring(rectangle(half, bottom, top, 0.62), rectangle(panel, bottom + edge, top - edge, 0.34)), FLOOR - 0.45, 0.3, 0.09, 4), ARCADE.shell),
     tinted(pushed(ring(rectangle(panel + 0.02, bottom + edge - 0.02, top - edge + 0.02, 0.35), rectangle(panel - 0.07, bottom + edge + 0.07, top - edge - 0.07, 0.29)), -0.04, 0.14), ARCADE.trim),
     tinted(new THREE.BoxGeometry(half * 2 - 0.5, top - bottom - 0.5, 0.3).translate(0, (top + bottom) / 2, FLOOR - 0.35), ARCADE.edge),
     // The foot stands level on the table while the wall leans.
-    tinted(new RoundedBoxGeometry(half * 2 + 0.44, 1.02, 3.3, 4, 0.24).rotateX(LEAN).translate(0, bottom + 0.02, -0.35), ARCADE.shell),
-    tinted(new RoundedBoxGeometry(half * 2 + 0.62, 0.3, 3.48, 3, 0.1).rotateX(LEAN).translate(0, bottom - 0.42, -0.35), ARCADE.trim),
+    tinted(new RoundedBoxGeometry(half * 2 + 0.44, 1.02, 2.3, 4, 0.24).rotateX(LEAN).translate(0, bottom - 0.2, -0.45), ARCADE.shell),
+    tinted(new RoundedBoxGeometry(half * 2 + 0.62, 0.3, 2.48, 3, 0.1).rotateX(LEAN).translate(0, bottom - 0.64, -0.45), ARCADE.trim),
   ];
+  // Brass rivets where the face is widest.
+  for (const side of [-1, 1]) for (const [x, y] of [[4.42, 4.5], [4.42, -3.05], [2.35, -2.9]] as const)
+    parts.push(tinted(new THREE.SphereGeometry(0.15, 16, 6, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2).scale(1, 1, 0.6).translate(side * x, y, -0.01), ARCADE.gold));
   for (const { x, y } of FORK_AT) parts.push(
     tinted(new RoundedBoxGeometry(1.4, 0.13, 0.5, 2, 0.05).translate(x, y - 0.42, FLOOR + 0.24), INK.slate),
     tinted(new RoundedBoxGeometry(0.2, 0.7, 0.3, 2, 0.05).translate(x, y - 0.33, FLOOR + 0.14), INK.slate));
@@ -113,7 +118,7 @@ export function chockGeometry(right: boolean): THREE.BufferGeometry {
   return tinted(pushed(shape, FLOOR + 0.05, 0.02, 0.03), 0xffffff);
 }
 export function hubGeometry(): THREE.BufferGeometry {
-  return tinted(new THREE.LatheGeometry([[0, 0.7], [0.38, 0.7], [0.395, 0.74], [0.45, 0.74], [HUB.radius, 0.7], [HUB.radius, 0]].map(([r, y]) => new THREE.Vector2(r, y)).reverse(), 32).rotateX(Math.PI / 2).translate(0, 0, FLOOR + 0.02), 0xffffff);
+  return tinted(new THREE.LatheGeometry([[0, 0.7], [0.45, 0.7], [0.465, 0.74], [0.51, 0.74], [HUB.radius, 0.7], [HUB.radius, 0]].map(([r, y]) => new THREE.Vector2(r, y)).reverse(), 32).rotateX(Math.PI / 2).translate(0, 0, FLOOR + 0.02), 0xffffff);
 }
 
 /** One printed face for each setting, in one picture. Light with two arrows takes turns; dark with one never moves. */
@@ -131,17 +136,26 @@ export function faceMaterial(): THREE.MeshBasicMaterial {
     ctx.fillRect(-cell / 2, -cell / 2, cell, cell);
     if (!left) ctx.scale(-1, 1);
     ctx.lineJoin = 'round';
-    const arrow = (tip: number, back: number, high: number): void => { ctx.beginPath(); ctx.moveTo(tip, 0); ctx.lineTo(back, -high); ctx.lineTo(back, high); ctx.closePath(); };
+    /** An arrow with a shaft, its point to the left unless turned. */
+    const arrow = (y: number, reach: number, high: number, shaft: number): void => {
+      ctx.beginPath();
+      for (const [x, dy] of [[-reach, 0], [-reach + high, -high], [-reach + high, -shaft], [reach, -shaft], [reach, shaft], [-reach + high, shaft], [-reach + high, high]] as const) ctx.lineTo(x, y + dy);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    };
+    ctx.lineWidth = 6;
     if (fixed) {
       ctx.fillStyle = ctx.strokeStyle = '#fff6e2';
-      ctx.lineWidth = 8;
-      arrow(-42, -2, 34); ctx.fill(); ctx.stroke();
-      ctx.fillRect(-6, -13, 46, 26);
+      arrow(0, 40, 33, 12);
     } else {
+      // There, then back: the solid arrow is the next way out, the pale one the turn after.
       ctx.fillStyle = ctx.strokeStyle = '#241b38';
-      ctx.lineWidth = 7;
-      arrow(-44, -8, 30); ctx.fill(); ctx.stroke();
-      arrow(44, 10, 27); ctx.stroke();
+      arrow(-15, 41, 25, 8);
+      ctx.fillStyle = ctx.strokeStyle = '#b3a3bd';
+      ctx.lineWidth = 3;
+      ctx.scale(-1, 1);
+      arrow(27, 27, 13, 4);
     }
     ctx.restore();
   });
@@ -151,7 +165,7 @@ export function faceMaterial(): THREE.MeshBasicMaterial {
   return new THREE.MeshBasicMaterial({ map, toneMapped: false });
 }
 export function faceGeometry(setting: Setting): THREE.BufferGeometry {
-  const geometry = new THREE.CircleGeometry(0.385, 32), uv = geometry.getAttribute('uv'), cell = FACES.indexOf(setting);
+  const geometry = new THREE.CircleGeometry(0.452, 36), uv = geometry.getAttribute('uv'), cell = FACES.indexOf(setting);
   for (let i = 0; i < uv.count; i++) uv.setX(i, (uv.getX(i) + cell) / FACES.length);
   return geometry;
 }
@@ -223,7 +237,7 @@ export function buttonParts(): { collar: THREE.BufferGeometry; dome: THREE.Buffe
   const lathe = (points: readonly (readonly [number, number])[]): THREE.BufferGeometry => new THREE.LatheGeometry(points.map(([r, y]) => new THREE.Vector2(r, y)), 40).rotateX(Math.PI / 2);
   const r = BUTTON_RADIUS;
   return {
-    collar: fuse([tinted(lathe([[r + 0.2, 0], [r + 0.2, 0.1], [r + 0.14, 0.17], [r + 0.07, 0.17], [r + 0.03, 0.1], [r + 0.03, 0.02]]), ARCADE.gold), tinted(new THREE.CircleGeometry(r + 0.05, 40).translate(0, 0, 0.012), INK.dark)]),
+    collar: fuse([tinted(lathe([[r + 0.13, 0], [r + 0.13, 0.1], [r + 0.1, 0.16], [r + 0.06, 0.16], [r + 0.03, 0.1], [r + 0.03, 0.02]]), ARCADE.gold), tinted(new THREE.CircleGeometry(r + 0.05, 40).translate(0, 0, 0.012), INK.dark)]),
     dome: tinted(lathe([[r, -0.1], [r, 0.26], [r - 0.05, 0.35], [r - 0.16, 0.4], [r * 0.4, 0.43], [0, 0.435]]), 0xffffff),
   };
 }
@@ -252,3 +266,18 @@ export const pinGeometry = (): THREE.BufferGeometry =>
 export const ringGeometry = (): THREE.BufferGeometry => fuse([
   tinted(new THREE.TorusGeometry(1.12, 0.085, 10, 56), 0xffffff),
   tinted(new THREE.TorusGeometry(1.12, 0.14, 8, 56).scale(1, 1, 0.5).translate(0, 0, -0.03), 0x1c1430)]);
+/** A clear sky over the horizon that a standing toy shows and a lying one never does. */
+export function sky(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 4;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d')!, fade = ctx.createLinearGradient(0, 0, 0, 80);
+  fade.addColorStop(0, '#3d9bcb');
+  fade.addColorStop(0.8, '#a5dfe9');
+  fade.addColorStop(1, '#c9eef0');
+  ctx.fillStyle = fade;
+  ctx.fillRect(0, 0, 4, 256);
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  return map;
+}
