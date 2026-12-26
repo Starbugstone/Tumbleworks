@@ -38,7 +38,7 @@ const stations = [
   station({ stop: 8, anchor: [5.7, 4.54, NORTH], badge: [7.0, 5.6, -11.3], mechanism: { kind: 'translating', travel: [1.1, 0, 0] }, beat: beats[1]!, color: BRASS }),
   { ...track(7, 'arc', orbit, beats[2]!, [12.2, 4.6, 1.6], RAIL, { anchor: [11.3, 3.0, 1.9] }), supportIndices: [4, 15, 26, 37, 48, 59, 69] },
   station({ stop: 6, anchor: [-7.45, 2.46, NORTH], badge: [-9.6, 4.0, -10.8], mechanism: { kind: 'tipping', pivot: [0, -.62, 0], axis: [0, 0, 1], angle: -7 * DEG }, beat: beats[3]!, color: BRASS }),
-  { ...track(5, 'arc', turn([-6.35, 2.33, NORTH + 3.6], 3.6, 90 * DEG, -20 * DEG, -.05, 20), beats[4]!, [-5.6, 4.2, -11.6], RAIL), supportIndices: [9] },
+  { ...track(5, 'arc', turn([-6.35, 2.33, NORTH + 3.6], 3.6, 90 * DEG, -20 * DEG, -.05, 20), beats[4]!, [-5.6, 4.2, -11.6], RAIL, { anchor: [-5.3, 2.3, NORTH + .1] }), supportIndices: [9] },
   station({ stop: 4, anchor: [POINTER_POST[0], POINTER_Y, POINTER_POST[1] - ARM], badge: [-1.4, 3.6, -9.6], mechanism: { kind: 'turntable', pivot: [0, -.95, ARM], axis: [0, 1, 0], angle: TONGUE_YAW }, beat: beats[5]!, color: BRASS }),
   { ...track(3, 'channel', tongueRun, beats[6]!, [-4.6, 3.0, -4.6], RAIL), supportIndices: [2, 5] },
   { ...track(2, 'arc', bend, beats[7]!, [-5.2, 2.5, .8], RAIL), supportIndices: [9, 21, 33] },
@@ -101,9 +101,10 @@ const lots: readonly (readonly [string, number, number, number, number])[] = [
     const [nx, , nz] = heading(bearing * DEG), r = 13.75;
     return ['balustrade', .6 + nx * r - nz * along, -.2 + nz * r + nx * along, (bearing + 90) * DEG, .98] as const;
   }),
-  ...([[144, 2.1], [144, -1.3]] as const).map(([bearing, along]) => {
+  // The hedges stop short of the piers that carry the road past them.
+  ...([[144, .62, .7], [144, -1.9, 1]] as const).map(([bearing, along, size]) => {
     const [nx, , nz] = heading(bearing * DEG), r = 13.55;
-    return ['star-hedge', .6 + nx * r - nz * along, -.2 + nz * r + nx * along, (bearing + 90) * DEG, 1] as const;
+    return ['star-hedge', .6 + nx * r - nz * along, -.2 + nz * r + nx * along, (bearing + 90) * DEG, size] as const;
   }),
 ];
 /** Half extents of each lot. */
