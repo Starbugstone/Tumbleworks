@@ -25,7 +25,7 @@ const APART = RADIUS * 2 + 0.006;
 /** A rolling file speeds up to this, in units a tick, over this many ticks. */
 const ROLL = { speed: 5.8 / 60, over: 16 } as const;
 /** Ticks a gate takes to drop out of the way before a file starts, and to come back behind its last marble. */
-export const GATE = { opens: 4, shuts: 5 } as const;
+export const GATE = { opens: 3, shuts: 5 } as const;
 /** Where on the way down the last marble has left the gate behind. */
 const PAST_GATE = TOP_SLOT * STEP + 0.98;
 
