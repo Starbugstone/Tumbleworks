@@ -80,33 +80,55 @@ for (const id of [200, 201, 202]) test(`Loop Sort feature ${id}: phone input, un
   expect(errors).toEqual([]);
 });
 
-test('a linked lorry keeps its cargo and numbers inside its card while it moves up to the dock', async ({ page }) => {
-  await page.goto('/?try=loop-131');
+// Boards whose card grows on its way to the dock: with a link badge, plain, and beside the toy on a wide screen.
+for (const { id, lanes, size, linked } of [
+  { id: 'loop-131', lanes: [2, 2, 0, 2], size: { width: 375, height: 690 }, linked: true },
+  { id: 'loop-55', lanes: [0, 1, 1], size: { width: 375, height: 690 }, linked: false },
+  { id: 'loop-76', lanes: [1, 1], size: { width: 1280, height: 800 }, linked: false },
+]) test(`${id}: a lorry keeps its cargo and numbers readable while its card grows into the dock`, async ({ page }) => {
+  await page.setViewportSize(size);
+  await page.goto(`/?try=${id}`);
   await page.waitForFunction(() => Boolean((window as unknown as Partial<GameWindow>).tumbleworks?.app?.runtime));
   await page.evaluate(() => { (window as unknown as GameWindow).tumbleworks.app.manualClock = true; });
   await advance(page, 1);
   // Each move settles unseen, then one draw starts the cards' transitions, stopped here at fixed moments.
-  const moments = await page.evaluate(() => {
+  const cards = await page.evaluate(({ lanes, linked }) => {
     const app = (window as unknown as GameWindow).tumbleworks.app;
-    const linkedWaiting = () => [...document.querySelectorAll<HTMLElement>('.lr-card.waiting:has(.lr-link)')];
-    for (const lane of [2, 2, 0, 2]) {
-      const waiting = linkedWaiting(); document.body.getBoundingClientRect();
+    const found: { width: number; spare: number; gap: number; pattern: number }[][] = [];
+    for (const lane of lanes) {
+      const waiting = [...document.querySelectorAll<HTMLElement>(`.lr-card.waiting${linked ? ':has(.lr-link)' : ''}`)];
+      document.body.getBoundingClientRect();
       app['activate'](`lane${lane}`);
       for (let tick = 0; tick < 5400; tick++) { app.advance(1 / 60, false); const now = app.debugState() as { busy: boolean; settling: boolean }; if (tick > 30 && !now.busy && !now.settling) break; }
       app.advance(0);
-      const card = waiting.find((entry) => entry.classList.contains('now'));
-      if (!card) continue;
-      const running = card.getAnimations({ subtree: true });
-      for (const animation of running) animation.pause();
-      const rail = card.querySelector('.lr-rail')!, numbers = card.querySelector('.lr-numbers')!, link = card.querySelector('.lr-link')!;
-      return [0, 60, 120, 180, 260, 340, 400].map((time) => {
-        for (const animation of running) animation.currentTime = time;
-        const right = (element: Element) => element.getBoundingClientRect().right;
-        return { width: card.getBoundingClientRect().width, spare: right(rail) - right(rail.lastElementChild!), overlap: right(numbers.lastElementChild!) - link.getBoundingClientRect().left };
-      });
+      for (const card of waiting.filter((entry) => entry.classList.contains('now'))) {
+        const running = card.getAnimations({ subtree: true });
+        for (const animation of running) animation.pause();
+        const rail = card.querySelector('.lr-rail')!, link = card.querySelector('.lr-link');
+        found.push([0, 30, 60, 85, 120, 180, 260, 340, 400].map((time) => {
+          for (const animation of running) animation.currentTime = time;
+          // The printed text itself: a number wider than its box spills over its neighbour.
+          const text = [...card.querySelectorAll('.lr-number')].map((number) => { const range = document.createRange(); range.selectNodeContents(number); return range.getBoundingClientRect(); });
+          const next = [...text.slice(1).map((box) => box.left), link ? link.getBoundingClientRect().left : Infinity];
+          return {
+            width: card.getBoundingClientRect().width,
+            spare: rail.getBoundingClientRect().right - rail.lastElementChild!.getBoundingClientRect().right,
+            gap: Math.min(1e6, ...text.map((box, index) => next[index]! - box.right)),
+            pattern: Math.min(...[...rail.children].map((fill) => fill.getBoundingClientRect().width)),
+          };
+        }));
+        for (const animation of running) animation.finish();
+      }
     }
-    return [];
-  });
-  expect(moments.at(-1)!.width).toBeGreaterThan(moments[0]!.width + 5);
-  for (const moment of moments) { expect(Math.abs(moment.spare - 2)).toBeLessThan(1); expect(moment.overlap).toBeLessThan(2); }
+    return found;
+  }, { lanes, linked });
+  expect(cards.some((moments) => moments.at(-1)!.width > moments[0]!.width + 5)).toBe(true);
+  for (const moments of cards) {
+    const rest = Math.min(moments[0]!.pattern, moments.at(-1)!.pattern);
+    for (const moment of moments) {
+      expect(Math.abs(moment.spare - 2)).toBeLessThan(1);
+      expect(moment.gap).toBeGreaterThan(-0.5);
+      expect(moment.pattern).toBeGreaterThan(rest - 1);
+    }
+  }
 });
