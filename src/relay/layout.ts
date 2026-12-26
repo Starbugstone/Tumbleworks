@@ -13,6 +13,8 @@ const LEAN = Math.SQRT1_2;
 
 /** Heights along a tube, from its gate at 0. Two marbles in a tube stand this far apart. */
 export const STEP = 0.65, FIRST = RADIUS + 0.01;
+/** A chosen group stands this much further up its tube: out of the mouth from a full one, and clear of the head. A file may be drawn setting off from there. */
+export const LIFT = 0.7;
 export const TUBE = { pitch: 1.36, aside: 0.225, bore: 0.4, wall: 0.06, mouth: 4.0, gateDepth: 0.12, sill: -0.16 } as const;
 /** The lid slides down out of the head of the rack and plugs the mouth. It is as wide as the tube and its patterns. Marbles come and go below the head. */
 export const LID = { bottom: 4.03, height: 0.7, left: -0.45, right: 0.87, back: -0.36, front: 0.38, travel: 0.78 } as const;

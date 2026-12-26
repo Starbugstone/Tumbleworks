@@ -1,5 +1,5 @@
 import { hypot } from '../engine/exact-math';
-import { RADIUS, STEP, TOP_SLOT, type Point } from './layout';
+import { LIFT, RADIUS, STEP, TOP_SLOT, type Point } from './layout';
 import { acrossWay, downWay } from './paths';
 
 /**
@@ -87,6 +87,9 @@ export function nears(run: Run, distance: number): number {
   return tick;
 }
 
+/** A file between two tubes may be seen setting off from where the player lifted it: both ways of seeing it need room. */
+export const leads = (run: Run): readonly number[] => (run.kind === 'across' ? [0, LIFT] : [0]);
+
 const QUARTERS = 4;
 /**
  * The first start, no sooner than this one, from which a new file meets no marble already on its way. Those keep their
@@ -106,7 +109,7 @@ export function clearStart(make: (start: number) => Run, soonest: number, others
     return row;
   };
   const probe = make(0), own: Float64Array[] = [];
-  const file = (quarter: number): Float64Array => own[quarter] ??= Float64Array.from(probe.ids.flatMap((_, place) => { runPoint(probe, place, quarter / QUARTERS, here); return [here.x, here.y, here.z]; }));
+  const file = (quarter: number): Float64Array => own[quarter] ??= Float64Array.from(leads(probe).flatMap((lead) => probe.ids.flatMap((_, place) => { runPoint(probe, place, quarter / QUARTERS, here, lead); return [here.x, here.y, here.z]; })));
   const meets = (start: number): boolean => {
     const flight = probe.ticks * QUARTERS, until = probe.kind === 'across' ? Infinity : flight;
     for (let quarter = 0; quarter < until; quarter++) {

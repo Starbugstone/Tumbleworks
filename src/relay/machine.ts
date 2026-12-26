@@ -3,9 +3,9 @@ import { initPhysics, Machine, type MachineEvent, type Pose } from '../machine/m
 import type { TubeDef, TubeMoveResult, TubeState } from '../puzzles/types';
 import type { Color } from '../sim/types';
 import type { RelayDef } from './boards';
-import { CHUTE_RUN, DISH, dockPlace, FIRST, queuePlace, rackPoint, STEP, TRACK, tubeX, type Point } from './layout';
+import { CHUTE_RUN, DISH, dockPlace, FIRST, LIFT, queuePlace, rackPoint, STEP, TRACK, tubeX, type Point } from './layout';
 import { closed, machineBoard, moveRack, openCrate, rackBoard, relayActions, relayColors, solveRelay, startRack, type RelayAction } from './rules';
-import { acrossRun, arrives, clearStart, downRun, GATE, gateOpen, gateShut, nears, runEnds, runPoint, type Run } from './runs';
+import { acrossRun, arrives, clearStart, downRun, GATE, gateOpen, gateShut, leads, nears, runEnds, runPoint, type Run } from './runs';
 
 export { initPhysics };
 export type RelayEvent = MachineEvent
@@ -144,10 +144,12 @@ export class RelayMachine implements Replayable {
   /** Marbles on their way, for a new file that has to find a way between them. */
   private traffic(own: readonly number[]) {
     const ids = new Set(this.upper.runs.flatMap((run) => [...run.ids]).filter((id) => !own.includes(id)));
-    return [...ids].map((id) => {
+    return [...ids].flatMap((id) => {
       const mine = this.upper.runs.filter((run) => run.ids.includes(id)), roll = mine.find((run) => run.kind === 'down');
       const drops = roll ? arrives(roll, roll.ids.indexOf(id)) : Infinity;
-      return { until: Math.max(...mine.map(runEnds)), at: (time: number, into: Point) => (time > drops ? null : this.above(id, time, into)) };
+      const until = Math.max(...mine.map(runEnds)), plain = { until, at: (time: number, into: Point) => (time > drops ? null : this.above(id, time, into)) };
+      const lifted = (time: number, into: Point): Point | null => { const run = this.runOf(id, time); return run?.kind === 'across' ? runPoint(run, run.ids.indexOf(id), time, into, LIFT) : null; };
+      return mine.some((run) => leads(run).length > 1) ? [plain, { until, at: lifted }] : [plain];
     });
   }
   /** The tick from which these marbles are at rest where the rack has them. */
