@@ -156,9 +156,9 @@ test('a lorry poured while its card still grows keeps its cargo inside the rail'
     return [50, 67, 100, 150, 250, 400].map((time) => {
       growth.currentTime = time;
       const text = numbers.map((number) => { const range = document.createRange(); range.selectNodeContents(number); return range.getBoundingClientRect(); });
-      return { time, spare: rail.getBoundingClientRect().right - rail.lastElementChild!.getBoundingClientRect().right, gap: Math.min(...text.slice(1).map((box, index) => box.left - text[index]!.right)) };
+      return { time, numbers: numbers.length, spare: rail.getBoundingClientRect().right - rail.lastElementChild!.getBoundingClientRect().right, gap: Math.min(...text.slice(1).map((box, index) => box.left - text[index]!.right)) };
     });
   });
   // A third number has no room before the card has grown; it must be clear by a quarter of a second.
-  for (const { time, spare, gap } of moments) { expect(Math.abs(spare - 2)).toBeLessThan(1); if (time >= 250) expect(gap).toBeGreaterThan(-0.5); }
+  for (const { time, numbers, spare, gap } of moments) { expect(numbers, 'the pour opened free room').toBe(3); expect(Math.abs(spare - 2)).toBeLessThan(1); if (time >= 250) expect(gap).toBeGreaterThan(-0.5); }
 });
