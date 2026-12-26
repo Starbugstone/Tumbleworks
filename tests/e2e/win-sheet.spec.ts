@@ -252,8 +252,6 @@ test('a win is saved before its last marbles land, the open menu keeps the focus
 
 test('skipping to the result leaves no Funnel Sort box in the air', async ({ page }) => {
   await open(page, 'board-2', ['board-1']);
-  // From tick 0: how far the belt had run while the page loaded decided whether a box was still leaping at the win.
-  await page.evaluate(() => document.getElementById('restart')!.click());
   const flying = await page.evaluate((order) => {
     const { app } = (window as unknown as GameWindow).tumbleworks;
     // The belt ran while the page loaded: from tick 0 the last box always leaves at the same moment.
