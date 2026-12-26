@@ -315,6 +315,8 @@ export class LoopRoster {
       view.cab.innerHTML = `<img alt="" src="${pattern(lorry.finalColor, cargoInk(lorry.finalColor))}">`;
     }
     view.cab.style.width = `${cab}px`;
+    // The rail ends where the bed does; a dark strip behind the chip would read as free room.
+    view.rail.style.marginRight = `${rule}px`;
     const stretches = lorry.stretches;
     const signature = stretches.map((stretch) => stretch.color ?? 'free').join();
     if (signature !== view.signature) {

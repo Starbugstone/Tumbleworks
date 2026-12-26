@@ -63,9 +63,7 @@ screen transition, and a completed film returns to a map that requires the next
 stop's tap. Reduced motion waits for explicit Play and uses seven fixed shots,
 with cuts at connector times and viewport-aware framing of the whole marble.
 
-The map's hammer button (`[data-world-workshop]`) and footer Workshop button
-(`#world-workshop`) both enter Atelier. Their accessible names intentionally
-match; automated journeys must scope those selectors. The Workshop house's 3D
+The map's footer Workshop button (`#world-workshop`) enters Atelier. The Workshop house's 3D
 hammer sign responds near the marble's route-derived closest approach. This is
 a restrained proximity response, without a physical cord or invented impact;
 reduced motion uses a smaller swing without overshoot.
