@@ -102,6 +102,37 @@ test('a wrong run stops at the fork that lost the group, and the next tap alread
   expect(await state(page), 'the button stops a run too').toMatchObject({ phase: 'set', runs: 2, program: 'LRLl' });
 });
 
+for (const { locale, before, running, wrong } of [
+  { locale: 'fr', before: 'Réglez les aiguillages, puis lancez les billes.', running: 'Chaque groupe doit atteindre le bocal à son motif.', wrong: 'Perdu ici : cet aiguillage est mal réglé, ou un précédent sur la ligne.' },
+  { locale: 'en', before: 'Set the forks, then start the marbles.', running: 'Each group must reach the jar with its pattern.', wrong: 'Lost here: this fork is wrong, or one before it on the line.' },
+]) test(`the ${locale} readout is the machine's own, never the guide of the level loaded before it`, async ({ page }) => {
+  // An empty save: the first Funnel Sort level and its guide load before the address opens the puzzle.
+  await page.addInitScript((locale) => { if (!localStorage.getItem('tumbleworks.preferences.v1')) localStorage.setItem('tumbleworks.preferences.v1', JSON.stringify({ locale, guides: [] })); }, locale);
+  await open(page, 'switch-2', true);
+  const readout = page.locator('#guide-text'), toast = page.locator('#message');
+  await expect(readout).toHaveText(before);
+  await tap(page, 'plunger');
+  await advance(page, 30);
+  await expect(readout).toHaveText(running);
+  await expect(toast).toBeHidden();
+  await advance(page, 90);
+  await expect(readout).toHaveText(`${locale === 'fr' ? 'Groupe Cœur, aiguillage du bas.' : 'Heart group, bottom fork.'} ${wrong}`);
+  await expect(toast).toBeVisible();
+  await expect(toast).toHaveText(wrong);
+  await expect(toast, 'one voice says it').toHaveAttribute('aria-hidden', 'true');
+  await page.screenshot({ path: `${output}/readout-${locale}.png` });
+  await tap(page, 'fork2');
+  await advance(page, 1);
+  await expect(readout).toHaveText(before);
+  await expect(toast).toBeHidden();
+  // The same sentence is not put on screen twice.
+  await tap(page, 'plunger');
+  await advance(page, 130);
+  expect((await state(page)).mark?.fork).toBe(3);
+  await expect(readout).toContainText(wrong);
+  await expect(toast).toBeHidden();
+});
+
 test('one press on the triangle runs again, also while a mistake is on show or running back', async ({ page }) => {
   await open(page, 'switch-2');
   await tap(page, 'plunger');

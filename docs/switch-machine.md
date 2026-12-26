@@ -51,6 +51,12 @@ its raised cup to the ring, faint at the cup and clear at the ring. It is drawn 
 test proves that a wrong fork always lies on it. It stays until the player's first change, then for a second and a half.
 The dots are the other sign: where the *first* group would go now.
 
+One sentence says what the two mean: "Lost here: this fork is wrong, or one before it on the line." It is the same whether
+or not the ringed fork is right, because a difference would give the answer away (`tests/switch/readout.test.ts` compares
+every setting). Only a ring on the top fork, which has nothing above it, says "this fork is wrong". Each sentence is
+shown on screen once a visit. A screen reader hears it at every failure, after the group and the fork, through
+`GameRuntime.readout`, which also says what to do before a run and what the run is for.
+
 ## Marbles touch nothing
 
 `tests/switch/clearance.test.ts` plays the real view, with and without motion, and measures every drawn marble against the

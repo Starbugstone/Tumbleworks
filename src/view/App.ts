@@ -243,7 +243,7 @@ export class App {
     });
     button('language-en').addEventListener('click', () => setLocale('en'));
     button('language-fr').addEventListener('click', () => setLocale('fr'));
-    button('guide-skip').addEventListener('click', () => this.finishGuide());
+    button('guide-skip').addEventListener('click', () => { this.say(''); this.finishGuide(); });
     button('guide-replay').addEventListener('click', () => {
       const id = this.runtime.guideId;
       if (!id) return;
@@ -448,6 +448,7 @@ export class App {
     this.card.hidden = true;
     this.win.close();
     this.setMessage('');
+    this.say('');
     this.localize();
     // The written instruction belongs to onboarding: every other level lives behind the level pill.
     element('instruction').hidden = !this.guiding;
@@ -506,7 +507,7 @@ export class App {
     if (!preserveFinalLoad) sfx.cancel();
     sfx.boardAmbience(false);
     window.clearTimeout(this.winTimer); window.clearTimeout(this.hintTimer); window.clearTimeout(this.instructionTimer);
-    this.card.hidden = true; this.win.close(); this.ring.hidden = true; this.setMessage('');
+    this.card.hidden = true; this.win.close(); this.ring.hidden = true; this.setMessage(''); this.say('');
     element('guide').hidden = element('guide-pointer').hidden = element('instruction').hidden = true;
     this.showLevels(false);
     if (element('boot').hidden) {
@@ -868,12 +869,12 @@ export class App {
     if (!step) {
       if (!panel.hidden) panel.hidden = true;
       if (!pointer.hidden) pointer.hidden = true;
+      if (this.screen === 'game' && this.runtime.readout !== undefined) this.say(this.runtime.readout);
       return;
     }
-    if (step.done) { element('guide-text').textContent = step.text; this.finishGuide(); return; }
+    if (step.done) { this.say(step.text); this.finishGuide(); return; }
     panel.hidden = !element('levels').hidden || this.ending !== 'none';
-    const copy = element('guide-text');
-    if (copy.textContent !== step.text) copy.textContent = step.text;
+    this.say(step.text);
     const at = step.target ? targets[step.target] : undefined;
     pointer.hidden = !at || panel.hidden;
     if (at) { pointer.style.left = `${at.x}px`; pointer.style.top = `${at.y}px`; }
@@ -1071,11 +1072,19 @@ export class App {
     return chip;
   }
 
+  /** The line only a screen reader hears. It belongs to the board on show, so every way in or out of a board clears it. */
+  private say(text: string): void {
+    const line = element('guide-text');
+    if (line.textContent !== text) line.textContent = text;
+  }
+
   private setMessage(text: string, hold = 0, alarm = false): void {
     window.clearTimeout(this.messageTimer);
     this.message.textContent = text;
     this.message.hidden = !text;
     this.message.classList.toggle('alarm', alarm);
+    // The readout has said it already, and more fully.
+    this.message.ariaHidden = text && this.runtime?.readout?.includes(text) ? 'true' : null;
     if (hold) this.messageTimer = window.setTimeout(() => this.setMessage(''), hold);
   }
   private key(event: KeyboardEvent): void {

@@ -40,6 +40,8 @@ export interface Trials {
 export interface GameRuntime {
   readonly guideId?: string;
   guide?(): GuideStep;
+  /** Where the board stands, for a screen reader, whenever no guide is talking. A board without one stays silent. */
+  readonly readout?: string;
   /** Immediate visual selection while the pointer is held. Actions still commit on release. */
   press?(target: string | null): void;
   readonly drag?: {
