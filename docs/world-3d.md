@@ -36,10 +36,8 @@ between them. Distances fit the complete marble at the current viewport aspect;
 shots cut only at the authored connector times and never pan within a shot.
 The earlier MP4 measurements describe the previous presentation.
 
-The Workshop house has a hammer map button (`[data-world-workshop]`) as well as
-the footer button (`#world-workshop`). Both have the accessible name Workshop
-(or Atelier); browser journeys must scope their selector or use these IDs rather
-than assume the name is unique. The raised cream hammer sits on a dark teal 3D
+The footer button (`#world-workshop`) is the only way into the Workshop; the hammer
+on the Workshop house is a sign, not a button. The raised cream hammer sits on a dark teal 3D
 medallion in front of the house. Its response is timed from the actual route's
 closest approach, with no physical cord or claimed marble strike. The normal
 swing settles after a small return; reduced motion uses a shorter, smaller swing

@@ -14,7 +14,7 @@
 .win-target > span:last-child { display:flex; align-items:center; gap:4px; width:max-content; height:18px; font-variant-numeric:tabular-nums; }
 .strike,#win:not(.build) #win-next svg,#win:not(.moves) .win-target svg,.moves .dots { display:none; }
 /* The counter pill's dots on its enamel: what the player watched while playing. */
-.dots { width:33px; height:14px; border:3px solid #234149; border-radius:7px; background:var(--dot) 0 0/9px 8px #234149; }
+.dots { width:33px; height:14px; border:3px solid #234149; border-radius:7px; background:linear-gradient(90deg,#0000 calc(var(--won,3)*9px),#234149c0 0),var(--dot) 0 0/9px 8px #234149; }
 .hinted .strike { display:inline; }
 .hinted .win-hint svg { opacity:.6; }
 .win-stop { display:flex; justify-content:center; align-items:center; gap:10px; margin:12px 0 14px; font-size:13px; height:18px; }

@@ -4,12 +4,12 @@
  * under output/current/verify/<run>/<journey>/.
  *
  * Run inside the repo's Playwright container (it reaches the dev server as game-server:5180):
- *   docker compose --profile e2e run --rm -e npm_config_cache=/app/output/.npm-cache e2e npx -y tsx@4.23.15 .claude/skills/verify-tumbleworks/scripts/tw.ts <journey> [level] [--desktop] [--run <id>]
+ *   .claude/skills/verify-tumbleworks/scripts/tw.sh <journey> [level] [--desktop] [--run <id>]
  *
- * Journeys: doctor | win <level> | jam <level> | controls <level> | picker | map | workshop <level> | render <level> | payoff board-31
+ * Journeys: doctor | win <level> | jam <level> | controls <level> | picker | map | workshop <level> | render <level> | payoff board-31 | continue | gold <level> | jar
  * Use --workshop with win/jam/controls/render for the exported Workshop source rather than a bank route.
  * <level> is a stable ID (board-31, loop-41, tube-1) or a 1-based campaign number (12). A bank board outside
- * the campaign (board-202, loop-201, tube-201…) opens through the game's own development route, /?try=<id>.
+ * the campaign (loop-201, tube-201…) opens through the game's own development route, /?try=<id>.
  */
 import { chromium, devices, type Browser, type Page } from 'playwright';
 import { mkdirSync, writeFileSync, appendFileSync, existsSync } from 'node:fs';
@@ -26,6 +26,7 @@ import { TUBE_VARIETY_BOARDS } from '../../../../src/puzzles/variety-boards';
 import { FUNNEL_JAMS, FUNNEL_WITNESSES, LOOP_JAMS, LOOP_WITNESSES } from '../../../../tests/witnesses';
 import { VARIETY_FUNNEL_JAMS, VARIETY_FUNNEL_WITNESSES, VARIETY_LOOP_JAMS, VARIETY_LOOP_WITNESSES } from '../../../../tests/variety-witnesses';
 import { TUBE_VARIETY_JAMS } from '../../../../tests/puzzles/tube-variety-fixtures';
+import save240 from '../../../../tests/fixtures/save-240-levels.json' with { type: 'json' };
 
 const URL = process.env.TUMBLEWORKS_URL ?? 'http://game-server:5180';
 const args = process.argv.slice(2);
@@ -135,6 +136,29 @@ async function enterGame(page: Page, index = 0): Promise<void> {
   await touchReady(page);
 }
 
+async function mapReady(page: Page): Promise<void> {
+  await page.waitForFunction(() => (window as unknown as GameWindow).tumbleworks?.app?.debugState().screen === 'map', undefined, { timeout: 90_000 });
+  await page.locator('canvas[data-world-scene="ready"]').waitFor({ state: 'visible', timeout: 120_000 });
+  await page.locator('#boot').waitFor({ state: 'hidden', timeout: 90_000 });
+  await touchReady(page);
+}
+
+async function gameReady(page: Page): Promise<void> {
+  await page.waitForFunction(() => (window as unknown as GameWindow).tumbleworks!.app.debugState().screen === 'game');
+  await touchReady(page);
+  await settle(page);
+}
+
+async function reload(page: Page): Promise<void> {
+  await page.reload();
+  await page.waitForFunction(() => Boolean((window as unknown as GameWindow).tumbleworks?.app?.runtime), undefined, { timeout: 90_000, polling: 250 });
+}
+
+const stored = (page: Page): Promise<{ completed: string[]; best: Record<string, number>; trim?: string }> => page.evaluate(() => {
+  const save = JSON.parse(localStorage.getItem('tumbleworks.progress.v1') ?? '{}') as { completed?: string[]; best?: Record<string, number>; trim?: string };
+  return { completed: save.completed ?? [], best: save.best ?? {}, trim: save.trim };
+});
+
 async function completedIds(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const stored: unknown = JSON.parse(localStorage.getItem('tumbleworks.progress.v1') ?? '{}');
@@ -143,7 +167,9 @@ async function completedIds(page: Page): Promise<string[]> {
   });
 }
 
-async function open(browser: Browser, level?: Target, fixtureProjectId?: string): Promise<Page> {
+interface Save { readonly purpose: string; readonly completed: readonly string[]; readonly best: Record<string, number> }
+
+async function open(browser: Browser, level?: Target, fixtureProjectId?: string, save?: Save): Promise<Page> {
   const context = await browser.newContext(flag('desktop') ? { viewport: { width: 1365, height: 900 }, hasTouch: true }
     : { ...devices['Pixel 7'], viewport: { width: 375, height: 690 } });
   const page = await context.newPage();
@@ -151,8 +177,9 @@ async function open(browser: Browser, level?: Target, fixtureProjectId?: string)
   page.on('pageerror', (error) => failures.push(`page error: ${error.message}`));
   const projectId = fixtureProjectId ?? (level?.source === 'workshop' ? level.id : undefined);
   let fixture: { kind: string; purpose: string; completed: string[]; projectId?: string;
-    chapter?: number; localBuiltStops?: number; levelId?: string; round?: number } | undefined;
-  if (projectId) {
+    chapter?: number; localBuiltStops?: number; levelId?: string; round?: number; best?: Record<string, number> } | undefined;
+  if (save) fixture = { kind: 'stored-save', purpose: save.purpose, completed: [...save.completed], best: save.best };
+  else if (projectId) {
     const project = workshopProject(projectId);
     if (!project) throw new Error(`No project milestone for ${projectId}`);
     const count = (project.chapter * STOPS_PER_CHAPTER + project.stops) * LEVELS_PER_STOP;
@@ -167,11 +194,11 @@ async function open(browser: Browser, level?: Target, fixtureProjectId?: string)
       purpose: 'Opens the target round without pre-completing any puzzle in that round' };
   }
   if (fixture) {
-    await page.addInitScript(ids => {
+    await page.addInitScript(({ completed, best }) => {
       if (!localStorage.getItem('tumbleworks.progress.v1')) {
-        localStorage.setItem('tumbleworks.progress.v1', JSON.stringify({ completed: ids }));
+        localStorage.setItem('tumbleworks.progress.v1', JSON.stringify({ completed, ...(best && { best }) }));
       }
-    }, fixture.completed);
+    }, fixture);
     writeFileSync(`${dir}/fixture.json`, JSON.stringify(fixture, null, 2));
   }
   await page.goto(level?.source === 'workshop' ? `${URL}/?workshop=${level.id}`
@@ -317,8 +344,7 @@ const journeys: Record<string, (browser: Browser) => Promise<void>> = {
     check(end.status === 'jammed', `${level.id} jams (status ${end.status})`);
     check(await page.locator('#card').isVisible(), 'the jam card explains it');
     check(await page.locator('#undo').getAttribute('class').then((c) => Boolean(c?.includes('attention'))), 'Undo asks for attention');
-    await page.getByRole('button', { name: 'Keep looking', exact: true }).click().catch(() => undefined);
-    await page.getByRole('button', { name: 'Undo', exact: true }).click();
+    await page.locator('#card-action').tap();
     await settle(page);
     const after = await evidence(page, 'after-undo');
     check(after.status === 'playing', `Undo brings it back to playing (status ${after.status})`);
@@ -465,6 +491,95 @@ const journeys: Record<string, (browser: Browser) => Promise<void>> = {
     check(JSON.stringify(await completedIds(page)) === JSON.stringify(completedBefore),
       'browsing Workshop leaves the campaign milestone fixture unchanged');
     await evidence(page, 'workshop-return-to-map');
+  },
+
+  /** An older save that finished level 240 goes on at 241 and keeps what it earned. */
+  async continue(browser) {
+    const completed = save240.campaign, best = Object.fromEntries(completed.map((id, index) => [id, 1 + index % 3]));
+    const next = target(String(completed.length + 1));
+    const page = await open(browser, undefined, undefined, { purpose: 'The registered 240-level save before Windward Ridge', completed, best });
+    await mapReady(page);
+    check(await page.locator('.wv-heading h1').textContent() === 'Windward Ridge', 'the map opens on the first unfinished island');
+    await evidence(page, 'arrival');
+    await page.locator('.wv-play').tap();
+    await gameReady(page);
+    check((await state(page)).levelId === next.id, `Play next level opens ${next.id}, level ${completed.length + 1}`);
+    await evidence(page, 'next-level');
+    for (const piece of order(next, 'win')) await tap(page, piece);
+    check((await state(page)).status === 'won', `${next.id} is won`);
+    await page.locator('#win.counted').waitFor({ state: 'visible' });
+    await evidence(page, 'win-sheet');
+    await reload(page);
+    await mapReady(page);
+    const after = await stored(page);
+    check(JSON.stringify(after.completed) === JSON.stringify([...completed, next.id]), 'the reloaded save holds every old completion plus the new one');
+    check(completed.every(id => after.best[id] === best[id]), 'every old gold result is unchanged');
+    await page.locator('.wv-play').tap();
+    await gameReady(page);
+    check((await state(page)).levelIndex === completed.length + 1, `after the reload Play next level opens level ${completed.length + 2}`);
+    await evidence(page, 'after-reload');
+  },
+
+  /** With every stop built, the gold button replays one level that misses a marble and returns to its island. */
+  async gold(browser) {
+    const level = target(levelArg);
+    if (level.index === null) throw new Error('The gold trail replays registered campaign levels');
+    const chapter = Math.floor(level.index / (LEVELS_PER_STOP * STOPS_PER_CHAPTER)), all = CAMPAIGN.map(item => item.id);
+    // Islands opens on the last six cards and this journey does not swipe.
+    const first = CAMPAIGN.length / (LEVELS_PER_STOP * STOPS_PER_CHAPTER) - 6;
+    if (chapter < first) throw new Error(`gold needs a level from ${CAMPAIGN[first * LEVELS_PER_STOP * STOPS_PER_CHAPTER]!.id} on: Islands opens on the last six islands`);
+    const page = await open(browser, undefined, undefined, { purpose: `Finished campaign; only ${level.id} misses gold`,
+      completed: all, best: { ...Object.fromEntries(all.map(id => [id, 3])), [level.id]: 1 } });
+    await mapReady(page);
+    await page.getByRole('button', { name: 'Islands', exact: true }).tap();
+    await evidence(page, 'islands');
+    await page.locator(`.wv-location[data-chapter="${chapter}"]`).tap();
+    await mapReady(page);
+    const island = await page.locator('.wv-heading h1').textContent();
+    const gold = page.locator('.wv-gold');
+    check((await gold.textContent())?.replace(/\s+/g, ' ').trim() === '▶ Gold 88/90', `${island} offers Gold 88/90`);
+    await evidence(page, 'gold-button');
+    await gold.tap();
+    await gameReady(page);
+    check((await state(page)).levelId === level.id, `the gold button opens ${level.id}`);
+    for (const piece of order(level, 'win')) await tap(page, piece);
+    check((await state(page)).status === 'won', `${level.id} is won again`);
+    await page.locator('#win.counted').waitFor({ state: 'visible' });
+    await evidence(page, 'win-sheet');
+    const earned = (await stored(page)).best[level.id] ?? 0;
+    check(earned > 1, `the replay raised its stored gold to ${earned}`);
+    await page.getByRole('button', { name: 'Back to village', exact: true }).tap();
+    await mapReady(page);
+    check(await page.locator('.wv-heading h1').textContent() === island, `the win returns to ${island}`);
+    await evidence(page, 'back-on-island');
+    await reload(page);
+    await mapReady(page);
+    check((await stored(page)).best[level.id] === earned, 'the new gold survives reload');
+  },
+
+  /** The marble jar and its finishes on the map. */
+  async jar(browser) {
+    const completed = CAMPAIGN.slice(0, 16).map(item => item.id);
+    const page = await open(browser, undefined, undefined, { purpose: 'Sixteen wins with one gold marble each', completed, best: {} });
+    await mapReady(page);
+    const jar = page.locator('.jar'), sheet = page.locator('.jar-sheet');
+    await page.waitForFunction(() => document.querySelector('.jar')?.textContent === '16');
+    await evidence(page, 'jar');
+    await jar.tap();
+    await sheet.waitFor({ state: 'visible' });
+    await sheet.evaluate(element => Promise.all(element.getAnimations().map(animation => animation.finished)));
+    check(await sheet.locator('[data-trim][aria-disabled="false"]').count() === 2, 'sixteen gold marbles open two finishes');
+    await evidence(page, 'finishes');
+    await sheet.locator('[data-trim="silver"]').tap({ force: true });
+    check((await stored(page)).trim === undefined, 'a finish that is not earned is refused');
+    await sheet.locator('[data-trim="brass"]').tap();
+    check((await stored(page)).trim === 'brass', 'an earned finish is stored');
+    await sheet.getByRole('button', { name: 'Close', exact: true }).tap();
+    await reload(page);
+    await mapReady(page);
+    await jar.tap();
+    check(await sheet.locator('[data-trim="brass"]').getAttribute('aria-pressed') === 'true', 'the chosen finish survives reload');
+    await evidence(page, 'finish-after-reload');
   },
 
   async payoff(browser) {

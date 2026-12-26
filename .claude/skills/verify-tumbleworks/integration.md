@@ -14,7 +14,7 @@ Use the [World progression feature recipe](features/world-progression.md) to dri
 
 ## Campaign and Workshop
 
-[`PLAY_ORDER`](../../../src/campaign.ts) registers 60 rounds and 180 puzzles. The village selects a round. Its level menu shows that round’s three puzzles. The [project registry](../../../src/world/workshop-projects.ts) owns each Workshop gate.
+[`PLAY_ORDER`](../../../src/play-order.ts) registers 100 rounds and 300 puzzles on ten islands. The village selects a round. Its level menu shows that round’s three puzzles. The [project registry](../../../src/world/workshop-projects.ts) owns each Workshop gate.
 
 | Project | Chapter (zero-based) | Built local stops |
 | --- | ---: | ---: |
