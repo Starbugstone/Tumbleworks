@@ -15,15 +15,15 @@ import type { Color } from '../sim/types';
 import { ArcadeYard } from './arcade';
 import { COLORS } from './art';
 import { carvedField } from './switch-field';
-import { BEAM, BUTTON_AT, cupAt, FLOOR, FORK_AT, HUB, JAR, jarX, MARBLE_Z, RADIUS, WALL, type Flat } from './switch-layout';
-import { beamGeometry, buttonFace, buttonParts, chockGeometry, cupGeometry, faceGeometry, faceMaterial, FACES, grooveFloor, hubGeometry, INK, jarGeometry, jarGlass, lacquer, LEAN, pinGeometry, printMaterial, ringGeometry, wallBody } from './switch-parts';
+import { BEAM, BUTTON_AT, cupAt, FLOOR, FORK_AT, HUB, JAR, jarFloor, jarX, MARBLE_Z, RADIUS, WALL, type Flat } from './switch-layout';
+import { beamGeometry, buttonFace, buttonParts, chockGeometry, cupGeometry, cupGlow, faceGeometry, faceMaterial, FACES, grooveFloor, hubGeometry, INK, jarGeometry, jarGlass, lacquer, LEAN, pinGeometry, printMaterial, ringGeometry, wallBody } from './switch-parts';
 import { beamAngle, Rolling } from './switch-rolling';
 
 const VIEW = new THREE.Vector3(0, Math.sin(LEAN + 0.21), Math.cos(LEAN + 0.21)), LIGHT = new THREE.Vector3(-0.62, 0.95, 0.85);
 /** Presentation seconds: a guilty group and its cup step forward; marbles put away without a rewind change places. */
 const RAISE = 0.14, PUT_AWAY = 0.2;
 /** How far a guilty marble and a raised cup stand out of the wall. */
-const OUT = 0.9, CUP_OUT = 0.5;
+const OUT = 0.9, CUP_OUT = 0.8;
 const ease = (t: number): number => t * t * (3 - 2 * t);
 const toward = (from: number, to: number, by: number): number => from < to ? Math.min(to, from + by) : Math.max(to, from - by);
 
@@ -50,6 +50,7 @@ export class SwitchScene {
   private readonly crowd: MarbleCrowd;
   private readonly forks: ForkVisual[] = [];
   private readonly cups: THREE.Group[] = [];
+  private readonly glow: THREE.Mesh;
   private readonly jars = new Map<Jar, { readonly group: THREE.Group; readonly hop: Spring }>();
   private readonly outline: THREE.InstancedMesh[] = [];
   private readonly ring: THREE.Mesh;
@@ -119,7 +120,9 @@ export class SwitchScene {
     this.dots = new THREE.InstancedMesh(new THREE.CircleGeometry(0.062, 12), new THREE.MeshBasicMaterial({ color: 0xffe9c4, transparent: true, opacity: 0.62, depthWrite: false, toneMapped: false }), 80);
     this.dots.frustumCulled = false;
     this.dots.renderOrder = 3;
-    this.wall.add(this.ring, this.dots);
+    this.glow = new THREE.Mesh(cupGlow(), this.ring.material);
+    this.glow.visible = false;
+    this.wall.add(this.ring, this.dots, this.glow);
     this.signs = this.buildButton();
     bakeOcclusion(stage.renderer, [body], { minX: -WALL.half - 1.5, maxX: WALL.half + 1.5, minZ: -3, maxZ: 6 });
 
@@ -181,9 +184,9 @@ export class SwitchScene {
     this.spare.push(glass.front, glass.back);
     for (const jar of JARS) {
       const color = board.colors[jar], capacity = capacityOf(board, jar), group = new THREE.Group();
-      const shell = new THREE.Mesh(jarGeometry(color, capacity), plastic), print = new THREE.Mesh(new THREE.PlaneGeometry(1.02, 1.02), this.print(color));
+      const shell = new THREE.Mesh(jarGeometry(color, capacity), plastic), front = jarFloor(capacity) - JAR.foot, side = Math.min(1.45, front * 0.84), print = new THREE.Mesh(new THREE.PlaneGeometry(side, side), this.print(color));
       shell.castShadow = shell.receiveShadow = true;
-      print.position.set(0, JAR.foot + 0.58, 0.228);
+      print.position.set(0, JAR.foot + front / 2, 0.228);
       print.renderOrder = 4;
       group.position.x = jarX(jar);
       group.add(shell, jarGlass(glass, capacity), print);
@@ -368,8 +371,9 @@ export class SwitchScene {
     this.cups.forEach((cup, group) => {
       const mine = this.guilty?.group === group ? up : 0, at = cupAt(group);
       cup.position.set(at.x, at.y, mine * CUP_OUT);
+      if (mine) this.glow.position.copy(cup.position);
     });
-    this.ring.visible = machine.mark !== null;
+    this.ring.visible = this.glow.visible = machine.mark !== null;
     if (!machine.mark) return;
     const { x, y } = FORK_AT[machine.mark.fork]!;
     this.ring.position.set(x, y - 0.34, 0.2);

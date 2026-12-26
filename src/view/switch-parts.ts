@@ -11,7 +11,7 @@ import { BEAM, FLOOR, FORK_AT, HUB, JAR, jarFloor, RADIUS, slotAt, WALL, type Fl
 
 /** How far the wall leans back, so marbles rest in their open grooves. */
 export const LEAN = 0.26;
-export const INK = { groove: 0x3a2b4d, face: 0x6a5b94, ivory: 0xfff0d2, slate: 0x7c7698, dark: 0x2a2140 } as const;
+export const INK = { groove: 0x57426e, face: 0x7667a4, ivory: 0xfff0d2, slate: 0x7c7698, dark: 0x2a2140, well: 0x4b3b68 } as const;
 
 const path = (points: readonly Flat[]): THREE.Vector2[] => points.map(({ x, y }) => new THREE.Vector2(x, y));
 const inside = (point: Flat, loop: readonly Flat[]): boolean => {
@@ -61,8 +61,8 @@ export function wallBody(field: Field): THREE.Mesh<THREE.BufferGeometry, THREE.M
     tinted(pushed(ring(rectangle(panel + 0.02, bottom + edge - 0.02, top - edge + 0.02, 0.35), rectangle(panel - 0.07, bottom + edge + 0.07, top - edge - 0.07, 0.29)), -0.04, 0.14), ARCADE.trim),
     tinted(new THREE.BoxGeometry(half * 2 - 0.5, top - bottom - 0.5, 0.3).translate(0, (top + bottom) / 2, FLOOR - 0.35), ARCADE.edge),
     // The foot stands level on the table while the wall leans.
-    tinted(new RoundedBoxGeometry(half * 2 + 0.5, 0.9, 3.3, 3, 0.2).rotateX(LEAN).translate(0, bottom - 0.12, -0.35), ARCADE.shell),
-    tinted(new RoundedBoxGeometry(half * 2 + 0.2, 0.2, 3.02, 2, 0.08).rotateX(LEAN).translate(0, bottom + 0.42, -0.22), ARCADE.trim),
+    tinted(new RoundedBoxGeometry(half * 2 + 0.44, 1.02, 3.3, 4, 0.24).rotateX(LEAN).translate(0, bottom + 0.02, -0.35), ARCADE.shell),
+    tinted(new RoundedBoxGeometry(half * 2 + 0.62, 0.3, 3.48, 3, 0.1).rotateX(LEAN).translate(0, bottom - 0.42, -0.35), ARCADE.trim),
   ];
   for (const { x, y } of FORK_AT) parts.push(
     tinted(new RoundedBoxGeometry(1.4, 0.13, 0.5, 2, 0.05).translate(x, y - 0.42, FLOOR + 0.24), INK.slate),
@@ -170,6 +170,16 @@ export function cupGeometry(color: Color): THREE.BufferGeometry {
     tinted(pushed(tag, 0.2, 0.3, 0.03).translate(0, -0.5, 0), containerHex(color))]);
 }
 
+/** Shown behind the tag of the cup a lost group came from. */
+export function cupGlow(): THREE.BufferGeometry {
+  const plate = (half: number, back: number, front: number, hex: number): THREE.BufferGeometry => {
+    const shape = new THREE.Shape();
+    roundRect(shape, half, half - 0.04, 0.26);
+    return tinted(pushed(shape, back, front).translate(0, -0.5, 0), hex);
+  };
+  return fuse([plate(0.55, 0.05, 0.09, 0xffffff), plate(0.61, 0, 0.05, 0x1c1430)]);
+}
+
 /** A jar in its colour: a foot with the pattern, two walls and a gold lip. Places in it are pressed into its dark back. */
 export function jarGeometry(color: Color, capacity: number): THREE.BufferGeometry {
   const { half, wall, mouth, foot } = JAR, floor = jarFloor(capacity), out = half + wall, shape = new THREE.Shape();
@@ -180,7 +190,7 @@ export function jarGeometry(color: Color, capacity: number): THREE.BufferGeometr
   for (const [x, y] of [[out, mouth], [half, mouth], [half, floor], [-half, floor], [-half, mouth], [-out, mouth]] as const) shape.lineTo(x, y);
   const parts = [
     sunk(tinted(pushed(shape, FLOOR + 0.03, 0.22, 0.045, 3), containerHex(color)), FLOOR, 0.05, 0.6),
-    tinted(new THREE.BoxGeometry(half * 2, mouth - floor, 0.04).translate(0, (mouth + floor) / 2, FLOOR + 0.06), INK.dark),
+    tinted(new THREE.BoxGeometry(half * 2, mouth - floor, 0.04).translate(0, (mouth + floor) / 2, FLOOR + 0.06), INK.well),
     ...[-1, 1].map((side) => tinted(new RoundedBoxGeometry(wall + 0.1, 0.12, 0.84, 2, 0.05).translate(side * (half + wall / 2 + 0.01), mouth, FLOOR + 0.47), ARCADE.gold)),
   ];
   for (let slot = 0; slot < capacity; slot++) {
@@ -208,7 +218,7 @@ export function printMaterial(color: Color): THREE.MeshBasicMaterial {
   return new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, toneMapped: false });
 }
 
-export const BUTTON_RADIUS = 0.68;
+const BUTTON_RADIUS = 0.64;
 export function buttonParts(): { collar: THREE.BufferGeometry; dome: THREE.BufferGeometry } {
   const lathe = (points: readonly (readonly [number, number])[]): THREE.BufferGeometry => new THREE.LatheGeometry(points.map(([r, y]) => new THREE.Vector2(r, y)), 40).rotateX(Math.PI / 2);
   const r = BUTTON_RADIUS;

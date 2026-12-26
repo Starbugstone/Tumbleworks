@@ -38,7 +38,7 @@ export function carvedField(): Field {
     // The cups hang in one long tray whose floor follows the run under them.
     let d = Math.max(toBox(x, y, -QUEUE.half, QUEUE.half, gutter(0) - 0.4, QUEUE.top, 0.3), gutter(x) - y);
     d = join(d, toSegments(feed, x, y) - GROOVE);
-    for (const path of paths) d = join(d, toSegments(path, x, y) - GROOVE);
+    for (const path of paths) d = join(d, toSegments(path, x, y) - GROOVE, 0.36);
     for (const fork of forks) {
       d = join(d, Math.hypot(x - fork.x, y - fork.y - 0.06) - BEAM.half - 0.16);
       d = join(d, Math.hypot(x - fork.x, y - fork.y + HUB.drop) - HUB.radius - 0.09);
