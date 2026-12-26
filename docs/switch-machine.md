@@ -54,14 +54,25 @@ The dots are the other sign: where the *first* group would go now.
 ## Marbles touch nothing
 
 `tests/switch/clearance.test.ts` plays the real view, with and without motion, and measures every drawn marble against the
-triangles of every visible part in every tick: out, stopped, running back, and when a tap, a press or an undo cuts in.
+triangles of every visible part in every tick, out and back. `tests/switch/interrupt.test.ts` cuts in with a Stop, a Play,
+an Undo, a hint and a fork, alone and in quick succession, and measures the picture drawn at once and all that follow
+until nothing swings. The suite takes a sample of moments; after a change to a path, a part or a spring, run them all
+(about half an hour on four cores):
+
+```sh
+for i in 1 2 3 4; do SWEEP=$i/4 ROOMS=output/current/sweep-$i.txt npx vitest run tests/switch/interrupt.test.ts & done; wait
+EVERY=1 npx vitest run tests/switch/clearance.test.ts   # every setting there is, uncut
+```
+
 `ROOMS=<file>` writes the smallest gap of each kind. What keeps them clear:
 
+- Places come from the clock alone. A spring moves a beam only while no marble can be on one, and a jar only while the
+  marbles in it ride along: never in a rewind.
+- While marbles leave after an Undo, a Play or a change, every part stands as it was last drawn. Then the parts swing home.
 - Without motion a beam turns in one step, once its group stands at the next fork. A group for an outer jar waits once more
   in the shaft, so the next one can take its fork.
 - A lost group and its cup stand out in front of the wall until the player acts. The fork knocks and the ring appears only
   when they are out.
-- When a run is put away, beams and cups wait until the marbles on them are gone.
 
 ## Saves
 

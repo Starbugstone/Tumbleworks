@@ -22,7 +22,7 @@ import { beamAngle, Rolling, steppedAngle, turnsBy } from './switch-rolling';
 const VIEW = new THREE.Vector3(0, Math.sin(LEAN + 0.21), Math.cos(LEAN + 0.21)), LIGHT = new THREE.Vector3(-0.62, 0.95, 0.85);
 /** Presentation seconds: a lost group and its cup step forward; marbles put away without a rewind change places. */
 const RAISE = 0.14, PUT_AWAY = 0.2;
-/** The part of `PUT_AWAY` in which marbles still leave: until then the beams under them stay as they are. */
+/** The part of `PUT_AWAY` in which marbles still leave: until then every part stays as it was drawn under them. */
 const LEAVING = 0.4;
 /** How far a lost group and its cup stand out of the wall: past the ring and everything else on its way home. */
 const OUT = 0.9;
@@ -47,7 +47,12 @@ interface ForkVisual {
   propped: boolean;
 }
 
-/** The Switch Machine: it looks every place up from the machine's clock and keeps only the springs of its own. */
+/**
+ * The Switch Machine: it looks every place up from the machine's clock and keeps only the springs of its own. Two rules
+ * keep parts and marbles in one pose whatever cuts in. A spring moves a beam only while no marble can be on one, and a
+ * jar only while its marbles ride it (`beamFree`, `lift`). And while marbles leave, every part they may touch stands
+ * as it was last drawn.
+ */
 export class SwitchScene {
   readonly camera = new THREE.PerspectiveCamera(20, 1, 1, 300);
   readonly scene: THREE.Scene;
@@ -240,9 +245,11 @@ export class SwitchScene {
     this.forks.forEach((visual, index) => {
       const setting = machine.program[index]!;
       if (setting !== visual.setting) { visual.setting = setting; visual.propped = this.reducedMotion; if (!this.reducedMotion) visual.pop.kick(3.4); }
-      if (!this.reducedMotion) visual.swing.value = visual.angle - this.tilt(index as Fork);
       this.dress(index as Fork);
+      // A Stop only turns the clock round. Anything else empties the machine, and the parts swing home from where they are.
+      if (machine.clock === 0 && !this.reducedMotion) visual.swing.value = visual.angle - this.tilt(index as Fork);
     });
+    if (showing && machine.clock === 0) for (const { group, hop } of this.jars.values()) hop.value = group.position.y;
     if (fork !== undefined) {
       const { x, y } = FORK_AT[fork]!;
       this.sparks.tap(this.world(x, y - HUB.drop, 0.3));
@@ -312,14 +319,14 @@ export class SwitchScene {
     if (!this.resting) this.pictured = false;
     if (machine.mark) this.guilty = machine.mark;
     // Until marbles that leave are gone, the cup they may stand in stays where it is.
-    this.raised = still ? Number(machine.mark !== null) : this.away < LEAVING ? this.raised : toward(this.raised, machine.mark ? 1 : 0, FIXED_SECONDS / RAISE);
+    this.raised = still ? Number(machine.mark !== null) : this.leaving ? this.raised : toward(this.raised, machine.mark ? 1 : 0, FIXED_SECONDS / RAISE);
     this.stale = machine.mark ? 0 : machine.phase === 'set' ? this.stale + FIXED_SECONDS : Infinity;
     // The fork knocks once the group it lost stands clear of it.
     if (machine.mark && this.raised === 1 && !this.shaken) { this.shaken = true; if (!still) this.forks[machine.mark.fork]!.swing.kick(sideOf(this.forks[machine.mark.fork]!.setting, 0) ? -5.2 : 5.2); }
     this.away = Math.min(1, this.away + FIXED_SECONDS / PUT_AWAY);
     this.press.step(FIXED_SECONDS);
-    for (const { swing, pop } of this.forks) { if (this.away >= LEAVING) swing.step(FIXED_SECONDS); pop.step(FIXED_SECONDS); }
-    for (const { hop } of this.jars.values()) hop.step(FIXED_SECONDS);
+    for (const { swing, pop } of this.forks) { if (!this.leaving) swing.step(FIXED_SECONDS); pop.step(FIXED_SECONDS); }
+    if (!this.leaving) for (const { hop } of this.jars.values()) hop.step(FIXED_SECONDS);
     if (machine.phase !== 'won') this.sparks.step(FIXED_SECONDS);
     if (this.shown > 0 && machine.phase === 'set') { this.shown = 0; this.plot(); }
   }
@@ -353,13 +360,18 @@ export class SwitchScene {
     this.drawMarbles();
     this.drawMistake();
     let order = 0;
-    for (const { group, hop } of this.jars.values()) group.position.y = this.lift(hop, order++);
+    if (!this.leaving) for (const { group, hop } of this.jars.values()) group.position.y = this.lift(hop, order++);
     this.stage.draw(this.scene, this.camera);
   }
 
+  private get leaving(): boolean { return this.away < LEAVING; }
+  /** Nothing rolls, or the first marble has not come to a fork yet. A run on show has stopped clear of the fork that knocks. */
+  private get beamFree(): boolean { const { phase } = this.machine; return phase === 'set' || phase === 'stop' || this.shown < TIMING.lead; }
+
   private turn(visual: ForkVisual, fork: Fork): void {
+    if (this.leaving) return;
     const rest = this.tilt(fork), { setting, chocks } = visual, up = rest > 0 ? 1 : -1;
-    let off = visual.swing.value;
+    let off = this.beamFree ? visual.swing.value : 0;
     if (!alternates(setting)) {
       if (off * up > -0.02) visual.propped = true;
       if (visual.propped) off = Math.max(0, off * up) * up;
@@ -371,13 +383,13 @@ export class SwitchScene {
 
   private lift(hop: Spring, order: number): number {
     const t = (this.bow - 0.1 - order * 0.13) / 0.3, bow = t > 0 && t < 1 ? Math.sin(t * Math.PI) * 0.22 : 0;
-    return Math.max(-0.05, Math.min(0.2, hop.value)) + bow;
+    return this.machine.phase === 'back' ? 0 : Math.max(-0.05, Math.min(0.2, hop.value)) + bow;
   }
 
   private drawMarbles(): void {
     const { board, plan, phase } = this.machine, { rolling, at, shown } = this;
     const lifts = JARS.map((jar, index) => this.lift(this.jars.get(jar)!.hop, index));
-    const leaving = this.away < LEAVING, size = leaving ? 1 - this.away / LEAVING : ease((this.away - LEAVING) / (1 - LEAVING));
+    const { leaving } = this, size = leaving ? 1 - this.away / LEAVING : ease((this.away - LEAVING) / (1 - LEAVING));
     let outlined = 0;
     board.delivery.forEach((jar, group) => {
       const out = this.guilty?.group === group ? ease(this.raised) * OUT : 0;
@@ -455,14 +467,14 @@ export class SwitchScene {
   settle(): void {
     this.quiet();
     for (const { swing } of this.forks) swing.reset();
+    for (const { hop } of this.jars.values()) hop.reset();
   }
-  /** Ends what a run left behind. The beams still turn to their settings once the marbles on them are gone. */
+  /** Ends what a run left behind. Beams and jars still swing home once the marbles on them are gone. */
   quiet(): void {
     this.bow = 0;
     this.sparks.clear();
     this.press.reset();
     for (const { pop } of this.forks) pop.reset();
-    for (const { hop } of this.jars.values()) hop.reset();
   }
 
   resize(): void {
