@@ -336,7 +336,7 @@ export class WorldView {
   }
   private disposeValley(): void { this.cancelOverviewGesture(); this.draggedLabel = null; this.valley?.dispose(); this.valley = null; this.valleyAssets = null; }
 
-  workshop(levels: readonly GameLevel[], progress: WorldProgress, focusId?: string): void {
+  workshop(levels: readonly GameLevel[], progress: WorldProgress, focusId?: string, trials?: HTMLElement): void {
     this.disposeValley(); this.panel.classList.remove('wv-overview-panel');
     this.releaseBuildCover(); this.stopFilm(); this.ownership.leave('workshop'); // the retained village, if any, stays behind the panel
     if (!this.scene) this.chapter = Math.max(0, Math.min(Math.floor(Math.min(progress.frontier, Math.max(0, progress.stops.length - 1)) / 10), progress.chapters.length - 1));
@@ -388,6 +388,7 @@ export class WorldView {
       }
       if (group.querySelector('article')) list.append(group);
     }
+    if (trials) list.append(trials);
     this.footer.classList.add('wv-workshop-footer');
     this.footer.replaceChildren(back); this.panel.replaceChildren(list); this.panel.scrollTop = 0;
     this.dirty = true; if (!this.scene) this.drawBlank();

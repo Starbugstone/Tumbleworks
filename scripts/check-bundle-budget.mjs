@@ -14,6 +14,8 @@ const AUDIO_BUDGET = 150_000;
 // The ad preview: only a tester on preprod downloads it (docs/breaks.md), so it is held to its own ceiling and left out
 // of the first download. tests/e2e/breaks-release.spec.ts proves that a player's browser never asks for it.
 const BREAKS_BUDGET = 6_000;
+// Puzzles on trial: main.ts asks for this file on a tester's host only (docs/switch-machine.md), so the same rule holds.
+const TRIALS_BUDGET = 16_000;
 const WORLD_GEOMETRY_BUDGET = 120_000;
 const WORLD_PREVIEW_BUDGET = 100_000;
 const repository = fileURLToPath(new URL('../', import.meta.url));
@@ -71,14 +73,19 @@ if (audioBytes > AUDIO_BUDGET) {
 let total = gzipSync(page, { level: 9 }).length;
 // The cold launcher defers the game engine to a dynamic import. Count its whole JS/CSS closure.
 const bundles = readdirSync(join(directory, 'assets')).filter(file => /\.(js|css)$/.test(file)).map(file => 'assets/' + file);
-const breaks = bundles.filter(file => /^assets\/breaks-[\w-]{8}\.(js|css)$/.test(file));
-if (breaks.some(file => linked.includes(file))) throw new Error('The ad preview must not load with the page');
-const breaksBytes = breaks.reduce((sum, file) => sum + gzipSync(readFileSync(join(directory, file)), { level: 9 }).length, 0);
-if (breaksBytes > BREAKS_BUDGET) {
-  console.error(`Ad preview over budget: ${breaksBytes} bytes of ${BREAKS_BUDGET}`);
-  process.exit(1);
+/** Files only a tester downloads, held to a ceiling of their own. Returns them and their gzipped bytes. */
+function apart(name, label, ceiling) {
+  const files = bundles.filter(file => new RegExp(`^assets/${name}-[\\w-]{8}\\.(js|css)$`).test(file));
+  if (files.some(file => linked.includes(file))) throw new Error(`${label} must not load with the page`);
+  const bytes = files.reduce((sum, file) => sum + gzipSync(readFileSync(join(directory, file)), { level: 9 }).length, 0);
+  if (bytes > ceiling) {
+    console.error(`${label} over budget: ${bytes} bytes of ${ceiling}`);
+    process.exit(1);
+  }
+  return { files, bytes };
 }
-const code = new Set([...linked, ...fonts, ...bundles.filter(file => !breaks.includes(file))]);
+const breaks = apart('breaks', 'Ad preview', BREAKS_BUDGET), trials = apart('trials', 'Puzzles on trial', TRIALS_BUDGET);
+const code = new Set([...linked, ...fonts, ...bundles.filter(file => !breaks.files.includes(file) && !trials.files.includes(file))]);
 for (const file of code) total += gzipSync(readFileSync(join(directory, file)), { level: 9 }).length;
 // Count the textures Vite emits alongside the playable scenes.
 const images = readdirSync(join(directory, 'assets')).filter(file => /\.(webp|avif|png|jpe?g)$/i.test(file));
@@ -96,7 +103,7 @@ const galleries = themes.map(theme => {
 const gallery = galleries.reduce((largest, item) => item.bytes > largest.bytes ? item : largest, { bytes: 0, files: 0 });
 total += gallery.bytes;
 
-const summary = `${total} bytes, ${(total / 1_000_000).toFixed(3)} MB of ${(FIRST_DOWNLOAD_BUDGET / 1_000_000).toFixed(3)} MB (${code.size + sounds.length + images.length + bootFiles.length + 1 + gallery.files} files; audio ${audioBytes}/${AUDIO_BUDGET} bytes; ad preview apart, ${breaksBytes}/${BREAKS_BUDGET} bytes)`;
+const summary = `${total} bytes, ${(total / 1_000_000).toFixed(3)} MB of ${(FIRST_DOWNLOAD_BUDGET / 1_000_000).toFixed(3)} MB (${code.size + sounds.length + images.length + bootFiles.length + 1 + gallery.files} files; audio ${audioBytes}/${AUDIO_BUDGET} bytes; ad preview apart, ${breaks.bytes}/${BREAKS_BUDGET} bytes; puzzles on trial apart, ${trials.bytes}/${TRIALS_BUDGET} bytes)`;
 if (total > FIRST_DOWNLOAD_BUDGET) {
   console.error(`First download over budget by ${total - FIRST_DOWNLOAD_BUDGET} bytes: ${summary}`);
   process.exit(1);

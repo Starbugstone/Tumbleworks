@@ -25,6 +25,7 @@ export class Stage {
   private readonly instancedShadows = new WeakMap<THREE.Scene, Map<boolean, THREE.MeshDepthMaterial>>();
   private compiled = new WeakSet<THREE.Scene>();
   private readonly keys = new WeakMap<THREE.Scene, THREE.DirectionalLight>();
+  private readonly keyFrom = new WeakMap<THREE.Scene, THREE.Vector3>();
   private quality = 0;
   /** The finishing pass, while this phone affords it: the first thing given up when frames run slow. */
   private finish: Finish | null = null;
@@ -94,6 +95,9 @@ export class Stage {
     return scene;
   }
 
+  /** A toy that stands up instead of lying on the table takes its light from elsewhere. Call before `fitShadows`. */
+  lightFrom(scene: THREE.Scene, direction: THREE.Vector3): void { this.keyFrom.set(scene, direction.clone().normalize()); }
+
   /** A kept shadow map is drawn again with the next frame: call when something that casts one appears or moves. */
   refreshShadows(scene: THREE.Scene): void {
     const key = this.keys.get(scene);
@@ -109,7 +113,7 @@ export class Stage {
     if (!key || !points.length) return;
     const bounds = new THREE.Box3().setFromPoints(points.map((point) => new THREE.Vector3(point.x, point.y, point.z)));
     bounds.getCenter(key.target.position);
-    key.position.copy(key.target.position).addScaledVector(key.shadow.autoUpdate ? KEY_FROM : SUN_FROM, 60);
+    key.position.copy(key.target.position).addScaledVector(this.keyFrom.get(scene) ?? (key.shadow.autoUpdate ? KEY_FROM : SUN_FROM), 60);
     key.target.updateMatrixWorld();
     key.updateMatrixWorld();
     const view = new THREE.Matrix4().lookAt(key.position, key.target.position, key.up).setPosition(key.position).invert();

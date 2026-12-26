@@ -1,0 +1,244 @@
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { candy, moulded, standing } from '../engine/candy';
+import type { Glass } from '../engine/glass';
+import { GROUP, type Setting } from '../switch/rules';
+import type { Color } from '../sim/types';
+import { ARCADE, bodyPlastic, fuse, roundRect, tinted } from './arcade';
+import { cargoInk, containerHex, drawSymbol } from './art';
+import { contours, type Field } from './switch-field';
+import { BEAM, FLOOR, FORK_AT, HUB, JAR, jarFloor, RADIUS, slotAt, WALL, type Flat } from './switch-layout';
+
+/** How far the wall leans back, so marbles rest in their open grooves. */
+export const LEAN = 0.26;
+export const INK = { groove: 0x3a2b4d, face: 0x6a5b94, ivory: 0xfff0d2, slate: 0x7c7698, dark: 0x2a2140 } as const;
+
+const path = (points: readonly Flat[]): THREE.Vector2[] => points.map(({ x, y }) => new THREE.Vector2(x, y));
+const inside = (point: Flat, loop: readonly Flat[]): boolean => {
+  let odd = false;
+  loop.forEach((a, i) => { const b = loop[(i + 1) % loop.length]!; if (a.y > point.y !== b.y > point.y && point.x < (b.x - a.x) * (point.y - a.y) / (b.y - a.y) + a.x) odd = !odd; });
+  return odd;
+};
+/** Outlines nested in one another, as solid shapes with holes: solid outside, hollow within, solid again within that. */
+function shapes(loops: readonly (readonly Flat[])[]): THREE.Shape[] {
+  const around = loops.map((loop) => loops.filter((other) => other !== loop && inside(loop[0]!, other)));
+  return loops.flatMap((loop, i) => {
+    if (around[i]!.length % 2) return [];
+    const shape = new THREE.Shape(path(loop));
+    shape.holes = loops.filter((_, j) => around[j]!.length === around[i]!.length + 1 && around[j]!.includes(loop)).map((hole) => new THREE.Path(path(hole)));
+    return [shape];
+  });
+}
+const rectangle = (half: number, low: number, high: number, corner: number): THREE.Vector2[] => {
+  const shape = new THREE.Shape();
+  roundRect(shape, half, (high - low) / 2, corner);
+  return shape.getPoints(8).map((point) => point.add(new THREE.Vector2(0, (high + low) / 2)));
+};
+/** Pushes shapes out from `back` to `front`, rolled over at the front edge. */
+function pushed(outline: THREE.Shape | THREE.Shape[], back: number, front: number, roll = 0, segments = 2): THREE.BufferGeometry {
+  return new THREE.ExtrudeGeometry(outline, { depth: front - back - roll * 2, bevelEnabled: roll > 0, bevelThickness: roll, bevelSize: roll, bevelOffset: -roll, bevelSegments: segments, curveSegments: 10 }).translate(0, 0, back + roll);
+}
+/** Deeper is darker, whatever the light does. */
+function sunk(geometry: THREE.BufferGeometry, back: number, front: number, darkest: number): THREE.BufferGeometry {
+  const at = geometry.getAttribute('position'), paint = geometry.getAttribute('color');
+  for (let i = 0; i < at.count; i++) {
+    const tone = darkest + (1 - darkest) * Math.min(1, Math.max(0, (at.getZ(i) - back) / (front - back)));
+    paint.setXYZ(i, paint.getX(i) * tone, paint.getY(i) * tone, paint.getZ(i) * tone);
+  }
+  return geometry;
+}
+const ring = (outer: THREE.Vector2[], inner: THREE.Vector2[]): THREE.Shape => { const shape = new THREE.Shape(outer); shape.holes = [new THREE.Path(inner)]; return shape; };
+
+/** The wall itself, one draw: carved face, gold edging, ivory frame, foot and the brackets the forks turn on. */
+export function wallBody(field: Field): THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial> {
+  const { half, top, bottom, panel } = WALL;
+  const edge = half - panel, face = rectangle(panel + 0.03, bottom + edge - 0.03, top - edge + 0.03, 0.36);
+  const parts = [
+    sunk(tinted(pushed(shapes([face, ...contours(field, 0)]), FLOOR - 0.02, 0), INK.face), FLOOR, -0.05, 0.42),
+    // Set back a hair from the groove's own wall and proud of the face: gold and lacquer never share a plane.
+    tinted(pushed(shapes([...contours(field, 0.016), ...contours(field, 0.085)]), -0.03, 0.05), ARCADE.gold),
+    tinted(pushed(ring(rectangle(half, bottom, top, 0.62), rectangle(panel, bottom + edge, top - edge, 0.34)), FLOOR - 0.45, 0.3, 0.09, 4), ARCADE.shell),
+    tinted(pushed(ring(rectangle(panel + 0.02, bottom + edge - 0.02, top - edge + 0.02, 0.35), rectangle(panel - 0.07, bottom + edge + 0.07, top - edge - 0.07, 0.29)), -0.04, 0.14), ARCADE.trim),
+    tinted(new THREE.BoxGeometry(half * 2 - 0.5, top - bottom - 0.5, 0.3).translate(0, (top + bottom) / 2, FLOOR - 0.35), ARCADE.edge),
+    // The foot stands level on the table while the wall leans.
+    tinted(new RoundedBoxGeometry(half * 2 + 0.5, 0.9, 3.3, 3, 0.2).rotateX(LEAN).translate(0, bottom - 0.12, -0.35), ARCADE.shell),
+    tinted(new RoundedBoxGeometry(half * 2 + 0.2, 0.2, 3.02, 2, 0.08).rotateX(LEAN).translate(0, bottom + 0.42, -0.22), ARCADE.trim),
+  ];
+  for (const { x, y } of FORK_AT) parts.push(
+    tinted(new RoundedBoxGeometry(1.4, 0.13, 0.5, 2, 0.05).translate(x, y - 0.42, FLOOR + 0.24), INK.slate),
+    tinted(new RoundedBoxGeometry(0.2, 0.7, 0.3, 2, 0.05).translate(x, y - 0.33, FLOOR + 0.14), INK.slate));
+  const body = new THREE.Mesh(fuse(parts), standing(bodyPlastic()));
+  body.name = 'switch-wall';
+  body.renderOrder = 2;
+  body.castShadow = body.receiveShadow = true;
+  return body;
+}
+
+/** The bottom of every groove, shaded where it meets a wall. */
+export function grooveFloor(field: Field): THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial> {
+  const { columns, rows, step, left, bottom, values } = field, data = new Uint8Array(columns * rows * 4), base = new THREE.Color(INK.groove);
+  const [r, g, b] = [base.r, base.g, base.b].map((v) => new THREE.Color(v, v, v).getHex(THREE.SRGBColorSpace) & 255) as [number, number, number];
+  for (let i = 0; i < values.length; i++) {
+    const deep = Math.min(1, Math.max(0, -values[i]! / 0.3)), tone = 0.5 + 0.5 * deep * (2 - deep);
+    data.set([r * tone, g * tone, b * tone, 255], i * 4);
+  }
+  const map = new THREE.DataTexture(data, columns, rows);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.minFilter = map.magFilter = THREE.LinearFilter;
+  map.needsUpdate = true;
+  const width = (columns - 1) * step, height = (rows - 1) * step;
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height).translate(left + width / 2, bottom + height / 2, FLOOR), standing(candy(new THREE.MeshStandardMaterial({ map, roughness: 0.5 }))));
+  mesh.renderOrder = 2;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+export const lacquer = (color: number, roughness = 0.3): THREE.MeshStandardMaterial => standing(candy(new THREE.MeshStandardMaterial({ color, roughness, vertexColors: true })));
+
+/** Flat on top, where the marbles roll, and full underneath like a boat. */
+export function beamGeometry(): THREE.BufferGeometry {
+  const { half, top } = BEAM, shape = new THREE.Shape();
+  shape.moveTo(-half, top);
+  shape.lineTo(half, top);
+  shape.quadraticCurveTo(half + 0.02, top - 0.17, half - 0.14, top - 0.2);
+  shape.quadraticCurveTo(0.3, -0.2, 0, -0.22);
+  shape.quadraticCurveTo(-0.3, -0.2, -half + 0.14, top - 0.2);
+  shape.quadraticCurveTo(-half - 0.02, top - 0.17, -half, top);
+  return moulded(tinted(pushed(shape, FLOOR + 0.03, 0.06, 0.035, 3), 0xffffff), 0.66, 1.12);
+}
+/** The block that props a fixed beam's high end. */
+export function chockGeometry(right: boolean): THREE.BufferGeometry {
+  const corners = [[0.3, -0.34], [0.7, -0.34], [0.7, 0.13], [0.3, -0.05]].map(([x, y]) => new THREE.Vector2(right ? x : -x!, y));
+  const shape = new THREE.Shape(right ? corners : corners.reverse());
+  return tinted(pushed(shape, FLOOR + 0.05, 0.02, 0.03), 0xffffff);
+}
+export function hubGeometry(): THREE.BufferGeometry {
+  return tinted(new THREE.LatheGeometry([[0, 0.7], [0.38, 0.7], [0.395, 0.74], [0.45, 0.74], [HUB.radius, 0.7], [HUB.radius, 0]].map(([r, y]) => new THREE.Vector2(r, y)).reverse(), 32).rotateX(Math.PI / 2).translate(0, 0, FLOOR + 0.02), 0xffffff);
+}
+
+/** One printed face for each setting, in one picture. Light with two arrows takes turns; dark with one never moves. */
+export const FACES: readonly Setting[] = ['L', 'l', 'r', 'R'];
+export function faceMaterial(): THREE.MeshBasicMaterial {
+  const cell = 128, canvas = document.createElement('canvas');
+  canvas.width = cell * FACES.length;
+  canvas.height = cell;
+  const ctx = canvas.getContext('2d')!;
+  FACES.forEach((setting, index) => {
+    const fixed = setting === 'L' || setting === 'R', left = setting === 'L' || setting === 'l';
+    ctx.save();
+    ctx.translate(cell * (index + 0.5), cell / 2);
+    ctx.fillStyle = fixed ? '#241b38' : '#fff6e2';
+    ctx.fillRect(-cell / 2, -cell / 2, cell, cell);
+    if (!left) ctx.scale(-1, 1);
+    ctx.lineJoin = 'round';
+    const arrow = (tip: number, back: number, high: number): void => { ctx.beginPath(); ctx.moveTo(tip, 0); ctx.lineTo(back, -high); ctx.lineTo(back, high); ctx.closePath(); };
+    if (fixed) {
+      ctx.fillStyle = ctx.strokeStyle = '#fff6e2';
+      ctx.lineWidth = 8;
+      arrow(-42, -2, 34); ctx.fill(); ctx.stroke();
+      ctx.fillRect(-6, -13, 46, 26);
+    } else {
+      ctx.fillStyle = ctx.strokeStyle = '#241b38';
+      ctx.lineWidth = 7;
+      arrow(-44, -8, 30); ctx.fill(); ctx.stroke();
+      arrow(44, 10, 27); ctx.stroke();
+    }
+    ctx.restore();
+  });
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 4;
+  return new THREE.MeshBasicMaterial({ map, toneMapped: false });
+}
+export function faceGeometry(setting: Setting): THREE.BufferGeometry {
+  const geometry = new THREE.CircleGeometry(0.385, 32), uv = geometry.getAttribute('uv'), cell = FACES.indexOf(setting);
+  for (let i = 0; i < uv.count; i++) uv.setX(i, (uv.getX(i) + cell) / FACES.length);
+  return geometry;
+}
+
+/** A cup: two slanted cheeks that hold the heap, and a tag with its colour and pattern in front. */
+export function cupGeometry(color: Color): THREE.BufferGeometry {
+  const cheek = (side: number): THREE.BufferGeometry => {
+    const shape = new THREE.Shape([[0.5, -0.2], [0.55, -0.2], [0.47, -0.8], [0.4, -0.8]].map(([x, y]) => new THREE.Vector2(x! * side, y)));
+    return tinted(pushed(shape, FLOOR + 0.04, 0.2), containerHex(color));
+  };
+  const tag = new THREE.Shape(), rim = new THREE.Shape();
+  roundRect(tag, 0.4, 0.36, 0.15);
+  roundRect(rim, 0.47, 0.43, 0.2);
+  return fuse([cheek(-1), cheek(1),
+    tinted(pushed(rim, 0.1, 0.24, 0.03).translate(0, -0.5, 0), INK.ivory),
+    tinted(pushed(tag, 0.2, 0.3, 0.03).translate(0, -0.5, 0), containerHex(color))]);
+}
+
+/** A jar in its colour: a foot with the pattern, two walls and a gold lip. Places in it are pressed into its dark back. */
+export function jarGeometry(color: Color, capacity: number): THREE.BufferGeometry {
+  const { half, wall, mouth, foot } = JAR, floor = jarFloor(capacity), out = half + wall, shape = new THREE.Shape();
+  shape.moveTo(-out, foot + 0.12);
+  shape.quadraticCurveTo(-out, foot, -out + 0.12, foot);
+  shape.lineTo(out - 0.12, foot);
+  shape.quadraticCurveTo(out, foot, out, foot + 0.12);
+  for (const [x, y] of [[out, mouth], [half, mouth], [half, floor], [-half, floor], [-half, mouth], [-out, mouth]] as const) shape.lineTo(x, y);
+  const parts = [
+    sunk(tinted(pushed(shape, FLOOR + 0.03, 0.22, 0.045, 3), containerHex(color)), FLOOR, 0.05, 0.6),
+    tinted(new THREE.BoxGeometry(half * 2, mouth - floor, 0.04).translate(0, (mouth + floor) / 2, FLOOR + 0.06), INK.dark),
+    ...[-1, 1].map((side) => tinted(new RoundedBoxGeometry(wall + 0.1, 0.12, 0.84, 2, 0.05).translate(side * (half + wall / 2 + 0.01), mouth, FLOOR + 0.47), ARCADE.gold)),
+  ];
+  for (let slot = 0; slot < capacity; slot++) {
+    const at = slotAt('b', capacity, slot), x = at.x - slotAt('b', capacity, GROUP - 1).x;
+    parts.push(tinted(new THREE.RingGeometry(RADIUS * 0.6, RADIUS * 0.8, 20).translate(x, at.y, FLOOR + 0.09), INK.slate));
+  }
+  return fuse(parts);
+}
+export const jarGlass = (glass: Glass, capacity: number): THREE.Mesh => {
+  const floor = jarFloor(capacity), pane = new THREE.Mesh(new THREE.PlaneGeometry(JAR.half * 2, JAR.mouth - floor), glass.flat);
+  pane.position.set(0, (JAR.mouth + floor) / 2, 0.12);
+  pane.renderOrder = 4;
+  return pane;
+};
+/** The pattern printed straight on a jar's coloured foot or a cup's tag. */
+export function printMaterial(color: Color): THREE.MeshBasicMaterial {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 128;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = cargoInk(color);
+  drawSymbol(ctx, color, 64, 64, 52);
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 4;
+  return new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, toneMapped: false });
+}
+
+export const BUTTON_RADIUS = 0.68;
+export function buttonParts(): { collar: THREE.BufferGeometry; dome: THREE.BufferGeometry } {
+  const lathe = (points: readonly (readonly [number, number])[]): THREE.BufferGeometry => new THREE.LatheGeometry(points.map(([r, y]) => new THREE.Vector2(r, y)), 40).rotateX(Math.PI / 2);
+  const r = BUTTON_RADIUS;
+  return {
+    collar: fuse([tinted(lathe([[r + 0.2, 0], [r + 0.2, 0.1], [r + 0.14, 0.17], [r + 0.07, 0.17], [r + 0.03, 0.1], [r + 0.03, 0.02]]), ARCADE.gold), tinted(new THREE.CircleGeometry(r + 0.05, 40).translate(0, 0, 0.012), INK.dark)]),
+    dome: tinted(lathe([[r, -0.1], [r, 0.26], [r - 0.05, 0.35], [r - 0.16, 0.4], [r * 0.4, 0.43], [0, 0.435]]), 0xffffff),
+  };
+}
+/** Play, and stop while marbles roll. */
+export function buttonFace(rolling: boolean): THREE.MeshBasicMaterial {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 128;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = ctx.strokeStyle = '#3a2350';
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 14;
+  ctx.beginPath();
+  if (rolling) ctx.rect(38, 38, 52, 52);
+  else { ctx.moveTo(46, 32); ctx.lineTo(98, 64); ctx.lineTo(46, 96); ctx.closePath(); }
+  ctx.fill();
+  ctx.stroke();
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 4;
+  return new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, toneMapped: false });
+}
+/** The head of a fork's axle, in front of its beam. */
+export const pinGeometry = (): THREE.BufferGeometry =>
+  tinted(new THREE.LatheGeometry([[0.13, 0], [0.13, 0.05], [0.1, 0.09], [0, 0.11]].map(([r, y]) => new THREE.Vector2(r, y)), 20).rotateX(Math.PI / 2).translate(0, -0.03, 0.05), 0xffffff);
+/** Round the fork that went wrong: white with a dark edge, so it shows on every part of the wall. */
+export const ringGeometry = (): THREE.BufferGeometry => fuse([
+  tinted(new THREE.TorusGeometry(1.12, 0.085, 10, 56), 0xffffff),
+  tinted(new THREE.TorusGeometry(1.12, 0.14, 8, 56).scale(1, 1, 0.5).translate(0, 0, -0.03), 0x1c1430)]);
