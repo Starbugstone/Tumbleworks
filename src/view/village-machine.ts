@@ -34,7 +34,7 @@ import type { VillageAuxiliary, VillageAuxiliaryPose } from '../world/village-mo
 import { VILLAGE_RADIUS, villagePort, type VillagePlan, type VillagePort, type VillageStation, type VillageProfile, type VillageVec3 } from '../world/village-plan';
 import { islandHoist } from './island-hoists';
 import { Avalanche } from './avalanche';
-import { carrierContact, hasVillageCarrier, isVillageTrack, mechanismMatrix, villageEase, villageChannelGeometry, villageSpanGeometry, stonewareSpandrel, villageFloorDepth, villageBearingCap } from './machine-primitives';
+import { carrierContact, hasCounterweight, hasVillageCarrier, isVillageTrack, mechanismMatrix, villageEase, villageChannelGeometry, villageSpanGeometry, stonewareSpandrel, villageFloorDepth, villageBearingCap } from './machine-primitives';
 
 type Assets = { model(name: string, material: THREE.Material): THREE.Group };
 interface Mover { readonly group: THREE.Group; readonly station: VillageStation; readonly auxiliary?: VillageAuxiliary; readonly carrierLocal?: boolean; rest?: THREE.Matrix4;
@@ -315,7 +315,7 @@ export class VillageMachine {
   }
   dispose(): void {
     if (this.disposed) return; this.disposed = true; this.staticProof?.dispose(); this.staticConstruction?.dispose(); this.pending?.return(); this.pending = undefined;
-    this.axle?.dispose();
+    this.axle?.dispose(); this.avalanche?.dispose();
     this.geometries.forEach(g => g.dispose()); this.geometries.clear(); this.root.removeFromParent();
   }
   private mesh(parent: THREE.Group, geometry: THREE.BufferGeometry, color: number): THREE.Mesh {
@@ -648,8 +648,8 @@ export class VillageMachine {
       group.matrixWorldNeedsUpdate = true; fixed.add(group);
     }
     // The last island's carriage runs on a bed beneath it instead of hanging from a gallows.
-    const bed = this.plan.chapter === 9 && mechanism.kind === 'translating' ? mechanism.travel : undefined;
-    if (!bed && (station.retention || mechanism.kind === 'wheelbucket' || mechanism.kind === 'translating' || mechanism.kind === 'suspended')) {
+    const bed = mechanism.kind === 'translating' && !hasCounterweight(this.plan.chapter, mechanism) ? mechanism.travel : undefined;
+    if (station.retention || hasCounterweight(this.plan.chapter, mechanism)) {
       const cinematic=this.route.mode==='cinematic';
       const source:CinematicSource = cinematic?cinematicSource(station,this.driveDistance(station),this.groundHeightAt,VILLAGE_SHAPES[this.plan.chapter]?.[station.stop]?.sourceX):sourceMountLayout(station, this.driveDistance(station), this.groundHeightAt);
       const weight = new THREE.Group(); weight.name = `village-${station.stop}-weight`;

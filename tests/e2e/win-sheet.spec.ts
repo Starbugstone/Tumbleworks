@@ -63,6 +63,19 @@ test('the sheet rises, seats three marbles in turn, and Play next works from its
   await expect(page.locator('#win')).toBeHidden();
 });
 
+test('the three target dots are all lit only when the target was reached', async ({ page }) => {
+  await open(page, 'loop-1');
+  const lit = await page.evaluate(async () => {
+    const { WinSheet } = await import(/* @vite-ignore */ '/src/rewards/win-sheet.ts' as string) as typeof import('../../src/rewards/win-sheet');
+    const sheet = new WinSheet();
+    return ([[1, 5], [2, 5], [4, 5], [5, 5], [1, 2], [2, 2], [3, undefined]] as const).map(([best, target]) => {
+      sheet.fill({ gold: 2, seats: [0, 1], hinted: false, best, target, moves: false, place: '', pips: [], action: '', build: false });
+      return Number(sheet.element.style.getPropertyValue('--won'));
+    });
+  });
+  expect(lit).toEqual([1, 2, 2, 3, 1, 3, 3]);
+});
+
 for (const surface of ['sheet', 'toy'] as const) test(`a tap on the ${surface} skips to the end state`, async ({ page }) => {
   await open(page, 'loop-1');
   await win(page, 'loop-1');
@@ -243,6 +256,8 @@ test('skipping to the result leaves no Funnel Sort box in the air', async ({ pag
   await page.evaluate(() => document.getElementById('restart')!.click());
   const flying = await page.evaluate((order) => {
     const { app } = (window as unknown as GameWindow).tumbleworks;
+    // The belt ran while the page loaded: from tick 0 the last box always leaves at the same moment.
+    document.getElementById('restart')!.click();
     const { rules } = app.runtime.game as unknown as { rules: { funnelCount: number } };
     const { boxes } = (app.runtime as unknown as { view: { boxes: Map<string, { leapAge: number; group: { visible: boolean } }> } }).view;
     const leaping = () => [...boxes.values()].filter(({ leapAge, group }) => leapAge >= 0 && group.visible).length;

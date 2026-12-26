@@ -7,7 +7,7 @@ import {VillageOrientation} from './village-orientation';
 import {VillageAdmissibilityError,type VillageLedgerEntry,type VillageContactWitness} from './village-contact';
 import { VillageTerminalPath } from './village-terminal';
 import * as THREE from 'three';
-import { carrierEdges, carrierContact, hasVillageCarrier, isVillageTrack, mechanismMatrix, villageEase } from '../view/machine-primitives';
+import { carrierEdges, carrierContact, hasCounterweight, hasVillageCarrier, isVillageTrack, mechanismMatrix, villageEase } from '../view/machine-primitives';
 import { VILLAGE_DURATION, villagePort } from './village-plan';
 import type { VillagePlan, VillagePort, VillageVec3 } from './village-plan';
 import { validateVillagePlan } from './village-validation';
@@ -97,7 +97,7 @@ export class VillageProgram {
     this.authoredPlan = plan;
     this.stations = [...plan.stations].sort((a, b) => a.stop - b.stop);
     this.contacts = [...this.stations].reverse().map(s => ({ stop: s.stop, start: s.start, contact: s.contact, end: s.end,
-      moverIds: s.terminalCapture ? [`village-${s.stop}-damper`] : isVillageTrack(s.mechanism) ? [] : [...(hasVillageCarrier(s.mechanism) ? [`village-${s.stop}-carrier`] : []), ...(['wheelbucket', 'translating', 'suspended'].includes(s.mechanism.kind) ? [`village-${s.stop}-weight`] : []), ...(s.retention?.opening==='captive-leaf'?[`village-${s.stop}-fork`,`village-${s.stop}-capture-head`,`village-${s.stop}-head-frame`]:[]), ...(s.mechanism.kind === 'wheelbucket' ? [`village-${s.stop}-wheel`] : s.mechanism.kind === 'escapement' || s.mechanism.kind === 'striker' ? [`village-${s.stop}-${s.mechanism.kind}`, ...(s.mechanism.kind === 'escapement' ? [`village-${s.stop}-gear`, `village-${s.stop}-top`] : [])] : [])] }));
+      moverIds: s.terminalCapture ? [`village-${s.stop}-damper`] : isVillageTrack(s.mechanism) ? [] : [...(hasVillageCarrier(s.mechanism) ? [`village-${s.stop}-carrier`] : []), ...(hasCounterweight(plan.chapter, s.mechanism) ? [`village-${s.stop}-weight`] : []), ...(s.retention?.opening==='captive-leaf'?[`village-${s.stop}-fork`,`village-${s.stop}-capture-head`,`village-${s.stop}-head-frame`]:[]), ...(s.mechanism.kind === 'wheelbucket' ? [`village-${s.stop}-wheel`] : s.mechanism.kind === 'escapement' || s.mechanism.kind === 'striker' ? [`village-${s.stop}-${s.mechanism.kind}`, ...(s.mechanism.kind === 'escapement' ? [`village-${s.stop}-gear`, `village-${s.stop}-top`] : [])] : [])] }));
     this.beats = this.contacts;
     this.cuts = plan.camera.slice(1).map(s => s.start);
     const segments: VillageSegment[] = [];

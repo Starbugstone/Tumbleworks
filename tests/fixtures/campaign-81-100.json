@@ -502,7 +502,7 @@
     "slot": "ordinary",
     "id": "loop-125",
     "game": "loop",
-    "hash": "55b2085be2717d1b",
+    "hash": "9813effd71f898e8",
     "decision": "Open lane 2's green mouth or start digging lane 3 for a red one; lane 1 would take all ten loose reds at once, but then the reds lane 3 needs are in the truck queued behind it.",
     "source": {
       "family": "expansion-81-guided",
@@ -659,7 +659,7 @@
     "slot": "ordinary",
     "id": "loop-129",
     "game": "loop",
-    "hash": "7921b987b54dc9ef",
+    "hash": "559b1d592512f281",
     "decision": "Work down lane 3 to its green mouth before tapping the linked pair; tapping the pair first finishes lane 1 at once, but twelve greens stay on the loop and leave it two places short.",
     "source": {
       "family": "expansion-81-guided",

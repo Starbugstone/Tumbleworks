@@ -7,7 +7,7 @@ description: Drive Tumbleworks (Funnel Sort, Loop Sort, Tube Sort), its village 
 
 Tumbleworks is a phone-first browser game: a Three.js canvas (the toy) under a slim DOM HUD. The player's phone is about 375x690 CSS px held upright; that is the default viewport here. The repo's rules live in `AGENTS.md`; the feature map in [`features/README.md`](features/README.md) lists what to drive.
 
-All six production films use `VillageCinematic`, with continuous authored motion
+Every production film uses `VillageCinematic`, with continuous authored motion
 and path-length timing. Each film ends in its own village. Force and torque
 certificates belong to offline research. See [World and Workshop checks](integration.md).
 
@@ -20,6 +20,7 @@ RUN_ID="verify-$(date -u +%Y%m%dT%H%M%S)-$$"
 .claude/skills/verify-tumbleworks/scripts/launch.sh "$RUN_ID"
 ```
 
+- A second checkout or worktree needs its own server: export `COMPOSE_PROJECT_NAME` and a free `TUMBLEWORKS_PORT` before launch, doctor, every journey and cleanup. With the default project name the scripts would reuse a container that serves the other checkout.
 - Keep this unique run ID for launch, doctor, every journey and cleanup. Use only letters, digits, underscores and hyphens. Launch refuses an existing lease with the same ID.
 - If the `dev` service is already running, the script reuses it. The owner usually leaves it up for their phone. Reuse grants no authority to stop it.
 - If it isn't, the script runs `docker compose up -d --build dev`. Under a lock, it records the exact container ID and whether this run started it in `output/current/verify/.sessions/<run>`; reusers also receive a lease.
@@ -34,7 +35,7 @@ RUN_ID="$RUN_ID" .claude/skills/verify-tumbleworks/scripts/doctor.sh
 
 This check is read-only. It confirms:
 
-- the service is running and port 5180 answers 200;
+- the service is running, serves this checkout, and its port (5180 or `TUMBLEWORKS_PORT`) answers 200;
 - which commit, branch and how many changed files are being served (Vite serves uncommitted edits);
 - a real browser boot reaches the map, its first stop opens a playable board, the boot message clears, and the level menu lists exactly the first round’s three puzzles.
 
@@ -43,14 +44,14 @@ Run it first, and again whenever a journey fails strangely. A boot over 90 s usu
 ## Drive
 
 ```sh
-docker compose --profile e2e run --rm -e npm_config_cache=/app/output/.npm-cache e2e npx -y tsx@4.23.15 .claude/skills/verify-tumbleworks/scripts/tw.ts <journey> [level] --run "$RUN_ID" [--desktop]
+.claude/skills/verify-tumbleworks/scripts/tw.sh <journey> [level] --run "$RUN_ID" [--desktop]
 ```
 
-The project doesn't install `tsx`, so `npx` fetches the pinned version once into `output/.npm-cache` (git-ignored), where the throwaway container keeps it for later runs.
+The script runs `tw.ts` in the Playwright container. The project doesn't install `tsx`, so `npx` fetches the pinned version once into `output/.npm-cache` (git-ignored), where the throwaway container keeps it for later runs.
 
-`level` is a stable ID (`board-31`, `loop-41`, `tube-1`) or a 1-based campaign number. A bank board outside the campaign, such as `board-202`, `loop-201` or `tube-201`, opens through the game's development route `/?try=<id>`. Use the same `--run <id>` for every journey of one verification, so the evidence lands in one folder. Campaign membership comes from `PLAY_ORDER`, never the numeric suffix of an ID.
+`level` is a stable ID (`board-31`, `loop-41`, `tube-1`) or a 1-based campaign number. A bank board outside the campaign, such as `loop-201`, `loop-202` or `tube-201`, opens through the game's development route `/?try=<id>`. Use the same `--run <id>` for every journey of one verification, so the evidence lands in one folder. Campaign membership comes from `PLAY_ORDER`, never the numeric suffix of an ID.
 
-Use a stable ID with `--workshop` on `win`, `jam`, `controls` or `render`, for example `win board-212 --workshop --run "$RUN_ID"`. Run `workshop board-212 --run "$RUN_ID"` to enter through the footer and chooser. Scope the footer to `#world-workshop` because the building hammer shares its accessible name. Use [`workshop-projects.spec.ts`](../../../tests/e2e/workshop-projects.spec.ts) to prove unlocking through play and reward persistence. A fixture only establishes the prerequisite for ordinary project gameplay.
+Use a stable ID with `--workshop` on `win`, `jam`, `controls` or `render`, for example `win board-212 --workshop --run "$RUN_ID"`. Run `workshop board-212 --run "$RUN_ID"` to enter through the footer and chooser. The footer button `#world-workshop` is the only way in; the hammer on the building is a 3D sign without a tap target. Use [`workshop-projects.spec.ts`](../../../tests/e2e/workshop-projects.spec.ts) to prove unlocking through play and reward persistence. A fixture only establishes the prerequisite for ordinary project gameplay.
 
 | Journey | Proves |
 | --- | --- |
@@ -62,12 +63,15 @@ Use a stable ID with `--workshop` on `win`, `jam`, `controls` or `render`, for e
 | `map` | Real touches complete all three games at the first stop, build it, unlock the next stop, persist through reload and require a map tap to enter that next stop. The paused puzzle does not advance on the map. |
 | `workshop <level>` | The map footer opens the complete exported chooser, a real touch opens the exact Workshop ID/source, and the level menu returns to the chooser, then Back to the village returns to the map without changing campaign stops. |
 | `render <level>` | A settled scene census: draw calls, triangles, shader programs and pixel ratio after up to three taps, settling after each. This is not a busy-frame or performance measurement. |
+| `continue` | The 240-level save opens on Windward Ridge, Play next level enters level 241, its win and every older result survive reload, and level 242 comes next. |
+| `gold <level>` | With every stop built and one level short of gold, a touch on that island in the valley and on `Gold 88/90` replays exactly that level. The win returns to the same island with its new gold stored. |
+| `jar` | The marble jar's count, an unearned finish refused by touch, and the chosen finish kept through reload. |
 | `payoff board-31` | Real touches followed by captures of left/right/middle landings and the completed box's departure. |
 
 How the driver plays:
 
-- **Input.** Board taps are `page.touchscreen.tap` at points from `app.debugTargets()`, the game's own projection of `supply<n>` (Funnel crates), `lane<n>` (Loop lorries) and `tube<n>` (tubes). HUD controls go through `getByRole('button', { name })`: `Restart`, `Undo`, `Hint`, `Fast forward ×3 (hold)`, `Fast forward ×5 (hold)`, `Sound`, `Next level`, `Keep looking`. The level pill is `#levels-toggle` and a level row is `.chip[data-level="<0-based index>"]`. `#menu-settings` opens settings and `#menu-back` returns to the rows.
-- **Map CTA.** `.wv-play` is `▶ Play next level` / `▶ Jouer le niveau suivant` and resumes the campaign frontier. Completed-location Film is secondary while puzzles remain, with accessible name `Film · Watch your machine`; Film becomes the sole primary action when the whole campaign is complete. `world.spec.ts` holds this CTA's browser proof. Existing `tw map` stop-button coverage does not imply it drove the primary CTA.
+- **Input.** Board taps are `page.touchscreen.tap` at points from `app.debugTargets()`, the game's own projection of `supply<n>` (Funnel crates), `lane<n>` (Loop lorries) and `tube<n>` (tubes). HUD controls go through `getByRole('button', { name })`: `Restart`, `Undo`, `Hint`, `Fast forward ×3 (hold)`, `Fast forward ×5 (hold)`, `Sound`. The win sheet's button is `#win-next` (`Play next`, `Build`, `Back to village`, `Back to workshop`) and the jam card's are `#card-restart` and `#card-action` (Undo). The level pill is `#levels-toggle` and a level row is `.chip[data-level="<0-based index>"]`. `#menu-settings` opens settings and `#menu-back` returns to the rows.
+- **Map CTA.** `.wv-play` is `▶ Play next level` / `▶ Jouer le niveau suivant` and resumes the campaign frontier. Completed-location Film is secondary while puzzles remain, with accessible name `Film · Watch your machine`. When the whole campaign is complete, `.wv-gold` replaces Play until the island in view holds all its gold; then Film (`▶ Watch your machine`) is the sole action. `tw continue` taps Play and `tw gold` taps the gold button; `tw map` uses the stop buttons.
 - **Clock.** The journeys set `app.manualClock` and move time with `app.advance()`, the same path a display frame takes, because software frames take about a quarter of a second. Input is never faked: no journey calls `activate()` or edits rule state.
 - **Winning and losing orders** come from `tests/witnesses.ts` and `tests/variety-witnesses.ts` (Funnel and Loop), Tube solutions in `src/puzzles/{levels,variety-boards}.ts`, and the two Tube variety jam paths in `tests/puzzles/tube-variety-fixtures.ts`. That is the same data the browser specs use.
 
@@ -92,7 +96,7 @@ Proof standards:
 - Drive the real user path. Capture the action and the resulting state, not only the final screen.
 - Check the side effect a player relies on, such as stored completion surviving a reload.
 - The controls journey restarts with the manual clock stopped, records the fingerprint just before the accepted action, proves a change before any tick, lets the motion settle, then reads Undo immediately without advancing another tick. Restart is compared against the original tick-zero fingerprint. The fingerprints cover Funnel Sort physics, rules and machine control, Loop Sort rules and machine control, and the full Tube Sort rule state.
-- Report a journey that could not run (no authored order or an unknown board ID) as not verified, not as passed through another route. Known bank boards outside the campaign use `/?try=<id>`; exported Workshop levels require `--workshop` and their own source. Workshop wins check Back to workshop, unchanged campaign completion, saved completion and `.wv-workshop-check` in the chooser after reload. The level menu shows one round in campaign gameplay and a single row in a Workshop puzzle or standalone trial. On a completed row check `.chip.completed` and stored ID. The visible ✓ is only on an inactive completed row.
+- Report a journey that could not run (no authored order or an unknown board ID) as not verified, not as passed through another route. Known bank boards outside the campaign use `/?try=<id>`; exported Workshop levels require `--workshop` and their own source. Workshop wins check Back to workshop, unchanged campaign completion, saved completion and `.wv-workshop-check` in the chooser after reload. The level menu shows one round in campaign gameplay and a single row in a Workshop puzzle or standalone trial. On a completed campaign row check `.chip.completed`, its gold marbles (`.level-gold`) and the stored ID.
 - To show the owner a visual change, put the screenshots side by side. The owner is colour-blind and judges containers by their patterns: say which pattern and colour each container shows.
 - Browser timings here measure SwiftShader, not a phone. For frame cost, use the tools under "Rendering cost" in `docs/verification.md`.
 - World rendering uses [`world-performance.spec.ts`](../../../tests/e2e/world-performance.spec.ts). Use a serial, single-worker run with raw JSON reporting (`PLAYWRIGHT_JSON_OUTPUT_FILE`, `--reporter=list,json`) and the [versioned summarizer](../../../scripts/summarize-world-measurements.mjs). Record the source and harness revision. Keep film draws, hidden game work and workload guards visible in the report. See [`integration.md`](integration.md) for the current world checks.

@@ -1,6 +1,6 @@
 # Level menu and progress
 
-The level pill opens a compact menu with the village and round and its three named puzzles. Settings and help contains the pattern legend, language switch, How to play, and a button to copy the current game for a bug report. Wins and the best gold result are stored by stable ID. [Wins and gold marbles](wins.md) covers where a win leads.
+The level pill opens a compact menu with the village and round and its three named puzzles. Settings and help contains the pattern legend, language switch, How to play, and a button to copy the current game for a bug report when the address has `?diagnostics`. Wins and the best gold result are stored by stable ID. [Wins and gold marbles](wins.md) covers where a win leads.
 
 ## Sub-features
 
@@ -13,8 +13,8 @@ The level pill opens a compact menu with the village and round and its three nam
 
 ## How to get to it (user POV)
 
-- Tap Open level menu (`#levels-toggle`). To change rounds, return to the village and tap another available stop.
-- Tap Settings and help (`#menu-settings`) for language, patterns and replay copy. Back to levels (`#menu-back`) returns to the rows.
+- Tap the level pill (`#levels-toggle`). To change rounds, return to the village and tap another available stop.
+- Tap Settings and help (`#menu-settings`) for language and patterns. Open the game with `/?diagnostics` for the replay copy (`#copy-replay`). Back to levels (`#menu-back`) returns to the rows.
 
 ## Driving it with tw
 
@@ -26,5 +26,5 @@ The level pill opens a compact menu with the village and round and its three nam
 ## Gotchas
 
 - The three-row menu fits without scrolling. Settings and help can scroll if its contents overflow.
-- The pill's visible text includes the number, count and game name. Its accessible name is Open level menu or Ouvrir le menu des niveaux. Use `#levels-toggle`.
+- The pill's visible text includes the number, count and game name. Its accessible name is Levels or Niveaux. Use `#levels-toggle`.
 - Play next follows the stop’s remaining puzzles, so playing a later row first can send the player back to an earlier unfinished row.

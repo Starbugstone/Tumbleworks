@@ -1,5 +1,14 @@
 # Verification
 
+## Rounds 81–100 on preprod — 26 December 2026
+
+- GitHub played all 300 levels to a win by touch on 757a6a2 (run 51968302434, 27 of 27 jobs), with the browser specs and the
+  frame-time checks passing on GitHub's software renderer.
+- On the hosted preprod build d5b7fca: a finished 240-level save opened level 241 with its completions and gold intact, before
+  and after a reload; the finale film started and played; no other site was contacted, the ad preview included; no page errors.
+- Not checked: a physical phone, the new films at full length in real time, and the viewport sweep over all 300 levels.
+- Open: faint dark specks in the water beside some shores on the map, seen only in software rendering; cause not found.
+
 ## Drawing cost of the arcade boards — 25 December 2026
 
 The arcade update (08ef8af) was slower than `main` (51d5653) on the busiest Funnel Sort board. The toy's body fills 37% of

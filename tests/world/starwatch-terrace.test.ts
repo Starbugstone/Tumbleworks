@@ -1,12 +1,15 @@
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { Box3, Matrix4, Vector3, type Object3D } from 'three';
+import { Box3, Matrix4, Mesh, MeshBasicMaterial, Ray, Vector3, type Object3D } from 'three';
 import { miniatureLand } from '../../src/view/island-miniature';
+import { starwatchDial } from '../../src/view/starwatch-star';
+import { WorldKitAssets } from '../../src/view/world-kit';
 import { STAR, starPoint } from '../../src/world/starwatch-star';
 import type { VillageCinematic } from '../../src/world/village-cinematic';
-import { VILLAGE_SCENE_PLANS } from '../../src/world/village-plans';
+import { VILLAGE_SCENE_PLANS, villageScenePlan } from '../../src/world/village-plans';
 import { builtChapter } from './built-chapter';
 import { cinematicWorld } from './cinematic-world-fixture';
-import { visible } from './village-geometry';
+import { surfaceTriangles, type SurfaceTriangle } from './surface-overlap';
+import { trackCrossings, visible } from './village-geometry';
 
 const STOPS = Array.from({ length: 10 }, (_, stop) => stop);
 let f: ReturnType<typeof cinematicWorld>, route: VillageCinematic;
@@ -18,6 +21,10 @@ const named = (name: string): Object3D => {
   return found;
 };
 
+it('names only moving parts it really has', () => {
+  for (const { moverIds } of route.contacts) for (const id of moverIds) expect(() => named(id)).not.toThrow();
+});
+
 it('adds exactly one star point for each stop built, and none before the first', () => {
   try {
     for (const built of [0, 1, 2, 5, 9, 10]) {
@@ -25,6 +32,68 @@ it('adds exactly one star point for each stop built, and none before the first',
       expect(STOPS.filter(stop => visible(named(`star-point-${stop}`))), `${built} stops built`).toEqual(STOPS.slice(0, built));
     }
   } finally { f.world.update(builtChapter(9), false); }
+});
+
+// Solids of the terrace by name. The dial is the coping, the causeway with its kerbs, and the hub.
+type Solid = readonly [name: string, faces: readonly SurfaceTriangle[]];
+const solid = (name: string, root: Object3D): Solid => [name, surfaceTriangles(root)];
+let dial: Solid, stars: Solid[], timbers: Solid[];
+beforeAll(() => {
+  f.machine.apply(0);
+  dial = solid('dial', new Mesh(starwatchDial()));
+  stars = STOPS.map(stop => solid(`star-point-${stop}`, named(`star-point-${stop}`)));
+  timbers = STOPS.map(stop => solid(`village-foundation-${stop}`, named(`village-foundation-${stop}`)));
+});
+const touching = new Map<string, number>();
+/** Pairs of solids whose faces pass through each other. Nothing here moves, so each pair is measured once. */
+function crossings(first: readonly Solid[], second: readonly Solid[]): string[] {
+  const found: string[] = [];
+  for (const [a, surface] of first) for (const [b, other] of second) {
+    if (a === b) continue;
+    const key = [a, b].sort().join(' through ');
+    if (!touching.has(key)) touching.set(key, trackCrossings(surface, other).length);
+    if (touching.get(key)) found.push(`${key}: ${touching.get(key)}`);
+  }
+  return [...new Set(found)];
+}
+/** Crossing faces miss a part that is swallowed whole, such as a stud inside a kerb. */
+function swallowed([name, faces]: Solid): string[] {
+  const down = new Vector3(0, -1, 0), hit = new Vector3(), roof = dial[1].filter(face => face.normal.y > .5);
+  return faces.flatMap(({ a, b, c }) => [a, b, c]).filter(p => {
+    const ray = new Ray(new Vector3(p.x, 9, p.z), down);
+    return roof.some(face => p.x >= face.bounds.min.x && p.x <= face.bounds.max.x && p.z >= face.bounds.min.z && p.z <= face.bounds.max.z
+      && ray.intersectTriangle(face.a, face.b, face.c, false, hit) && hit.y > p.y + .002);
+  }).map(p => `${name} at ${p.toArray().map(v => v.toFixed(2)).join()}`);
+}
+
+it.each([...STOPS, 10])('keeps star points, studs, dial and waiting timbers out of each other with %i stops built', built => {
+  try {
+    f.world.update(builtChapter(9, built), false);
+    const standing = stars.filter(([name]) => visible(named(name))), waiting = timbers.filter(([name]) => visible(named(name)));
+    expect(standing).toHaveLength(built);
+    expect(waiting).toHaveLength(10 - built);
+    expect([...crossings([...standing, ...waiting], [dial, ...standing, ...waiting]), ...standing.flatMap(swallowed)]).toEqual([]);
+  } finally { f.world.update(builtChapter(9), false); }
+});
+
+it('keeps the star, the dial, the scenery and the machine from passing through one another', () => {
+  const plan = villageScenePlan(9), kit = new WorldKitAssets(true), material = new MeshBasicMaterial();
+  const scenery = [{ ...plan.workshop.house, model: 'house-a' }, ...plan.scenery].map((piece, i): Solid => {
+    const model = kit.model(piece.model, material);
+    model.position.fromArray(piece.position); model.rotation.y = piece.yaw; model.scale.setScalar(piece.scale);
+    return solid(`${piece.model} ${i}`, model);
+  });
+  const machine: Solid[] = [];
+  f.machine.root.traverse(part => {
+    if (part instanceof Mesh && !part.name.startsWith('star-point')) machine.push([`${part.name} ${machine.length}`, surfaceTriangles(part).filter(face => face.mesh === part)]);
+  });
+  expect(scenery.length).toBeGreaterThan(40);
+  expect(machine.length).toBeGreaterThan(60);
+  expect(crossings(stars, [...scenery, ...machine])).toEqual([]);
+  expect(crossings(scenery, [dial, ...scenery, ...machine, ...timbers])).toEqual([]);
+  // The piers of the road inward are footed in the causeway and the hub, as the receiver's post is.
+  expect(crossings([dial], machine.filter(([name]) => !/^village-support-[1-4]-|^village-stop-0-static-Cylinder/.test(name)))).toEqual([]);
+  material.dispose();
 });
 
 it('spreads ten separate points evenly round the socket and closes on the longest, due north', () => {
@@ -38,7 +107,7 @@ it('spreads ten separate points evenly round the socket and closes on the longes
     expect(box.min.y).toBeLessThan(STAR.water);
     for (const [x, z] of [[box.min.x, box.min.z], [box.max.x, box.max.z]] as const)
       expect(Math.max(Math.abs(x - STAR.centre[0]), Math.abs(z - STAR.centre[1]))).toBeLessThanOrEqual(reach + .1);
-    expect(reach).toBeLessThan(STAR.pool * Math.cos(Math.PI / 10) + .05);
+    expect(reach).toBeLessThan(STAR.pool - .3);
   }
 });
 

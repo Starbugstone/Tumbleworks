@@ -45,6 +45,8 @@ export class WinSheet {
     const { best, target, moves } = result;
     const { classList } = this.element;
     set('number', target === undefined ? `${best}` : `${best}/${target}`);
+    // Three dots stand for the target, whatever its length: the last one lights only when it was reached.
+    this.element.style.setProperty('--won', `${target === undefined || best >= target ? 3 : Math.min(2, best)}`);
     set('place', result.place);
     set('action', result.action);
     classList.toggle('hinted', result.hinted);

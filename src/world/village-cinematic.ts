@@ -2,6 +2,7 @@ import { Matrix4, Quaternion, Vector3 } from "three";
 import {
   carrierContact,
   carrierEdges,
+  hasCounterweight,
   hasVillageCarrier,
   isVillageTrack,
   mechanismMatrix,
@@ -557,7 +558,7 @@ export class VillageCinematic implements VillageRoute {
           end: time,
           moverIds: [
             ...(moving ? [`village-${stop}-carrier`] : []),
-            ...(s.retention||['wheelbucket','translating','suspended'].includes(m.kind)?[`village-${stop}-weight`]:[]),
+            ...(s.retention||hasCounterweight(plan.chapter,m)?[`village-${stop}-weight`]:[]),
             ...(s.retention ? [`village-${stop}-fork`] : []),
             ...(s.retention&&VILLAGE_SHAPES[plan.chapter]?.[stop]?.role?[`village-${stop}-capture-head`]:[]),
             ...(s.retention&&VILLAGE_SHAPES[plan.chapter]?.[stop]?.layout==='keyed-prismatic'?[`village-${stop}-head-frame`]:[]),

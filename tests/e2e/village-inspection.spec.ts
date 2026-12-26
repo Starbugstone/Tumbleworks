@@ -29,7 +29,7 @@ const saveState = (page: Page) => page.evaluate(() => [
 
 test('native touch orbits from a marker, pinches, pans, cancels and resets without replaying a level',async({page}, testInfo)=>{
   const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
-  await page.addInitScript(completed=>localStorage.setItem('tumbleworks.progress.v1',JSON.stringify({completed,muted:true})),CAMPAIGN.slice(0,30).map(l=>l.id));
+  await page.addInitScript(completed=>localStorage.setItem('tumbleworks.progress.v1',JSON.stringify({completed,muted:true,poured:3*completed.length})),CAMPAIGN.slice(0,30).map(l=>l.id));
   await page.goto('/?fx=0');await ready(page);
   await page.getByRole('button',{name:'Previous location',exact:true}).tap();await ready(page);
   const initial=await pose(page),save=await saveState(page);
@@ -87,7 +87,7 @@ test('all campaign islands and earned buildings render through an orbit sweep',a
     await ready(page);await draw(page);await expect(page.getByRole('button',{name:'Reset village view'})).toBeHidden();
     const blockedPins=await page.locator('.map-stop[data-status="built"]:visible').evaluateAll(buttons=>buttons.filter(button=>{const r=button.getBoundingClientRect();return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest('button')!==button;}).map(button=>button.getAttribute('data-round')));
     expect(blockedPins).toEqual([]);
-    const landmark = ['harbour-beacon', 'palm-house', 'grain-barn', 'civic-clock', 'fell-cottage', 'bottle-kiln', 'salt-windpump', 'beehive-kiln'][chapter]!;
+    const landmark = ['harbour-beacon', 'palm-house', 'grain-barn', 'civic-clock', 'fell-cottage', 'bottle-kiln', 'salt-windpump', 'beehive-kiln', 'refuge-hut', 'observatory-dome'][chapter]!;
     const projects = WORKSHOP_PROJECTS.filter(project => project.chapter === chapter).map(project => `project-${project.id}`);
     const census = await page.evaluate(({ chapter, landmark, projects }) => {
       const app = (window as unknown as InspectionWindow).tumbleworks.app;
