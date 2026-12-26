@@ -315,7 +315,15 @@
       "patch": "#C5DE86",
       "water": "#62B4DA",
       "bank": "#F3F0CF"
-    }
+    },
+    "print": "islands/windward-ridge/workshop.webp",
+    "demo": [
+      {
+        "level": "village",
+        "name": "Windward Ridge",
+        "image": "islands/windward-ridge/workshop.webp"
+      }
+    ]
   },
   {
     "id": "starwatch-terrace",
@@ -342,7 +350,15 @@
       "patch": "#A3D386",
       "water": "#5AAAD6",
       "bank": "#FBEBC4"
-    }
+    },
+    "print": "islands/starwatch-terrace/workshop.webp",
+    "demo": [
+      {
+        "level": "village",
+        "name": "Starwatch Terrace",
+        "image": "islands/starwatch-terrace/workshop.webp"
+      }
+    ]
   },
   {
     "id": "summit-workshop",
