@@ -17,15 +17,19 @@ export interface StarPoint {
   readonly shoulder: number;
   readonly tip: number;
   readonly halfWidth: number;
+  /** The inlay's place along the point and to its left, and its size. */
+  readonly stud: readonly [along: number, left: number, size: number];
 }
 /**
  * One point per stop. The first build lays the point beside the tongue and each later one the next
  * round the dial, so the star closes on its longest point, due north, at the release gantry.
  */
 export function starPoint(stop: number): StarPoint {
-  const bearing = 126 + 36 * stop, north = stop === 9;
-  return stop % 2 ? { bearing, inner: 1.98, shoulder: 3.05, tip: north ? 7.72 : stop === 1 ? 7.5 : 6.75, halfWidth: .92 }
-    : { bearing, inner: 1.98, shoulder: 2.75, tip: 4.75, halfWidth: .70 };
+  const bearing = 126 + 36 * stop, shoulder = stop % 2 ? 3.05 : 2.75;
+  // The causeway crosses the ridges of the two points beside it, so their inlays sit on the open faces.
+  const stud = stop === 1 ? [3.34, -.41, 1] as const : stop === 2 ? [2.98, .385, .7] as const : [shoulder, 0, 1] as const;
+  return stop % 2 ? { bearing, inner: 1.98, shoulder, tip: stop === 9 ? 7.72 : stop === 1 ? 7.35 : 6.75, halfWidth: .92, stud }
+    : { bearing, inner: 1.98, shoulder, tip: 4.75, halfWidth: .70, stud };
 }
 
 /** A regular ten-sided outline with a corner due north. */

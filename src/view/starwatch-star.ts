@@ -11,6 +11,54 @@ export const RAIL = 0x43516b, PIER = 0xb9b3a4, PIER_CAP = 0xd2cbba;
 /** One inlay for each island the player built, in the order they were built. */
 const ISLANDS = [0xc66c4b, 0x528b86, 0xd59a52, 0x68769e, 0x587980, 0x8fc3c4, 0xb8a8a0, 0x47677b, 0x688594, BRASS];
 
+type Flat = readonly [number, number];
+/** The causeway's joints: each point of its centre line and the direction across it. */
+const JOINTS = STARWATCH_TONGUE.map(([x, z], i, path) => {
+  const [ax, az] = path[i - 1] ?? [x, z], [bx, bz] = path[i + 1] ?? [x, z], l = Math.hypot(bx - ax, bz - az);
+  const across: Flat = [(bz - az) / l, (ax - bx) / l];
+  return { at: (d: number): Flat => [x + across[0] * d, z + across[1] * d] };
+});
+const KERB = 1.02;
+/** The ground each length of the causeway stands on, a hair wide of its kerbs. Ends first, then the two long sides. */
+const FOOTPRINT = JOINTS.slice(1).map((end, i) => {
+  const start = JOINTS[i]!, w = KERB + .03, last = i === JOINTS.length - 2 ? .12 : 0;
+  const [a, b, c, d] = [start.at(-w), end.at(-w), end.at(w), start.at(w)] as const;
+  const on = ([x, z]: Flat): Flat => [x + last, z];
+  return { middle: [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2] as Flat, edges: [[d, a], [on(b), on(c)], [a, on(b)], [on(c), d]] as const };
+});
+/**
+ * What is left of a face once the causeway has its ground, each piece a convex polygon. `cut` receives
+ * the edges newly opened along a kerb, so that the solid can be closed there.
+ */
+function besideCauseway(face: readonly Point[], cut?: (a: Point, b: Point, towards: Flat) => void): readonly (readonly Point[])[] {
+  let pieces = [face];
+  for (const { middle, edges } of FOOTPRINT) pieces = pieces.flatMap(piece => {
+    const kept: Point[][] = [], opened: [Point, Point][] = [];
+    let rest: readonly Point[] = piece;
+    for (const [n, [a, b]] of edges.entries()) {
+      const nx = b[1] - a[1], nz = a[0] - b[0], l = Math.hypot(nx, nz) * Math.sign(nx * (a[0] - middle[0]) + nz * (a[1] - middle[1]));
+      const out = rest.map(p => ((p[0] - a[0]) * nx + (p[2] - a[1]) * nz) / l);
+      const inside: Point[] = [], outside: Point[] = [], seam: Point[] = [];
+      rest.forEach((p, i) => {
+        const q = rest[(i + 1) % rest.length]!, u = out[i]!, v = out[(i + 1) % rest.length]!;
+        if (u <= 1e-7) inside.push(p);
+        if (u >= -1e-7) outside.push(p);
+        if (Math.abs(u) <= 1e-7) seam.push(p);
+        else if (Math.abs(v) > 1e-7 && u * v < 0) {
+          const t = u / (u - v), m: Point = [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t];
+          inside.push(m); outside.push(m); seam.push(m);
+        }
+      });
+      if (out.some(d => d > 1e-7)) { kept.push(outside); if (n > 1 && seam.length === 2) opened.push([seam[0]!, seam[1]!]); }
+      if (!out.some(d => d < -1e-7)) return [piece]; // This length of the causeway misses the face.
+      rest = inside;
+    }
+    for (const [a, b] of opened) cut?.(a, b, middle);
+    return kept;
+  });
+  return pieces;
+}
+
 /** Faces of a convex solid may be given in either order; `inside` is any point within it. */
 class Solids extends WorkshopFaces {
   outward(inside: Point, paint: number, a: Point, b: Point, c: Point, d?: Point): void {
@@ -33,31 +81,45 @@ class Solids extends WorkshopFaces {
 
 /** One ridged ivory ray of the star. It stands on the pool floor and carries its island's inlay. */
 export function starPointGeometry(stop: number): BufferGeometry {
-  const g = new Solids(), { bearing, inner, shoulder, tip, halfWidth } = starPoint(stop);
+  const g = new Solids(), point = starPoint(stop), { bearing, inner, shoulder, tip, halfWidth } = point;
   const angle = bearing * Math.PI / 180, c = Math.cos(angle), s = Math.sin(angle);
   const at = (along: number, left: number, y: number): Point =>
     [STAR.centre[0] + along * c - left * s, y, STAR.centre[1] - along * s - left * c];
   const inside = at((inner + tip) / 2, 0, .3), low = -.06, edge = .34;
   // The root is cut square so that ten neighbours leave the hub free.
-  const root = Math.min(halfWidth, .46);
+  const root = Math.min(halfWidth, .46), crossed = stop === 1 || stop === 2;
+  const lay = (paint: number, face: readonly Point[], top = false, core = inside) => {
+    if (!crossed) { g.outward(core, paint, face[0]!, face[1]!, face[2]!, face[3]); return; }
+    // The two points beside the causeway end against its kerbs, closed by a wall of their own.
+    const wall = top ? (p: Point, q: Point, [x, z]: Flat) => g.outward([2 * p[0] - x, 0, 2 * p[2] - z], SKIRT, p, q, [q[0], low, q[2]], [p[0], low, p[2]]) : undefined;
+    for (const triangle of face[3] ? [[face[0]!, face[1]!, face[2]!], [face[0]!, face[2]!, face[3]]] : [face])
+      for (const piece of besideCauseway(triangle, wall))
+        for (let i = 2; i < piece.length; i++) g.outward(core, paint, piece[0]!, piece[i - 1]!, piece[i]!);
+  };
   const ridge: readonly Point[] = [at(inner, 0, .58), at(shoulder, 0, .70), at(tip, 0, .40)];
   for (const side of [-1, 1]) {
     const rim: readonly Point[] = [at(inner, side * root, edge), at(shoulder, side * halfWidth, edge), at(tip, side * .035, edge)];
     const paint = side > 0 ? IVORY : SHADED;
     for (let i = 0; i < 2; i++) {
-      g.outward(inside, paint, rim[i]!, rim[i + 1]!, ridge[i + 1]!, ridge[i]!);
+      lay(paint, [rim[i]!, rim[i + 1]!, ridge[i + 1]!, ridge[i]!], true);
       const [a, b] = [rim[i]!, rim[i + 1]!];
-      g.outward(inside, SKIRT, a, b, [b[0], low, b[2]], [a[0], low, a[2]]);
+      lay(SKIRT, [a, b, [b[0], low, b[2]], [a[0], low, a[2]]]);
     }
   }
   for (const [along, half] of [[inner, root], [tip, .035]] as const)
-    g.outward(inside, SKIRT, at(along, -half, low), at(along, half, low), at(along, half, edge), at(along, -half, edge));
-  g.outward(inside, SHADED, at(inner, -root, edge), at(inner, root, edge), ridge[0]!);
-  g.outward(inside, SHADED, at(tip, -.035, edge), at(tip, .035, edge), ridge[2]!);
-  // The inlay is a raised stud: its girdle is buried in the ridge and only its faces show.
-  const stud = at(shoulder, 0, .72), crown = at(shoulder, 0, .86);
-  const corners = [at(shoulder - .34, 0, .62), at(shoulder, .27, .55), at(shoulder + .42, 0, .60), at(shoulder, -.27, .55)];
-  corners.forEach((a, i) => g.outward([stud[0], .5, stud[2]], ISLANDS[stop]!, a, corners[(i + 1) % 4]!, crown));
+    lay(SKIRT, [at(along, -half, low), at(along, half, low), at(along, half, edge), at(along, -half, edge)]);
+  lay(SHADED, [at(inner, -root, edge), at(inner, root, edge), ridge[0]!]);
+  lay(SHADED, [at(tip, -.035, edge), at(tip, .035, edge), ridge[2]!]);
+  // The inlay is a raised stud: its girdle is buried in the faces and only its own four show.
+  const [along, left, size] = point.stud;
+  const surface = (a: number, l: number) => {
+    const t = a < shoulder ? (a - inner) / (shoulder - inner) : (a - shoulder) / (tip - shoulder);
+    const [crest, width] = a < shoulder ? [.58 + .12 * t, root + (halfWidth - root) * t] : [.70 - .30 * t, halfWidth + (.035 - halfWidth) * t];
+    return crest + (edge - crest) * Math.abs(l) / width;
+  };
+  const crown = at(along, left, surface(along, left) + .16 * size);
+  const corners = ([[-.34, 0], [0, .27], [.42, 0], [0, -.27]] as const).map(([u, v]) => { const a = along + u * size, l = left + v * size; return at(a, l, surface(a, l) - .045); });
+  corners.forEach((a, i) => g.outward([crown[0], crown[1] - .4, crown[2]], ISLANDS[stop]!, a, corners[(i + 1) % 4]!, crown));
   return g.finish();
 }
 
@@ -92,16 +154,14 @@ export function starwatchDial(): BufferGeometry {
     }
   }
   // The tongue: one solid causeway from the gate to the hub, kerbed in pale stone.
-  STARWATCH_TONGUE.slice(1).forEach(([bx, bz], i, path) => {
-    const [ax, az] = STARWATCH_TONGUE[i]!, before = STARWATCH_TONGUE[i - 1] ?? [ax, az], after = path[i + 1] ?? [bx, bz];
-    const normal = (u: readonly [number, number], v: readonly [number, number]) => { const l = Math.hypot(v[0] - u[0], v[1] - u[1]); return [(v[1] - u[1]) / l, (u[0] - v[0]) / l] as const; };
-    const n = normal(before as readonly [number, number], [bx, bz]), m = normal([ax, az], after as readonly [number, number]);
-    const last = STARWATCH_TONGUE.length - 1, level = (k: number) => Math.max(STAR.tongue + .06, STAR.terrace + .03 - Math.max(0, k - 1) * .10);
-    const y0 = level(i), y1 = level(i + 1), inside: Point = [(ax + bx) / 2, 0, (az + bz) / 2];
-    const p = (across: number, y: number): Point => [ax + n[0] * across, y, az + n[1] * across], q = (across: number, y: number): Point => [bx + m[0] * across, y, bz + m[1] * across];
-    g.outward(inside, CAUSEWAY, p(-.80, y0), q(-.80, y1), q(.80, y1), p(.80, y0));
+  JOINTS.slice(1).forEach((end, i) => {
+    const start = JOINTS[i]!, last = STARWATCH_TONGUE.length - 1, level = (k: number) => Math.max(STAR.tongue + .06, STAR.terrace + .03 - Math.max(0, k - 1) * .10);
+    const y0 = level(i), y1 = level(i + 1);
+    const between = (d: number, y: number): Point => { const [a, b] = [start.at(d), end.at(d)]; return [(a[0] + b[0]) / 2, y, (a[1] + b[1]) / 2]; };
+    const p = (across: number, y: number): Point => { const [x, z] = start.at(across); return [x, y, z]; }, q = (across: number, y: number): Point => { const [x, z] = end.at(across); return [x, y, z]; };
+    g.outward(between(0, 0), CAUSEWAY, p(-.80, y0), q(-.80, y1), q(.80, y1), p(.80, y0));
     for (const side of [-1, 1]) {
-      const a = side * .80, b = side * 1.02, core: Point = [inside[0] + (n[0] + m[0]) * side * .455, .2, inside[2] + (n[1] + m[1]) * side * .455];
+      const a = side * .80, b = side * KERB, core = between(side * .91, .2);
       g.outward(core, COPING, p(a, y0 + .10), q(a, y1 + .10), q(b, y1 + .10), p(b, y0 + .10));
       g.outward(core, COPING_SIDE, p(a, y0 - .04), q(a, y1 - .04), q(a, y1 + .10), p(a, y0 + .10));
       g.outward(core, COPING_SIDE, p(b, water), q(b, water), q(b, y1 + .10), p(b, y0 + .10));
