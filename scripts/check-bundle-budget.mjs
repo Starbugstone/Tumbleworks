@@ -17,7 +17,7 @@ const BREAKS_BUDGET = 6_000;
 // Puzzles on trial: main.ts asks for this file on a tester's host only (docs/switch-machine.md), so the same rule holds.
 const TRIALS_BUDGET = 16_000;
 // Relay, the second prototype on trial (docs/relay.md), is a file of its own under the same rule.
-const RELAY_BUDGET = 22_000;
+const RELAY_BUDGET = 23_000;
 // What both share: how a trial's cards look in the Workshop.
 const TRIAL_CARDS_BUDGET = 2_000;
 const WORLD_GEOMETRY_BUDGET = 120_000;

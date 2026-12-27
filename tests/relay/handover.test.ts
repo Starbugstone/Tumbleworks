@@ -20,7 +20,7 @@ afterEach(() => vi.unstubAllGlobals());
 const [share, shares] = (process.env['HANDS'] ?? '0/1').split('/').map(Number) as [number, number];
 vi.setConfig({ testTimeout: share ? 1_800_000 : 60_000 });
 const ALPHAS = [0, 0.25, 0.5, 0.75, 0.99];
-/** No marble goes further than this from one picture to the next, a quarter of a tick later or, after a tap, up to one earlier. */
+/** No marble goes further than this from one picture to the next, a quarter of a tick later. A tap draws its tick again from the start. */
 const FAR = 1.3;
 const matrix = new THREE.Matrix4();
 /** The least room between two marbles as drawn, and the furthest one has gone since the picture before, those of one colour being alike. */
@@ -59,10 +59,11 @@ function racked(id: RelayId, line: string): TubeState {
 /** Drags a group over so many ticks, lets go at this tick, watches until everything is at rest, and takes back what was moved. */
 function drag(opened: Opened, { id, line, from, to, over, release, end, reduced = false, height = 0 }: Drag, whole: boolean): { frames: number; count: number } {
   const { runtime, view, game } = opened, told = `${id} "${line}"${reduced ? ' reduced' : ''} ${from}>${to} over ${over} let go at ${release}, ${end}`, room = rooms(), start = undone(opened), last = new Map<number, THREE.Vector3>();
-  let frames = 0;
-  const look = (): void => { for (const alpha of ALPHAS) {
+  let frames = 0, drawn = -1, first = new Map<number, THREE.Vector3>();
+  const look = (): void => { if (drawn === game.steps) { last.clear(); for (const [id, was] of first) last.set(id, was); } for (const alpha of ALPHAS) {
     runtime.render(alpha, 0); frames++;
     const { gap, where, far, who } = apart(view, last);
+    if (!alpha && drawn !== game.steps) { drawn = game.steps; first = new Map(last); }
     if (far > FAR && !reduced) throw new Error(`${told}: marble ${who} is seen ${far.toFixed(2)} further on at once, at tick ${game.steps} and ${alpha}`);
     if (!newPicture(view)) continue;
     // Up to the tick it is let go a drag is the same whenever that is. Marbles in the dish and on the belt have their own check.

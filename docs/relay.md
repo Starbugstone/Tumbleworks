@@ -54,6 +54,28 @@ It came too early, and that is all the card says.
 `tests/relay/ends.test.ts` checks this from every tick between that tip and the card, with none, one or two more actions in between
 (`ENDS=1/6` to `ENDS=6/6` for every tick; the suite takes one in five).
 
+## What a tube is, and where its marbles are
+
+A tap is accepted at once and seen in about half a second, so the picture is often behind the rules. One rule keeps that fair:
+
+> **What a tube is comes from the accepted rack, at once: which marbles it has, whether it is a crate, its pattern, and what a finger
+> takes from it. Movement only decides where marbles are drawn.**
+
+- **Patterns.** Those beside a tube are the rack's from the tick of the order. A new crate shows six of its own until its lid
+  brings its pattern down, so nobody can tip a crate that could not be read. A lid going up from a tube that has marbles again
+  shows none.
+- **A crate still waiting for the neck** stands in its tube, with its patterns, while the rack has nothing there. The first group
+  ordered into that tube makes it give way: its marbles vanish in five ticks (`makeWay` in `src/relay/machine.ts`) and come out below
+  the gate when their turn comes. A crate already rolling out finishes; the next marbles come in behind it. With reduced motion
+  tipped marbles are not seen until they are in the dish.
+- **The hand.** Every drag the rules allow is taken from the first moment. The group is seen in the hand once its marbles are at
+  rest and the way out is free (`clear`); let go before that, it goes to its tube like a tapped one. It is always the group the rules would
+  move now, so an order from the keyboard in the middle of a drag changes what the hand has.
+- **One moment.** Everything in a picture is drawn at the same time between two ticks, a group just let go included.
+
+`tests/relay/truth.test.ts` reads this off every picture of random fast play, dragged, tapped, undone and overtaken, with normal and
+reduced motion (`TRUTH=<seed>/<games>` for more).
+
 ## When orders come faster than marbles
 
 A move is accepted at once and seen in about half a second. Moves in the same tubes follow one another, so somebody who sends a
@@ -61,7 +83,7 @@ pair to and fro ten times a second would have a long queue to watch. `src/relay/
 way to a jam:
 
 - **The bound.** Every marble is home within 3 seconds of the last order (`HOME` in `tests/relay/backlog.test.ts`), and mostly
-  within 2 (`PATIENCE`). Only what needs a tube whose crate still waits for the neck waits longer, and counts from that crate.
+  within 2 (`PATIENCE`), also in a tube whose crate still waited for the neck.
 - A move that takes back or carries on the one before it, whose marbles have not set off, replaces it: nothing is seen of the detour.
 - When the last file would land later than `PATIENCE`, all that has not set off is planned again, from where the marbles are to
   where the rack has them.
@@ -110,7 +132,8 @@ change to the rules, the search or a puzzle, check every position: run it with `
 `tests/relay/clearance.test.ts` measures every drawn marble against the triangles of every drawn part, and boxes against
 one another and the cabinet. `tests/relay/surfaces.test.ts` looks for two visible faces in one plane. The suite takes a
 sample; after a change to a way, a part or a spring, run it all. It comes in at every tick with an undo, a tip, a tip taken back
-long after, a move, a hint, a refused tap, a drag or a drop in the wrong place, and draws each tick at three moments:
+long after, a tube filled again before its crate has left, a move, a hint, a refused tap, a drag, a second drag while the first group is
+on its way, or a drop in the wrong place, and draws each tick at three moments:
 
 ```sh
 for i in 1 2 3 4; do SWEEP=$i/4 OUT=output/current/sweep-$i.txt npx vitest run tests/relay/clearance.test.ts & done; wait
@@ -122,6 +145,8 @@ Reviews found what lay between two sweeps, where one part hands a marble to the 
 | --- | --- |
 | Tube to hand | `handover.test.ts`: Undo of a move or a tip, a hint, a tip, other moves and a resize under the finger, at every tick |
 | Hand to its way, and into the tube | `handover.test.ts`: let go at every tick, then dropped, cancelled, refused, undone, hinted, or another move at once; no marble meets another or jumps |
+| The next group out of a tube that has just given or taken one | `truth.test.ts`, the sweep's `second`, and the player without eyes in `clearance.test.ts` |
+| A crate and the marbles that come into its tube after it | `truth.test.ts`, the sweep's `refill`, crossed with every other meddle on the line `REFILL` |
 | A crate the hand has just filled | `handover.test.ts`: tipped at every tick after the drop |
 | Changing places at once | `clearance.test.ts` with `RUSH=<seed>/<games>`: Undo, move, tip, hint and drag in the middle of it |
 | Gate, gutter, dish, neck, belt, box, leap | The sweep, each crossed with everything above; `undo.test.ts` for the picture after Undo |

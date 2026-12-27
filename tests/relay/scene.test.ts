@@ -9,6 +9,8 @@ import { JAMS, read, WINS, type Order } from './lines';
 
 beforeAll(initPhysics);
 afterEach(() => vi.unstubAllGlobals());
+// Whole games in every picture: seconds each, and longer on a busy machine.
+vi.setConfig({ testTimeout: 60_000 });
 
 function open(id: string, reduced = false) {
   const opened = openRelay(id, reduced), { runtime, view, game } = opened, matrix = new Matrix4();

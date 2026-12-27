@@ -9,7 +9,7 @@ import { RACK } from '../../src/view/relay-parts';
 import { relayActions } from '../../src/relay/rules';
 import { measure, measureBoxes, newPicture, openRelay, PARTS, rooms, type Part, type Rooms } from '../fixtures/relay-stage';
 import { MEDDLES, sweep, type Meddle, type Sweep } from '../fixtures/relay-sweep';
-import { CHAINS, DEPARTURES, JAMS, OLD, play, WINS } from './lines';
+import { CHAINS, DEPARTURES, JAMS, OLD, play, REFILL, WINS } from './lines';
 
 beforeAll(initPhysics);
 afterEach(() => vi.unstubAllGlobals());
@@ -28,12 +28,16 @@ describe('the drawn machine', () => {
     clean({ id, line: reduced ? JAMS[id] : WINS[id], pace, reduced, alphas: [0.5] });
   });
 
-  it.each((['undo', 'tip', 'move', 'hint', 'refuse', 'choose', 'drag', 'astray', 'up', 'down', 'sideways', 'back', 'ten', 'late'] as const).map((meddle, index) => [meddle, RELAY_BOARDS[index % 3]!.id, index % 4 === 3] as const))('stays clear when a player keeps coming in with: %s', (meddle, id, reduced) => {
+  it.each((['undo', 'tip', 'move', 'hint', 'refuse', 'choose', 'drag', 'astray', 'up', 'down', 'sideways', 'back', 'ten', 'late', 'second', 'refill'] as const).map((meddle, index) => [meddle, RELAY_BOARDS[index % 3]!.id, index % 4 === 3] as const))('stays clear when a player keeps coming in with: %s', (meddle, id, reduced) => {
     clean({ id, line: WINS[id], pace: 8, reduced, meddle, every: 40, phase: 17, alphas: [0.5], upTo: 520 });
   });
 
   it('stays clear when a tip is taken back after the boxes it filled have left', () => {
     clean({ id: 'relay-1', line: DEPARTURES, pace: 9, meddle: 'late', every: 40, phase: 31, alphas: [0, 0.99] });
+  });
+
+  it('stays clear when a tube is filled again before its crate has left it', () => {
+    for (const reduced of [false, true]) clean({ id: 'relay-1', line: REFILL, pace: 7, reduced, alphas: [0, 0.5, 0.99] });
   });
 
   it('drops a marble from the spout onto one that still lies against the wall, and neither enters the other', () => {
@@ -99,6 +103,14 @@ describe('the drawn machine', () => {
         const all = relayActions(game.rackDef, game.rack), tips = all.filter(({ type }) => type === 'tip'), pool = tips.length && dice() < 0.15 ? tips : all, action = pool[Math.floor(dice() * pool.length)];
         if (dice() < 0.05 && runtime.canUndo) runtime.undo();
         else if (action?.type === 'tip') runtime.activate(`tube${action.tube}`);
+        // One order in three is a drag, from whatever tube it comes to mind.
+        else if (action && dice() < 0.33) {
+          const at = runtime.targets(), a = at[`tube${action.from}`]!, b = at[`tube${action.to}`]!, over = 1 + Math.floor(dice() * 20);
+          runtime.press(`tube${action.from}`);
+          expect(runtime.drag.start(`tube${action.from}`, a)).toBe(true);
+          for (let step = 1; step <= over && runtime.status === 'playing'; step++) { runtime.drag.move({ x: a.x + (b.x - a.x) * step / over, y: a.y + 40 * (step / over - 1) * step / over }, null); runtime.step(); look(); }
+          if (dice() < 0.2) runtime.drag.cancel(); else runtime.drag.end(`tube${action.to}`);
+        }
         else if (action) { const { selected } = runtime.inspect() as { selected: number | null }; if (selected !== null) runtime.activate(`tube${selected}`); runtime.activate(`tube${action.from}`); runtime.activate(`tube${action.to}`); }
         look();
         for (let tick = turn % 14 ? Math.ceil(dice() * 2 * haste) : 110; tick > 0; tick--) { runtime.step(); look(); }
@@ -155,8 +167,8 @@ describe('the drawn machine', () => {
 const [share, shares] = (process.env['SWEEP'] ?? '0/1').split('/').map(Number) as [number, number], EVERY = 40;
 const kinds = process.env['KINDS']?.split(',') as Meddle[] | undefined;
 const all = RELAY_BOARDS.flatMap(({ id }) => MEDDLES.filter((meddle) => !kinds || kinds.includes(meddle)).flatMap((meddle) => [false, true].flatMap((reduced) => [WINS, JAMS].map((lines) => ({ id: id as RelayId, meddle, reduced, line: lines[id], ends: lines === WINS ? 'win' : 'jam' })))))
-  // The line whose boxes had left by the time it was taken back.
-  .concat(MEDDLES.filter((meddle) => !kinds || kinds.includes(meddle)).flatMap((meddle) => [false, true].map((reduced) => ({ id: 'relay-1' as RelayId, meddle, reduced, line: DEPARTURES, ends: 'departures' }))));
+  // The line whose boxes had left by the time it was taken back, and the one that fills a tube again before its crate has left.
+  .concat(([[DEPARTURES, 'departures'], [REFILL, 'refill']] as const).flatMap(([line, ends]) => MEDDLES.filter((meddle) => !kinds || kinds.includes(meddle)).flatMap((meddle) => [false, true].map((reduced) => ({ id: 'relay-1' as RelayId, meddle, reduced, line, ends })))));
 describe.runIf(share > 0)('the whole sweep', () => {
   it.each(all.filter((_, index) => index % shares === share - 1))('$id $ends, $meddle at every tick, reduced motion $reduced', ({ id, line, meddle, reduced, ends }) => {
     const room = rooms(), told: string[] = [];

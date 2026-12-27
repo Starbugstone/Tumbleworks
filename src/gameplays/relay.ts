@@ -65,7 +65,7 @@ export class RelayRuntime implements GameRuntime {
   readonly drag = {
     start: (target: string, point: ScreenPoint): boolean => {
       const tube = this.index(target);
-      if (tube === null || !this.open(tube) || this.machine.busy(tube)) return false;
+      if (tube === null || !this.open(tube)) return false;
       this.dragFrom = tube;
       this.dragLeftSource = false;
       this.view.choose(-1);
@@ -119,15 +119,16 @@ export class RelayRuntime implements GameRuntime {
   }
   private transfer(from: number, to: number, dragged: boolean): readonly Feedback[] {
     if (tubeMoveRejection(this.machine.rackDef, this.machine.rack, from, to) !== null || !this.machine.move(from, to).ok) {
-      this.view.marbles.drop(false);
+      if (dragged) this.view.marbles.drop(false);
       // The tube that would not take them is the next one chosen, so a correction takes one tap.
       this.select(!dragged && this.open(to) ? to : dragged ? null : this.selected);
       this.view.refuse(to);
       return [{ type: 'blocked' }];
     }
     this.select(null);
+    // An order from the keyboard leaves the group in the hand of a finger that is still down.
+    if (dragged) this.view.marbles.drop(true);
     this.view.marbles.revised();
-    this.view.marbles.drop(true);
     return [{ type: 'move' }];
   }
 

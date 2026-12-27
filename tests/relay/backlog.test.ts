@@ -7,14 +7,12 @@ import { give, play, read, WINS } from './lines';
 
 beforeAll(initPhysics);
 
-/** However fast the orders came: ticks from the last of them until every marble it was about is home, unless a crate it waits for has yet to go. */
+/** However fast the orders came: ticks from the last of them until every marble it was about is home, also where a crate still stood when it was given. */
 const HOME = 180;
 /** From the tip that made a jam certain to the card. */
 const TO_THE_CARD = 700;
 const act = (game: RelayMachine, action: RelayAction): void => give(game, action.type === 'tip' ? { tube: action.tube } : action);
 const changing = (game: RelayMachine): boolean => !!(game as unknown as { upper: { blink: object | null } }).upper.blink;
-/** A crate that was tipped still stands in its tube until it is its turn at the neck. */
-const queued = (game: RelayMachine): boolean => game.rack.tubes.some((_, tube) => game.tipped(tube) !== null);
 /** Every marble the rack has is at its own place in it. */
 const home = (game: RelayMachine): boolean => game.rack.tubes.every((_, tube) => game.held(tube).every((id, slot) => {
   const { x, y, z } = rackPoint(tubeX(tube), FIRST + slot * STEP, 0), at = game.above(id, game.clock, { x: 0, y: 0, z: 0 })!;
@@ -53,9 +51,9 @@ describe.each(RELAY_BOARDS)('$id', (def) => {
         if (dice() < 0.08 && game.canUndo) { game.undo(); back = null; } else { act(game, action); back = action.type === 'move' ? action : null; }
         if (turn % 9 < 8) { for (let tick = 0; tick < haste; tick++) game.step(); continue; }
         // Now and then the player stops to look.
-        let ticks = 0, since = 0;
-        for (; !home(game) && ticks < 3000 && game.status === 'playing'; ticks++) { since = queued(game) ? 0 : since + 1; expect(since, `step ${game.steps}`).toBeLessThanOrEqual(HOME); game.step(); }
-        longest = Math.max(longest, since);
+        let ticks = 0;
+        for (; !home(game) && game.status === 'playing'; ticks++) { expect(ticks, `step ${game.steps}`).toBeLessThanOrEqual(HOME); game.step(); }
+        longest = Math.max(longest, ticks);
         if (home(game)) { looked++; seated(game); }
       }
       expect(game.machine.recoveries).toEqual({ nudges: 0, teleports: 0, bounces: 0 });

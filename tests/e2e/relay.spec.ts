@@ -176,13 +176,13 @@ for (const [locale, end, id, line, words] of [
 test('dragging a group, dropping it nowhere, and a refused tube', async ({ page }) => {
   await open(page, 'relay-2');
   const client = await page.context().newCDPSession(page), finger = (type: 'touchStart' | 'touchMove' | 'touchEnd', at?: { x: number; y: number }) => client.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [at] : [] });
-  const drag = async (from: number, end: { x: number; y: number }, picture = false) => {
+  const drag = async (from: number, end: { x: number; y: number }, picture = false, after = 30) => {
     const start = await place(page, from);
     await finger('touchStart', start);
     for (let i = 1; i <= 8; i++) { await finger('touchMove', { x: start.x + (end.x - start.x) * i / 8, y: start.y + (end.y - start.y) * i / 8 }); await advance(page, 2, picture && i % 4 === 0); }
     if (picture) await page.screenshot({ path: `${output}/drag.png` });
     await finger('touchEnd');
-    await advance(page, 30, true);
+    await advance(page, after, true);
   };
   const start = (await state(page)).rack;
   await drag(1, await place(page, 4), true);
@@ -193,6 +193,10 @@ test('dragging a group, dropping it nowhere, and a refused tube', async ({ page 
   await drag(1, { x: 187, y: 420 });
   await drag(1, await place(page, 0));
   expect((await state(page)).rack, 'neither of these is a move').toEqual(start);
+  // The next group of the same tube, while the first is still on its way.
+  await drag(1, await place(page, 4), false, 6);
+  await drag(1, await place(page, 5));
+  expect((await state(page)).rack.map((tube) => tube.length)).toEqual([6, 4, 6, 6, 5, 3]);
 });
 
 test('undo, restart, hint, reload and the same number everywhere', async ({ page }) => {

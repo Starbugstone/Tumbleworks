@@ -17,6 +17,8 @@ export const CHAINS: Readonly<Record<RelayId, string>> = {
 
 /** Two boxes leave after its third last tip, and two more after the next: what an Undo there has to put back. */
 export const DEPARTURES = '14 15 14 15 21 24 25 24 21 02 01 02 35 34 31 23 !3 !5 !4 !1';
+/** Two crates tipped and the tube of the second filled again while it still stands there; tipping the new one is one too many. */
+export const REFILL = '14 15 14 15 21 24 25 24 21 02 01 02 35 34 !5 !4 14 34 !4';
 
 export type Order = { readonly from: number; readonly to: number } | { readonly tube: number };
 export const read = (line: string): Order[] => line.split(' ').map((word) => (word[0] === '!' ? { tube: Number(word[1]) } : { from: Number(word[0]), to: Number(word[1]) }));

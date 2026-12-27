@@ -15,7 +15,6 @@ import type { MarbleDelivery, Pose } from '../machine/machine';
 import { CHAIN_SECONDS } from '../rewards/combo';
 import { FIRST, HEAD, LID, RADIUS, rackPoint, STEP, TRACK, TUBE, TUBES, tubeX, type Point } from '../relay/layout';
 import type { RelayEvent, RelayMachine } from '../relay/machine';
-import { gateOpen } from '../relay/runs';
 import { CAPACITY } from '../relay/rules';
 import type { Color } from '../sim/types';
 import { ARCADE, ArcadeYard } from './arcade';
@@ -214,7 +213,7 @@ export class RelayScene {
       if (event.type === 'arrived') {
         this.marbles.hop(event.tube, 1.6);
         const top = game.held(event.tube).length;
-        if (this.weight === 1) this.sparks.land(rackPoint(tubeX(event.tube), top * STEP, 0.55), COLORS[game.rack.tubes[event.tube]!.at(-1) ?? 'white'].hex);
+        if (this.weight === 1) this.sparks.land(rackPoint(tubeX(event.tube), top * STEP, 0.55), COLORS[event.color].hex);
       } else if (event.type === 'shut') this.sparks.burst(rackPoint(tubeX(event.tube), LID.bottom + 0.1, 0.6), COLORS[event.color].hex, 16);
       else if (event.type === 'captured') {
         const streak = this.boxes.landed(event.dock, event.box, event.fill, this.sparks, this.weight);
@@ -261,7 +260,7 @@ export class RelayScene {
     this.yard.step(Math.max(0, seconds));
     this.boxes.render(alpha);
     this.drawCrates(time, alpha);
-    this.drawSlots();
+    this.drawSlots(alpha);
     this.seen.forEach((seen, id) => { this.drawMarble(seen, id, time, alpha); });
     this.crowd.commit();
     this.belt.setTravel(mix(this.travelBefore, this.travel, alpha));
@@ -297,12 +296,12 @@ export class RelayScene {
     const { game, lids, rails, gates, matrix, tint } = this;
     lids.count = rails.count = 0;
     for (let tube = 0; tube < TUBES; tube++) {
-      const x = tubeX(tube), shut = this.reducedMotion ? Number(game.closed(tube)) : mix(this.lidBefore[tube]!, game.lid(tube), alpha);
-      const open = this.reducedMotion ? 0 : Math.max(0, ...game.runs.map((run) => (run.kind === 'down' && run.from === tube ? gateOpen(run, time) : 0)));
+      const x = tubeX(tube), shut = this.shut(tube, alpha), open = this.reducedMotion ? 0 : game.gate(tube, time);
       gates.setMatrixAt(tube, matrix.makeTranslation(x, 0, -GATE_TRAVEL * open).premultiply(RACK));
       const mark = this.marks[tube]!, color = shut ? game.lidColor(tube) : null;
       gates.setColorAt(tube, shut && color ? tint.setHex(containerHex(color)).lerp(GOLD, 1 - shut) : GOLD);
-      mark.visible = shut > 0;
+      // The lid carries its crate's pattern. Going up from a tube that has marbles again it has none: theirs are beside them.
+      mark.visible = shut > 0 && (game.closed(tube) || !game.rack.tubes[tube]!.length);
       if (!shut || !color) continue;
       const lift = LID.travel * (1 - shut) ** 2;
       tint.setHex(containerHex(color));
@@ -317,14 +316,17 @@ export class RelayScene {
     gates.instanceMatrix.needsUpdate = lids.instanceMatrix.needsUpdate = rails.instanceMatrix.needsUpdate = true;
     gates.instanceColor!.needsUpdate = lids.instanceColor!.needsUpdate = rails.instanceColor!.needsUpdate = true;
   }
-  private drawSlots(): void {
+  /** How far the lid of a tube is seen to have come down, 0 to 1. */
+  private shut(tube: number, alpha: number): number { return this.reducedMotion ? Number(this.game.closed(tube)) : mix(this.lidBefore[tube]!, this.game.lid(tube), alpha); }
+  /** The patterns beside a tube are those of the marbles the rack has there, whichever are seen in it. A crate has six until its lid shows one. */
+  private drawSlots(alpha: number): void {
     const { game, matrix } = this;
     for (const { color, mesh } of this.slots) {
       mesh.count = 0;
       game.rack.tubes.forEach((held, tube) => {
-        if (game.closed(tube)) return;
-        // A crate that was tipped behind another one keeps its patterns until its marbles go.
-        const tipped = game.tipped(tube);
+        if (game.closed(tube) && this.shut(tube, alpha) > 0) return;
+        // A crate that waits for its turn keeps its patterns, as long as it is seen there and the tube has no other marbles.
+        const tipped = held.length || this.reducedMotion ? null : game.tipped(tube);
         (tipped ? new Array<Color>(CAPACITY).fill(tipped) : held).forEach((each, slot) => { if (each === color) mesh.setMatrixAt(mesh.count++, matrix.makeTranslation(tubeX(tube) + SLOT_MARK.x, FIRST + slot * STEP, SLOT_MARK.out).premultiply(RACK)); });
       });
       mesh.instanceMatrix.needsUpdate = true;

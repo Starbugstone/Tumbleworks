@@ -1,6 +1,6 @@
 import { hypot } from '../engine/exact-math';
-import { LIFT, RADIUS, STEP, TOP_SLOT, type Point } from './layout';
-import { acrossWay, downWay } from './paths';
+import { FIRST, LIFT, RADIUS, STEP, TOP_SLOT, type Point } from './layout';
+import { acrossWay, downWay, PASS } from './paths';
 
 /**
  * A file of marbles on its way: between two tubes, or down through a gate to the dish. It moves as one rigid file, so where
@@ -18,6 +18,8 @@ export interface Run {
   readonly span: number;
   readonly start: number;
   readonly ticks: number;
+  /** A crate that made way for the marbles that came after it: out of sight from this tick on, until it is below the gate. */
+  readonly hidden?: number;
 }
 
 /** Two marbles on their way keep this far apart, centre to centre; in one file they stand `STEP` apart. */
@@ -28,6 +30,9 @@ const ROLL = { speed: 5.8 / 60, over: 16 } as const;
 export const GATE = { opens: 3, shuts: 5 } as const;
 /** Where on the way down the last marble has left the gate behind. */
 const PAST_GATE = TOP_SLOT * STEP + 0.98;
+
+/** Where on its way between two tubes a marble no longer stands in the way of the next one up the same tube. */
+const OUT_OF_MOUTH = PASS.along - FIRST + 0.3;
 
 const wayOf = (run: Run) => (run.kind === 'across' ? acrossWay(run.from, run.to) : downWay(run.from));
 
@@ -44,11 +49,16 @@ export function acrossRun(from: number, to: number, ids: readonly number[], from
   const head = fromSlot * STEP, span = acrossWay(from, to).length - head - toSlot * STEP;
   return { kind: 'across', from, to, ids, head, span, start, ticks: Math.round(12 + span * 1.35) };
 }
-export function downRun(tube: number, ids: readonly number[], start: number): Run {
+export function downRun(tube: number, ids: readonly number[], start: number, hidden?: number): Run {
   const head = TOP_SLOT * STEP, span = downWay(tube).length - head;
   const last = span + (ids.length - 1) * STEP;
-  return { kind: 'down', from: tube, to: tube, ids, head, span, start, ticks: Math.ceil(last / ROLL.speed + ROLL.over / 2) };
+  return { kind: 'down', from: tube, to: tube, ids, head, span, start, ticks: Math.ceil(last / ROLL.speed + ROLL.over / 2), ...(hidden === undefined ? {} : { hidden }) };
 }
+/** How large the marble at this place in the file is seen: one that made way comes out of nothing in the gutter, over this much of its way. */
+const COMES_OUT = 0.5;
+export const seenAt = (run: Run, place: number, time: number): number => (run.hidden === undefined ? 1 : Math.max(0, Math.min(1, (run.head - place * STEP + gone(run, time) - PAST_GATE) / COMES_OUT)));
+/** The whole file has come out of its tube, and is on its way over the rack. */
+export const outOfTube = (run: Run, time: number): boolean => run.kind === 'across' && run.head - (run.ids.length - 1) * STEP + gone(run, time) > OUT_OF_MOUTH;
 
 /** A marble drawn standing further on than its place gives that lead up over this much of its way, and never turns back. */
 const giveUp = (lead: number): number => Math.max(1.6, lead * 1.8);
@@ -109,13 +119,13 @@ export function clearStart(make: (start: number) => Run, soonest: number, others
     return row;
   };
   const probe = make(0), own: Float64Array[] = [];
-  const file = (quarter: number): Float64Array => own[quarter] ??= Float64Array.from(leads(probe).flatMap((lead) => probe.ids.flatMap((_, place) => { runPoint(probe, place, quarter / QUARTERS, here, lead); return [here.x, here.y, here.z]; })));
+  const file = (quarter: number): Float64Array => own[quarter] ??= Float64Array.from(leads(probe).flatMap((lead) => probe.ids.flatMap((_, place) => { runPoint(probe, place, quarter / QUARTERS, here, lead); return [seenAt(probe, place, quarter / QUARTERS) ? here.x : NaN, here.y, here.z]; })));
   const flight = probe.ticks * QUARTERS, until = probe.kind === 'across' ? Infinity : flight;
   /** Somebody passes too close between this quarter tick of the flight and the next. */
   const met = (start: number, quarter: number): boolean => {
     const time = start * QUARTERS + quarter, a = file(Math.min(quarter, flight)), b = file(Math.min(quarter + 1, flight)), p = traffic(time), q = traffic(time + 1);
     for (let i = 0; i < a.length; i += 3) for (let j = 0; j < p.length; j += 3) {
-      if (Number.isNaN(p[j]!) || Number.isNaN(q[j]!)) continue;
+      if (Number.isNaN(p[j]!) || Number.isNaN(q[j]!) || Number.isNaN(a[i]!)) continue;
       const x = a[i]! - p[j]!, y = a[i + 1]! - p[j + 1]!, z = a[i + 2]! - p[j + 2]!;
       if (Math.abs(x) > 2 || Math.abs(y) > 2) continue;
       const dx = b[i]! - q[j]! - x, dy = b[i + 1]! - q[j + 1]! - y, dz = b[i + 2]! - q[j + 2]! - z, long = dx * dx + dy * dy + dz * dz;
