@@ -151,10 +151,9 @@ export class App {
       },
       move: (point, target) => { this.runtime.drag?.move(point, target); this.runtime.render(0, 0); },
       end: (target) => {
-        const { actions } = this.runtime.game, before = actions.length, events = this.runtime.drag?.end(target) ?? [];
-        // A hint asked for under the finger was for the board as it was.
-        if (actions.length !== before) this.dismissPrompts();
-        this.feedback(events); this.runtime.render(0, 0); this.checkEnding(); this.refresh();
+        // A hint asked for under the finger was for the board as it was, and a release can choose another piece without a move.
+        this.dismissPrompts();
+        this.feedback(this.runtime.drag?.end(target) ?? []); this.runtime.render(0, 0); this.checkEnding(); this.refresh();
       },
       cancel: () => { this.runtime.drag?.cancel(); this.runtime.render(0, 0); this.refresh(); },
     });
@@ -632,7 +631,7 @@ export class App {
     this.dropHint();
     element('instruction').hidden = true;
   }
-  /** A hint belongs to the position it was asked in: its ring and its words go with the next accepted action, Undo or Restart. */
+  /** A hint belongs to the position it was asked in: its ring and its words go with the next tap or drop, Undo or Restart. */
   private dropHint(): void {
     window.clearTimeout(this.hintTimer);
     this.ring.hidden = true;

@@ -225,6 +225,26 @@ test('a hint asked for while a group is in the hand goes with the drop, with a t
   await gone();
 });
 
+test('a hint asked for under the finger goes when a wobble only chooses another tube', async ({ page }) => {
+  await open(page, 'relay-3');
+  await page.evaluate(() => { window.setTimeout = (() => 0) as unknown as typeof window.setTimeout; });
+  for (const order of read('04')) await give(page, order, 40);
+  const ring = page.locator('#focus-ring'), client = await page.context().newCDPSession(page), { x, y } = await place(page, 2);
+  const finger = (type: 'touchStart' | 'touchMove' | 'touchEnd', at?: { x: number; y: number }) => client.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [at] : [] });
+  await finger('touchStart', { x, y });
+  await finger('touchMove', { x: x + 10, y });
+  await advance(page, 18);
+  await page.keyboard.press('h');
+  await expect(ring).toBeVisible();
+  expect((await state(page)).selected, 'the hint moves tube 1').toBe(1);
+  await advance(page, 12);
+  await finger('touchEnd');
+  // Tube 2 is chosen now: with the ring still on tube 0, the tap it asks for leaves no marble that can move.
+  expect((await state(page)).selected).toBe(2);
+  await advance(page, 1, true);
+  await expect(ring).toBeHidden();
+});
+
 test('undo, restart, hint, reload and the same number everywhere', async ({ page }) => {
   await open(page, 'relay-3');
   await expect(page.locator('#level-name')).toHaveText('3 · Relay');
