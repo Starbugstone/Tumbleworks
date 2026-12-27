@@ -175,6 +175,17 @@ describe.each([false, true])('with reduced motion %s', (reduced) => {
     runtime.dispose();
   });
 
+  it('a crate tipped while marbles of other tubes change places does not wait for them', () => {
+    const opened = openRelay('relay-1', reduced), { runtime, game } = opened;
+    for (const order of read('14 15 14 15 21 24 25 24 21 02 01 02 35')) { give(opened, order); for (let tick = 0; tick < 60; tick++) runtime.step(); }
+    expect(game.lid(5)).toBe(1);
+    // Put in by hand: `TRUTH=31/38` comes to it by playing, after thousands of orders.
+    Object.assign((game as unknown as { upper: object }).upper, { blink: { ids: [], from: [], tubes: [0], start: game.clock } });
+    give(opened, { tube: 5 });
+    for (let tick = 0; tick < 40; tick++) { for (const alpha of ALPHAS) { runtime.render(alpha, 0); expect(lies(opened, null, reduced), `tick ${tick} a${alpha}`).toEqual([]); } runtime.step(); }
+    runtime.dispose();
+  });
+
   it('a second drag from the tube that has just given is taken, and dropped where the finger lifts', () => {
     const opened = openRelay('relay-1', reduced), { runtime, view, game } = opened, room = rooms(), at = runtime.targets();
     const run = (ticks: number, finger: number | null = null): void => { for (let tick = 0; tick < ticks; tick++) { runtime.step(); for (const alpha of ALPHAS) { runtime.render(alpha, 0); expect(lies(opened, finger, reduced)).toEqual([]); if (newPicture(view)) measure(view, room, () => `tick ${game.steps} a${alpha}`); } } };
