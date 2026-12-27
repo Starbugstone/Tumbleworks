@@ -69,8 +69,9 @@ for i in 1 2 3 4; do SWEEP=$i/4 OUT=output/current/sweep-$i.txt npx vitest run t
 ```
 
 `OUT=<file>` writes the smallest gap of each kind. Two contacts are soft on purpose: a marble rolls on the belt, and marbles
-the physics engine holds lean on the dish and on each other a little, as in every Funnel Sort. What keeps the rest clear:
+the physics engine holds lean on each other a little, as in every Funnel Sort. What keeps the rest clear:
 
+- The dish is drawn a little outside the walls the marbles lean on (`SKIN` in `src/view/relay-parts.ts`).
 - A file that sets off is swept against all others on their way, and waits until its whole way is free.
 - A hop or a lifted group moves only marbles whose tube is not in use, and never up to the lid.
 - A marble in the player's hand leaves its tube when nothing is passing the mouth. A dropped group goes on from the hand.
