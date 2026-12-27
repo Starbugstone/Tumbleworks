@@ -2,9 +2,9 @@ import { mkdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { CAMPAIGN } from '../../src/campaign';
 import type { RelayId } from '../../src/relay/boards';
-import { FIRST, LIFT, rackPoint, STEP, tubeX } from '../../src/relay/layout';
 import type { App } from '../../src/view/App';
 import { PHONE } from '../fixtures/viewports';
+import { DISH, SEATS } from '../fixtures/relay-seats';
 import { JAMS, read, WINS, type Order } from '../relay/lines';
 
 /** Relay on trial (docs/relay.md): every step here is a finger on the phone's screen. */
@@ -17,8 +17,11 @@ const state = (page: Page) => page.evaluate(() => (window as unknown as GameWind
 const progress = (page: Page) => page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? '{}') as { completed?: string[]; best?: Record<string, number> }, PROGRESS);
 /** Puzzle 1 with every crate kept until all are sorted; the first one tipped is one a front box wants. */
 const LESSON = '14 15 14 15 21 24 25 24 21 02 01 02 35 34 31 23 !3 !4 !5 !1';
-/** Simulation ticks, drawn once at the end. */
-const advance = (page: Page, ticks: number) => page.evaluate((count) => { for (let i = 0; i < count; i++) (window as unknown as GameWindow).tumbleworks.app.advance(1 / 60, i === count - 1); }, ticks);
+/**
+ * Simulation ticks, and one picture after them if asked. Drawing in software is what these tests spend their time on, so
+ * they ask for a picture where they look at one; tests/relay reads the pictures of every tick.
+ */
+const advance = (page: Page, ticks: number, picture = false) => page.evaluate(([count, picture]) => { for (let i = 1; i <= count; i++) (window as unknown as GameWindow).tumbleworks.app.advance(1 / 60, picture && i === count); }, [ticks, picture] as const);
 
 async function ready(page: Page, id: string): Promise<void> {
   await expect(page.locator('#boot')).toBeHidden({ timeout: 120_000 });
@@ -40,20 +43,32 @@ const place = async (page: Page, tube: number) => {
   return point;
 };
 async function tap(page: Page, tube: number): Promise<void> { const { x, y } = await place(page, tube); await page.touchscreen.tap(x, y); }
-async function give(page: Page, order: Order, ticks = 14): Promise<void> {
+async function give(page: Page, order: Order, ticks = 14, picture = false): Promise<void> {
   if ('tube' in order) await tap(page, order.tube); else { await tap(page, order.from); expect((await state(page)).selected).toBe(order.from); await tap(page, order.to); }
-  await advance(page, ticks);
+  await advance(page, ticks, picture);
+}
+/** The win sheet, twenty seconds of play from the last order at most. */
+async function sheet(page: Page): Promise<void> {
+  const next = page.locator('#win-next');
+  for (let ticks = 0; ticks < 1200 && !await next.isVisible(); ticks += 60) await advance(page, 60);
+  await advance(page, 1, true);
+  await expect(next).toBeVisible();
 }
 async function win(page: Page, id: RelayId): Promise<void> {
-  for (const order of read(WINS[id])) await give(page, order);
-  await advance(page, 1200);
+  for (const [index, order] of read(WINS[id]).entries()) await give(page, order, 14, index % 6 === 5);
+  await sheet(page);
   expect(await state(page)).toMatchObject({ status: 'won', recoveries: { nudges: 0, teleports: 0, bounces: 0 } });
-  await expect(page.locator('#win-next')).toBeVisible();
 }
 
-test('opens from its address with an empty save, teaches with a hand, and leads through all three to the Workshop', async ({ page }) => {
+/** Notes every address the page asks for; the answer checks that all of them are the game's own. */
+function watched(page: Page): () => void {
   const asked: string[] = [];
   page.on('request', (request) => asked.push(request.url()));
+  return () => { const { host } = new URL(page.url()); expect(asked.filter((url) => !/^(data|blob):/.test(url) && new URL(url).host !== host), 'nothing is asked of another site').toEqual([]); };
+}
+
+test('opens from its address with an empty save, teaches with a hand, and leads on to the second', async ({ page }) => {
+  const home = watched(page);
   await open(page, 'relay-1', true);
   const hand = page.locator('#guide-pointer'), over = async (tube: number) => {
     const point = await place(page, tube), at = await hand.evaluate((element) => [parseFloat((element as HTMLElement).style.left), parseFloat((element as HTMLElement).style.top)]);
@@ -71,11 +86,24 @@ test('opens from its address with an empty save, teaches with a hand, and leads 
   let tipped = false;
   for (const order of others) {
     if ('tube' in order && !tipped) { tipped = true; await expect(hand).toBeVisible(); await over(order.tube); }
-    await give(page, order, 'tube' in order ? 60 : 14);
+    await give(page, order, 'tube' in order ? 60 : 14, 'tube' in order);
   }
-  await advance(page, 1200);
-  await expect(page.locator('#win-next')).toBeVisible();
-  for (const next of ['relay-2', 'relay-3'] as const) { await page.locator('#win-next').tap(); await ready(page, next); await win(page, next); }
+  await sheet(page);
+  await page.locator('#win-next').tap();
+  await ready(page, 'relay-2');
+  expect((await progress(page)).completed).toEqual(['relay-1']);
+  home();
+});
+
+test('the second leads on to the third, and the third to the Workshop, where each can be played again', async ({ page }) => {
+  const home = watched(page);
+  // The first one won, as the test before this leaves it.
+  await page.addInitScript((key) => { if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ completed: ['relay-1'] })); }, PROGRESS);
+  await open(page, 'relay-2');
+  await win(page, 'relay-2');
+  await page.locator('#win-next').tap();
+  await ready(page, 'relay-3');
+  await win(page, 'relay-3');
   await page.locator('#win-next').tap();
   await expect(page.locator('body')).toHaveAttribute('data-screen', 'workshop');
   await expect(page.locator('.trials')).toHaveCount(2);
@@ -85,8 +113,7 @@ test('opens from its address with an empty save, teaches with a hand, and leads 
   await page.screenshot({ path: `${output}/workshop.png` });
   await page.locator('[data-trial="relay-2"]').tap();
   await ready(page, 'relay-2');
-  const { host } = new URL(page.url());
-  expect(asked.filter((url) => !/^(data|blob):/.test(url) && new URL(url).host !== host), 'nothing is asked of another site').toEqual([]);
+  home();
 });
 
 for (const { locale, before, after, back } of [
@@ -100,7 +127,7 @@ for (const { locale, before, after, back } of [
   for (const order of orders.slice(0, tip)) await give(page, order);
   await advance(page, 100);
   await expect(readout, 'sorting asks nothing of the boxes').toHaveText(before);
-  await give(page, orders[tip]!, 40);
+  await give(page, orders[tip]!, 40, true);
   await expect(readout, 'the marbles are on their way').toHaveText(before);
   await page.screenshot({ path: `${output}/readout-${locale}.png` });
   await advance(page, 400);
@@ -130,7 +157,7 @@ for (const [locale, end, id, line, words] of [
   await advance(page, 200);
   const before = await state(page);
   await give(page, orders.at(-1)!);
-  await advance(page, 700);
+  await advance(page, 700, true);
   expect((await state(page)).status).toBe('jammed');
   await expect(page.locator('#card')).toBeVisible();
   const title = page.locator('#card-title');
@@ -142,23 +169,23 @@ for (const [locale, end, id, line, words] of [
   await page.locator('#card').evaluate((element) => { for (const animation of element.getAnimations({ subtree: true })) animation.finish(); });
   await page.screenshot({ path: `${output}/jam-${end}-${locale}.png` });
   await page.locator('#card-action').tap();
-  await advance(page, 1);
+  await advance(page, 1, true);
   expect(await state(page)).toMatchObject({ status: 'playing', rack: before.rack, belt: before.belt });
 });
 
 test('dragging a group, dropping it nowhere, and a refused tube', async ({ page }) => {
   await open(page, 'relay-2');
   const client = await page.context().newCDPSession(page), finger = (type: 'touchStart' | 'touchMove' | 'touchEnd', at?: { x: number; y: number }) => client.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [at] : [] });
-  const drag = async (from: number, end: { x: number; y: number }) => {
+  const drag = async (from: number, end: { x: number; y: number }, picture = false) => {
     const start = await place(page, from);
     await finger('touchStart', start);
-    for (let i = 1; i <= 8; i++) { await finger('touchMove', { x: start.x + (end.x - start.x) * i / 8, y: start.y + (end.y - start.y) * i / 8 }); await advance(page, 2); }
-    await page.screenshot({ path: `${output}/drag.png` });
+    for (let i = 1; i <= 8; i++) { await finger('touchMove', { x: start.x + (end.x - start.x) * i / 8, y: start.y + (end.y - start.y) * i / 8 }); await advance(page, 2, picture && i % 4 === 0); }
+    if (picture) await page.screenshot({ path: `${output}/drag.png` });
     await finger('touchEnd');
-    await advance(page, 30);
+    await advance(page, 30, true);
   };
   const start = (await state(page)).rack;
-  await drag(1, await place(page, 4));
+  await drag(1, await place(page, 4), true);
   expect((await state(page)).rack.map((tube) => tube.length)).toEqual([6, 5, 6, 6, 5, 2]);
   await page.locator('#undo').tap();
   await advance(page, 40);
@@ -196,35 +223,27 @@ test('undo, restart, hint, reload and the same number everywhere', async ({ page
 for (const reduced of [true, false]) test(`${reduced ? 'with reduced motion no marble is seen' : 'otherwise marbles are seen'} between two tubes or on the way from a crate to the dish`, async ({ page }) => {
   if (reduced) await page.emulateMedia({ reducedMotion: 'reduce' });
   await open(page, 'relay-1');
-  // Every place a marble can rest in the rack, chosen or not. The dish begins well below the lowest.
-  const seats = [0, 1, 2, 3, 4, 5].flatMap((tube) => [0, 1, 2, 3, 4, 5].flatMap((slot) => [0, LIFT].map((up) => rackPoint(tubeX(tube), FIRST + slot * STEP + up, 0))));
-  let between = 0, pictures = 0;
-  const watch = async (ticks: number) => {
-    const found = await page.evaluate(({ ticks, seats }) => {
-      const { app } = (window as unknown as GameWindow).tumbleworks, { mesh } = (app as unknown as { runtime: { view: { crowd: { mesh: { count: number; instanceMatrix: { array: Float32Array } } } } } }).runtime.view.crowd;
-      let between = 0;
-      for (let tick = 0; tick < ticks; tick++) {
-        // Every other tick is drawn: a flight takes fifteen or more.
-        app.advance(1 / 60, tick % 2 === 1);
-        if (tick % 2 === 0) continue;
-        const { array } = mesh.instanceMatrix;
-        for (let i = 0; i < mesh.count; i++) { const [x, y, z] = [array[i * 16 + 12]!, array[i * 16 + 13]!, array[i * 16 + 14]!]; if (y > 4.6 && !seats.some((seat) => Math.hypot(seat.x - x, seat.y - y, seat.z - z) < 0.02)) between++; }
-      }
-      return between;
-    }, { ticks, seats });
-    between += found; pictures += ticks / 2;
-  };
-  // Four moves and a tip are watched; the way there and the rest are played.
+  // That the phone's setting reaches the game: a few pictures of one move and one tip. tests/relay/scene.test.ts reads every
+  // picture of all three puzzles.
+  const watch = (moments: number, apart: number) => page.evaluate(({ moments, apart, seats, dish }) => {
+    const { app } = (window as unknown as GameWindow).tumbleworks, { mesh } = (app as unknown as { runtime: { view: { crowd: { mesh: { count: number; instanceMatrix: { array: Float32Array } } } } } }).runtime.view.crowd;
+    let between = 0;
+    for (let tick = 1; tick <= moments * apart; tick++) {
+      app.advance(1 / 60, tick % apart === 0);
+      if (tick % apart) continue;
+      const { array } = mesh.instanceMatrix;
+      for (let i = 0; i < mesh.count; i++) { const [x, y, z] = [array[i * 16 + 12]!, array[i * 16 + 13]!, array[i * 16 + 14]!]; if (y > dish && !seats.some((seat) => Math.hypot(seat.x - x, seat.y - y, seat.z - z) < 0.02)) between++; }
+    }
+    return between;
+  }, { moments, apart, seats: SEATS, dish: DISH });
   const orders = read(WINS['relay-1']), tip = orders.findIndex((order) => 'tube' in order);
+  let moved = 0, tipped = 0;
   for (const [index, order] of orders.entries()) {
-    const seen = index < 4 || index === tip;
-    if ('tube' in order) await tap(page, order.tube); else { await tap(page, order.from); if (seen) await watch(4); await tap(page, order.to); }
-    if (seen) await watch('tube' in order ? 100 : 40); else await advance(page, 40);
+    await give(page, order, 0);
+    if (index === 0) moved = await watch(5, 5); else if (index === tip) tipped = await watch(5, 7); else await advance(page, 40);
   }
-  expect(pictures).toBeGreaterThan(130);
-  if (reduced) expect(between).toBe(0); else expect(between).toBeGreaterThan(100);
-  await advance(page, 1200);
-  await expect(page.locator('#win-next')).toBeVisible();
+  if (reduced) expect([moved, tipped]).toEqual([0, 0]); else for (const seen of [moved, tipped]) expect(seen).toBeGreaterThan(2);
+  await sheet(page);
 });
 
 for (const { missing, left } of [{ missing: 'trials', left: 'relay-1' }, { missing: 'relay-trial', left: 'switch-1' }]) test(`the other game stays when ${missing} cannot be loaded`, async ({ page }) => {

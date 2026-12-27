@@ -21,7 +21,8 @@ Every job in `ci.yml` gates deployment.
 | Job | Checks |
 | --- | --- |
 | `game` | `npm ci`, typecheck, lint, shipping unit tests including puzzle physics/scripted witnesses and cinematic films, build with its first-download budget |
-| `browser` | Real-touch and rendering checks, the [Switch Machine trial](switch-machine.md) and [Relay](relay.md), using the Compose game server and pinned Playwright image with two workers |
+| `browser` | Real-touch and rendering checks, using the Compose game server and pinned Playwright image with two workers |
+| `trials` | The puzzles on trial, [Switch Machine](switch-machine.md) and [Relay](relay.md), played by touch from their address to the Workshop; two machines with one browser each share the tests |
 | `rewards` | The win sheet, finish chains, gold marbles, marble jar, piece payoffs and drags in the running game |
 | `breaks` | The [ad preview](breaks.md) in the running game: every answer, withdrawal, other tab, failure and moment; three machines share its tests |
 | `hosting` | The controller's own tests, the preprod installation and branch gate, then `tests/o2switch/site-test.sh` |

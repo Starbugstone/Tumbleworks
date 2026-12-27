@@ -3,6 +3,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { RELAY_BOARDS } from '../../src/relay/boards';
 import { setLocale } from '../../src/preferences';
 import { initPhysics } from '../../src/relay/machine';
+import { DISH, SEATS } from '../fixtures/relay-seats';
 import { openRelay } from '../fixtures/relay-stage';
 import { JAMS, read, WINS, type Order } from './lines';
 
@@ -73,14 +74,30 @@ it('a tap answers in the same tick: the group stands up, the crate opens', () =>
   expect(game.rack.tubes[5], 'and the tube can be used again').toEqual([]);
 });
 
-it('with reduced motion a marble is only ever seen in a tube, in the dish, on the belt or in a box', () => {
+it.each(RELAY_BOARDS.map(({ id }) => id))('%s with reduced motion shows no marble between two tubes or on the way to the dish, and otherwise shows them there', (id) => {
   for (const reduced of [true, false]) {
-    const { run, give, place, game } = open('relay-1', reduced), seen = new Set<string>();
-    run(2);
-    const top = game.held(1).at(-1)!;
-    give({ from: 1, to: 4 });
-    for (let i = 0; i < 60; i++) { run(1); const at = place(top)!; seen.add(at.toArray().map((v) => v.toFixed(2)).join(',')); }
-    if (reduced) expect(seen.size).toBeLessThanOrEqual(2); else expect(seen.size).toBeGreaterThan(10);
+    const { runtime, view, give } = open(id, reduced), at = new Matrix4(), point = new Vector3();
+    const between = { move: 0, tip: 0 };
+    let pictures = 0;
+    const watch = (kind: 'move' | 'tip', ticks: number) => {
+      for (let i = 0; i < ticks; i++) {
+        runtime.step();
+        for (const alpha of [0, 0.5]) {
+          runtime.render(alpha, 1 / 60);
+          pictures++;
+          view.crowd.drawn.forEach((_, i) => { view.crowd.mesh.getMatrixAt(i, at); point.setFromMatrixPosition(at); if (point.y > DISH && !SEATS.some((seat) => Math.hypot(seat.x - point.x, seat.y - point.y, seat.z - point.z) < 0.02)) between[kind]++; });
+        }
+      }
+    };
+    // Every order runs out before the next, so that what is seen belongs to it.
+    for (const order of read(WINS[id])) {
+      if ('tube' in order) { give(order); watch('tip', 100); continue; }
+      runtime.activate(`tube${order.from}`); watch('move', 4);
+      runtime.activate(`tube${order.to}`); watch('move', 40);
+    }
+    expect(pictures).toBeGreaterThan(1000);
+    if (reduced) expect(between).toEqual({ move: 0, tip: 0 }); else for (const seen of Object.values(between)) expect(seen).toBeGreaterThan(100);
+    runtime.dispose();
   }
 });
 
