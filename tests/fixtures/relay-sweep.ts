@@ -76,9 +76,9 @@ export function sweep({ id, line, pace, reduced = false, meddle = 'none', every 
         return true;
       }
       default: {
-        const move = moves[turn * 5 % Math.max(1, moves.length)];
+        const free = moves.filter((each) => !game.busy(each.from)), move = free[turn * 5 % Math.max(1, free.length)];
         if (!move) return false;
-        const at = runtime.targets(), a = at[`tube${move.from}`]!, b = at[`tube${move.to}`]!;
+        const at = runtime.targets(), a = at[`tube${move.from}`]!, onto = at[`tube${move.to}`]!, b = { x: onto.x, y: onto.y + [0, -70, 70, -35][turn % 4]! };
         runtime.press(`tube${move.from}`);
         if (!runtime.drag.start(`tube${move.from}`, a)) return false;
         const steps = 3 + turn % 9;

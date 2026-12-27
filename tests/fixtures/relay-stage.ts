@@ -20,7 +20,7 @@ export interface RelayProbe {
   readonly marks: readonly THREE.Mesh[];
   readonly seen: readonly Seen[];
   readonly marbles: RelayMarbles;
-  readonly boxes: { readonly boxes: readonly { readonly dock: number; readonly index: number; readonly group: THREE.Group; readonly leap: number; readonly along: number; readonly alongBefore: number }[] };
+  readonly boxes: { readonly shells: THREE.InstancedMesh; readonly aprons: THREE.InstancedMesh; readonly floors: THREE.InstancedMesh; readonly boxes: readonly { readonly dock: number; readonly index: number; readonly group: THREE.Group; readonly leap: number; readonly along: number; readonly alongBefore: number }[] };
   readonly resting: boolean;
   step(events: readonly never[]): void; jumped(): void; aboutToStep(): void;
 }
@@ -43,21 +43,21 @@ export function openRelay(board: string | RelayDef, reduced = false) {
 }
 
 /** No marble and margin asks further than this. */
-const REACH = 0.42, CELL = 0.3;
+const REACH = 0.56, CELL = 0.3;
 const key = (x: number, y: number, z: number): number => (x + 64) * 65536 + (y + 64) * 256 + z + 64;
 /** Triangles sorted into the cells of space they come near, so that a marble only meets its neighbours. */
 export class Soup {
   private readonly cells = new Map<number, number[]>();
   private readonly triangle = new THREE.Triangle();
   private readonly near = new THREE.Vector3();
-  constructor(readonly corners: Float64Array) {
+  constructor(readonly corners: Float64Array, reach = REACH) {
     const cell = new THREE.Box3(), triangle = new THREE.Triangle(), low = new THREE.Vector3(), high = new THREE.Vector3();
     for (let i = 0; i < corners.length; i += 9) {
       triangle.a.fromArray(corners, i); triangle.b.fromArray(corners, i + 3); triangle.c.fromArray(corners, i + 6);
-      low.copy(triangle.a).min(triangle.b).min(triangle.c).subScalar(REACH).divideScalar(CELL).floor();
-      high.copy(triangle.a).max(triangle.b).max(triangle.c).addScalar(REACH).divideScalar(CELL).floor();
+      low.copy(triangle.a).min(triangle.b).min(triangle.c).subScalar(reach).divideScalar(CELL).floor();
+      high.copy(triangle.a).max(triangle.b).max(triangle.c).addScalar(reach).divideScalar(CELL).floor();
       for (let x = low.x; x <= high.x; x++) for (let y = low.y; y <= high.y; y++) for (let z = low.z; z <= high.z; z++) {
-        cell.min.set(x, y, z).multiplyScalar(CELL).subScalar(REACH); cell.max.set(x + 1, y + 1, z + 1).multiplyScalar(CELL).addScalar(REACH);
+        cell.min.set(x, y, z).multiplyScalar(CELL).subScalar(reach); cell.max.set(x + 1, y + 1, z + 1).multiplyScalar(CELL).addScalar(reach);
         if (!cell.intersectsTriangle(triangle)) continue;
         const at = key(x, y, z), known = this.cells.get(at);
         if (known) known.push(i); else this.cells.set(at, [i]);
@@ -74,7 +74,25 @@ export class Soup {
     }
     return best;
   }
+  /**
+   * The room between a marble and this part, both placed, turned and stretched by a matrix of their own. Measured where the
+   * marble is a ball of its own size again: whether they touch is exact, also for one squashed flat.
+   */
+  room(marble: THREE.Matrix4, part: THREE.Matrix4, limit: number): number {
+    toPart.copy(part).invert();
+    const at = this.near.setFromMatrixPosition(marble).applyMatrix4(toPart), found = this.cells.get(key(Math.floor(at.x / CELL), Math.floor(at.y / CELL), Math.floor(at.z / CELL)));
+    if (!found) return limit;
+    toBall.copy(marble).invert().multiply(part);
+    const { corners: c, triangle } = this;
+    let best = Infinity;
+    for (const i of found) {
+      triangle.a.fromArray(c, i).applyMatrix4(toBall); triangle.b.fromArray(c, i + 3).applyMatrix4(toBall); triangle.c.fromArray(c, i + 6).applyMatrix4(toBall);
+      best = Math.min(best, triangle.closestPointToPoint(ZERO, this.near).length());
+    }
+    return Math.min(limit, (best - RADIUS) * marble.getMaxScaleOnAxis());
+  }
 }
+const WORLD = new THREE.Matrix4(), toPart = new THREE.Matrix4(), toBall = new THREE.Matrix4(), ZERO = new THREE.Vector3();
 /** A mesh's triangles in the world. */
 export function trianglesOf(mesh: THREE.Mesh): Float64Array {
   mesh.updateWorldMatrix(true, false);
@@ -127,19 +145,20 @@ function room(point: THREE.Vector3, radius: number, box: THREE.Box3, matrix: THR
 }
 
 const matrix = new THREE.Matrix4(), centre = new THREE.Vector3(), other = new THREE.Vector3();
-const BOX_SHELL = new THREE.Box3(new THREE.Vector3(-1.12, 0, -0.5), new THREE.Vector3(1.12, 0.46, 0.5)), APRON = new THREE.Box3(new THREE.Vector3(-1.09, 0.03, 0.5), new THREE.Vector3(1.09, 0.45, 0.98));
+/** What a receiving box is made of: shell, label face and the floors of its pockets, each with its triangles as they are moulded. */
+const moulds = new WeakMap<THREE.BufferGeometry, Soup>();
+const mould = (mesh: THREE.InstancedMesh): Soup => { let known = moulds.get(mesh.geometry); if (!known) moulds.set(mesh.geometry, known = new Soup(trianglesOf(new THREE.Mesh(mesh.geometry)), 0.75)); return known; };
 /** The physics engine has it: it may be pressed a little into whatever it leans on, as in Funnel Sort. */
 const loose = ({ at, seen }: { at: THREE.Vector3; seen: Seen }): boolean => seen.dropped && seen.flown === 0 && at.y > 2.6;
 const measured = new Map<string, { gaps: { part: Part; gap: number }[] }>();
-/** How far a flight may have come before its marble is going into its own pocket, whose rim it touches. */
-const INTO_POCKET = 0.72;
+const boxed = new Map<string, number>();
 /**
  * The room between every marble as drawn and every part as drawn, in this very frame, and between marbles. Negative is one
  * plastic inside another. Real triangles for all that is fixed; the box round it for each lid, rail, gate and receiving box.
  */
 export function measure(view: RelayProbe, into: Rooms, where: () => string): void {
   const { crowd: { mesh, drawn } } = view, note = (part: Part, gap: number, what: () => string): void => { if (gap < into[part].gap) into[part] = { gap, where: `${where()} ${what()}` }; };
-  const balls = drawn.map((id, i) => { mesh.getMatrixAt(i, matrix); return { id, at: new THREE.Vector3().setFromMatrixPosition(matrix), radius: matrix.getMaxScaleOnAxis() * RADIUS, seen: view.seen[id]! }; });
+  const balls = drawn.map((id, i) => { mesh.getMatrixAt(i, matrix); return { id, matrix: matrix.clone(), at: new THREE.Vector3().setFromMatrixPosition(matrix), radius: matrix.getMaxScaleOnAxis() * RADIUS, seen: view.seen[id]! }; });
   if (mesh.count !== drawn.length) throw new Error(`${mesh.count} drawn, ${drawn.length} noted`);
   const moving: { part: Part; box: THREE.Box3; matrix: THREE.Matrix4 }[] = [];
   for (const [part, many, split] of [['gate', view.gates, false], ['lid', view.lids, false], ['rail', view.rails, false]] as const) for (let i = 0; i < many.count; i++) {
@@ -147,35 +166,49 @@ export function measure(view: RelayProbe, into: Rooms, where: () => string): voi
     many.getMatrixAt(i, at);
     for (const box of shapes(many, split)) moving.push({ part, box, matrix: at });
   }
-  for (const { id, at, radius, seen } of balls) {
-    const say = (): string => `marble ${id} at ${at.toArray().map((v) => v.toFixed(3)).join(',')} r${radius.toFixed(2)}`, boxed = seen.dropped && seen.flown > 0;
-    const leaping = boxed && view.boxes.boxes.some((box) => box.dock === seen.dock && box.index === seen.box && box.leap >= 0);
-    if (!leaping) {
-      // Most marbles are at rest or on a way another took: what was measured there stands.
-      const place = `${at.x} ${at.y} ${at.z} ${radius}`;
-      let known = measured.get(place);
-      if (measured.size > 300_000) measured.clear();
-      if (!known) measured.set(place, known = { gaps: fixedParts(view).map(({ part, soup }) => ({ part, gap: soup.distance(at, Math.min(REACH, radius + 0.1)) - radius })) });
-      for (const { part, gap } of known.gaps) note(part, gap, say);
-    }
-    if (!boxed) for (const piece of moving) if (centre.setFromMatrixPosition(piece.matrix).distanceTo(at) < 6) note(piece.part, room(at, radius, piece.box, piece.matrix), say);
-    for (const { dock, index, group, leap } of view.boxes.boxes) {
-      if (!group.visible || group.position.distanceTo(at) > 2.4) continue;
-      const own = boxed && seen.dock === dock && seen.box === index;
-      if (own && seen.flown > INTO_POCKET) continue;
-      note(own ? 'pocket' : 'box', Math.min(room(at, radius, BOX_SHELL, group.matrix), group.scale.x > 0.7 ? room(at, radius, APRON, group.matrix) : Infinity), () => `${say()} box ${dock}:${index}${leap >= 0 ? ' leaping' : ''} its own ${boxed ? `${seen.dock}:${seen.box}:${seen.slot} at ${seen.flown.toFixed(2)}` : 'none'}`);
+  // Which box each piece of a box belongs to: they are drawn in the order of the boxes on show.
+  const shown = view.boxes.boxes.filter(({ group }) => group.visible), docked = shown.slice(), pieces: { box: (typeof shown)[number]; soup: Soup; matrix: THREE.Matrix4; name: string }[] = [];
+  const { shells, aprons, floors } = view.boxes, take = (mesh: THREE.InstancedMesh, i: number, box: (typeof shown)[number], name: string): void => { const at = new THREE.Matrix4(); mesh.getMatrixAt(i, at); pieces.push({ box, soup: mould(mesh), matrix: at, name }); };
+  if (shells.count !== shown.length) throw new Error(`${shells.count} boxes drawn, ${shown.length} shown`);
+  shown.forEach((box, i) => {
+    take(shells, i, box, 'shell');
+    // The pattern lies on top until the box sets off for its dock.
+    const pattern = box.group.children[0] as THREE.Mesh;
+    pattern.updateMatrix();
+    let soup = moulds.get(pattern.geometry);
+    if (!soup) moulds.set(pattern.geometry, soup = new Soup(trianglesOf(new THREE.Mesh(pattern.geometry)), 1.2));
+    pieces.push({ box, soup, matrix: new THREE.Matrix4().multiplyMatrices(box.group.matrix, pattern.matrix), name: 'pattern' });
+  });
+  const owner = (mesh: THREE.InstancedMesh, i: number): (typeof shown)[number] => { mesh.getMatrixAt(i, matrix); centre.setFromMatrixPosition(matrix); return docked.reduce((best, box) => (box.group.position.distanceTo(centre) < best.group.position.distanceTo(centre) ? box : best)); };
+  for (let i = 0; i < aprons.count; i++) take(aprons, i, owner(aprons, i), 'label');
+  for (let i = 0; i < floors.count; i++) take(floors, i, owner(floors, i), 'floor');
+  for (const { id, at, radius, seen, matrix: placed } of balls) {
+    const say = (): string => `marble ${id} at ${at.toArray().map((v) => v.toFixed(3)).join(',')} r${radius.toFixed(2)}`, flying = seen.dropped && seen.flown > 0;
+    // Most marbles are at rest or on a way another took: what was measured there stands.
+    const { elements: e } = placed, tall = Math.hypot(e[4]!, e[5]!, e[6]!) * RADIUS, flat = tall < radius - 1e-6, place = `${at.x} ${at.y} ${at.z} ${radius} ${tall}`;
+    let known = measured.get(place);
+    if (measured.size > 300_000) measured.clear();
+    if (!known) measured.set(place, known = { gaps: fixedParts(view).map(({ part, soup }) => ({ part, gap: flat ? soup.room(placed, WORLD, 0.1) : soup.distance(at, Math.min(REACH, radius + 0.1)) - radius })) });
+    for (const { part, gap } of known.gaps) note(part, gap, say);
+    if (!flying) for (const piece of moving) if (centre.setFromMatrixPosition(piece.matrix).distanceTo(at) < 6) note(piece.part, room(at, radius, piece.box, piece.matrix), say);
+    for (const { box, soup, matrix: part, name } of pieces) {
+      if (box.group.position.distanceTo(at) > 2.4) continue;
+      const pair = `${name}${placed.elements.join()}|${part.elements.join()}`;
+      let gap = boxed.get(pair);
+      if (boxed.size > 100_000) boxed.clear();
+      if (gap === undefined) boxed.set(pair, gap = soup.room(placed, part, 0.6));
+      note(flying && seen.dock === box.dock && seen.box === box.index ? 'pocket' : 'box', gap, () => `${say()} ${name} of ${box.dock}:${box.index}${box.leap >= 0 ? ' leaping' : ''} its own ${flying ? `${seen.dock}:${seen.box}:${seen.slot} at ${seen.flown.toFixed(2)}` : 'none'}`);
     }
   }
   for (let a = 0; a < balls.length; a++) for (let b = a + 1; b < balls.length; b++) {
     const one = balls[a]!, two = balls[b]!;
-    // Seated side by side they ride one box; in the dish they lean on one another as physics has them.
-    const seated = one.seen.flown >= 1 && two.seen.flown >= 1 && one.seen.dock === two.seen.dock && one.seen.box === two.seen.box;
-    if (seated || other.copy(one.at).distanceTo(two.at) > 1) continue;
-    note(loose(one) || loose(two) ? 'pile' : 'marble', one.at.distanceTo(two.at) - one.radius - two.radius, () => `${one.id} at ${one.at.toArray().map((v) => v.toFixed(2)).join(',')} and ${two.id} at ${two.at.toArray().map((v) => v.toFixed(2)).join(',')}`);
+    if (other.copy(one.at).distanceTo(two.at) > 1) continue;
+    // Only two marbles that physics holds may lean on one another.
+    note(loose(one) && loose(two) ? 'pile' : 'marble', one.at.distanceTo(two.at) - one.radius - two.radius, () => `${one.id} at ${one.at.toArray().map((v) => v.toFixed(2)).join(',')} and ${two.id} at ${two.at.toArray().map((v) => v.toFixed(2)).join(',')}`);
   }
 }
 
-const CASE = new THREE.Box3(new THREE.Vector3(-1.1, 0.02, -0.48), new THREE.Vector3(1.1, 0.44, 0.48)), triangle = new THREE.Triangle(), around = new THREE.Box3();
+const triangle = new THREE.Triangle(), around = new THREE.Box3();
 let near: Float64Array | null = null;
 /** Receiving boxes against one another and against the cabinet, the belt's rim and the gates' side of it: 0 is a cut, 1 is none. */
 export function measureBoxes(view: RelayProbe, into: Rooms, where: () => string): void {
@@ -186,18 +219,27 @@ export function measureBoxes(view: RelayProbe, into: Rooms, where: () => string)
     for (const { soup: { corners: c } } of fixedParts(view)) for (let i = 0; i < c.length; i += 9) if (Math.max(c[i + 1]!, c[i + 4]!, c[i + 7]!) > 0.62 && Math.max(c[i + 2]!, c[i + 5]!, c[i + 8]!) > -2.2 && Math.min(c[i + 1]!, c[i + 4]!, c[i + 7]!) < 5) keep.push(...c.subarray(i, i + 9));
     near = Float64Array.from(keep);
   }
-  const solids = shown.map(({ dock, index, group, leap, along, alongBefore }) => ({ name: `${dock}:${index}${leap >= 0 ? ' leaping' : ''}`, group, still: leap < 0 && along === alongBefore, obb: new OBB(CASE.getCenter(new THREE.Vector3()), CASE.getSize(size).multiplyScalar(0.5).clone()).applyMatrix4(group.matrix) }));
-  for (let a = 0; a < solids.length; a++) for (let b = a + 1; b < solids.length; b++) note('crates', solids[a]!.obb.intersectsOBB(solids[b]!.obb) ? 0 : 1, () => `${solids[a]!.name} and ${solids[b]!.name}`);
-  for (const { name, group, still } of solids) {
+  // The shell and, once it grows at the dock, the label face in front of it: each as the box around its moulded shape.
+  const { shells, aprons } = view.boxes, whole = (mesh: THREE.InstancedMesh, i: number) => { const at = new THREE.Matrix4(); mesh.getMatrixAt(i, at); mesh.geometry.boundingBox ?? mesh.geometry.computeBoundingBox(); const box = mesh.geometry.boundingBox!; return { box, matrix: at, obb: new OBB(box.getCenter(new THREE.Vector3()), box.getSize(size).multiplyScalar(0.5).clone()).applyMatrix4(at) }; };
+  let labels = 0;
+  const solids = shown.flatMap(({ dock, index, group, leap, along, alongBefore }, i) => {
+    const about = { of: i, name: `${dock}:${index}${leap >= 0 ? ' leaping' : ''}`, group, still: leap < 0 && along === alongBefore }, parts = [{ ...about, ...whole(shells, i) }];
+    // Label faces are drawn in the same order, for the boxes that have one.
+    if (labels < aprons.count) { aprons.getMatrixAt(labels, matrix); if (centre.setFromMatrixPosition(matrix).distanceTo(group.position) < 0.65) parts.push({ ...about, name: `label of ${about.name}`, ...whole(aprons, labels++) }); }
+    return parts;
+  });
+  if (labels !== aprons.count) throw new Error(`${aprons.count} label faces drawn, ${labels} found their box`);
+  for (let a = 0; a < solids.length; a++) for (let b = a + 1; b < solids.length; b++) if (solids[a]!.of !== solids[b]!.of) note('crates', solids[a]!.obb.intersectsOBB(solids[b]!.obb) ? 0 : 1, () => `${solids[a]!.name} and ${solids[b]!.name}`);
+  for (const { name, group, still, box, matrix: placed } of solids) {
     if (still && !fresh) continue;
-    around.copy(CASE).applyMatrix4(group.matrix); inverse.copy(group.matrix).invert();
+    around.copy(box).applyMatrix4(placed); inverse.copy(placed).invert();
     let hit = 1, at = '';
     const { min, max } = around;
     for (let i = 0; i < near.length && hit; i += 9) {
       const n = near;
       if (Math.max(n[i + 1]!, n[i + 4]!, n[i + 7]!) < min.y || Math.min(n[i + 1]!, n[i + 4]!, n[i + 7]!) > max.y || Math.max(n[i + 2]!, n[i + 5]!, n[i + 8]!) < min.z || Math.min(n[i + 2]!, n[i + 5]!, n[i + 8]!) > max.z || Math.max(n[i]!, n[i + 3]!, n[i + 6]!) < min.x || Math.min(n[i]!, n[i + 3]!, n[i + 6]!) > max.x) continue;
       triangle.a.fromArray(n, i).applyMatrix4(inverse); triangle.b.fromArray(n, i + 3).applyMatrix4(inverse); triangle.c.fromArray(n, i + 6).applyMatrix4(inverse);
-      if (CASE.intersectsTriangle(triangle)) { hit = 0; at = [...n.subarray(i, i + 9)].map((v) => v.toFixed(2)).join(','); }
+      if (box.intersectsTriangle(triangle)) { hit = 0; at = [...n.subarray(i, i + 9)].map((v) => v.toFixed(2)).join(','); }
     }
     note('cabinet', hit, () => `${name} at ${group.position.toArray().map((v) => v.toFixed(2)).join(',')} x${group.scale.x.toFixed(2)} in ${at}`);
   }

@@ -12,7 +12,7 @@ export const WINS: Readonly<Record<RelayId, string>> = {
 export const CHAINS: Readonly<Record<RelayId, string>> = {
   'relay-1': '14 35 34 15 23 14 15 31 03 24 01 03 25 24 21 !4 32 !1 !2 !5',
   'relay-2': '35 14 15 41 !5 45 41 04 05 20 24 30 35 34 31 25 02 05 !1 !4 !2 !5',
-  'relay-3': '04 10 14 15 41 !1 21 42 01 41 24 04 30 31 !1 02 50 34 35 25 24 25 20 !5 !0 !4',
+  'relay-3': '04 10 14 15 41 !1 21 24 01 04 23 24 03 32 31 50 52 43 41 34 23 20 !4 !3 !0 !1',
 };
 
 export type Order = { readonly from: number; readonly to: number } | { readonly tube: number };

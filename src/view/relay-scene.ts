@@ -38,13 +38,18 @@ const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
 
 interface Seen { readonly before: Pose; readonly now: Pose; readonly release: Point; dock: number; box: number; slot: number; flown: number; flownBefore: number; dropped: boolean; age: number }
 
-/** Over the belt's wall in one clean hop and down into the pocket. It leaves still moving with the belt, clear of the marble behind it. */
+/** From this part of a flight on, a marble comes straight down. */
+const OVER_POCKET = 0.94;
+/**
+ * Over the belt's wall in one clean hop and straight down into the pocket, which is hardly wider than the marble. It leaves
+ * still moving with the belt, clear of the marble behind it.
+ */
 export function hop(from: Point3, to: Point3, t: number, into: THREE.Vector3): THREE.Vector3 {
-  const u = 1 - t, a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, d = t * t * t;
+  const u = 1 - t, a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, d = t * t * t, v = Math.max(0, 1 - t / OVER_POCKET), start = v * v * v, on = 3 * v * v * (1 - v);
   return into.set(
-    a * from.x + b * (from.x - 0.24) + c * to.x + d * to.x,
+    to.x + (start + on) * (from.x - to.x) - on * 0.24,
     a * from.y + b * (from.y + 1.25) + c * (from.y + 1.5) + d * to.y,
-    a * from.z + b * (from.z + 0.02) + c * (to.z - 0.02) + d * to.z);
+    to.z + (start + on) * (from.z - to.z) + on * 0.02);
 }
 
 /**
@@ -118,8 +123,8 @@ export class RelayScene {
       return { before: pose(), now: pose(), release: { x: 0, y: 0, z: 0 }, dock: -1, box: -1, slot: 0, flown: 0, flownBefore: 0, dropped: false, age: 9 };
     });
     this.marbles = new RelayMarbles(game, this.reducedMotion);
-    const plastic = shiny(0xffffff, true), lights = { on: new THREE.MeshStandardMaterial({ color: 0xfff1b0, emissive: 0xffd45e, emissiveIntensity: 1.6 }), off: candy(new THREE.MeshStandardMaterial({ color: 0x202636, roughness: 0.54 })) };
-    this.spare.push(plastic, lights.on, lights.off);
+    const plastic = shiny(0xffffff, true), dark = candy(new THREE.MeshStandardMaterial({ color: 0x202636, roughness: 0.54 }));
+    this.spare.push(plastic, dark);
     const instanced = (geometry: THREE.BufferGeometry, material: THREE.Material): THREE.InstancedMesh => {
       const mesh = new THREE.InstancedMesh(geometry, material, TUBES);
       mesh.frustumCulled = false;
@@ -152,7 +157,7 @@ export class RelayScene {
       this.scene.add(mesh);
       return { color, mesh };
     });
-    this.boxes = new RelayBoxes(this.scene, game.machine, plastic, lights, this.prints, this.reducedMotion);
+    this.boxes = new RelayBoxes(this.scene, game.machine, plastic, dark, this.prints, this.reducedMotion);
 
     bakeOcclusion(stage.renderer, [this.body], { minX: -5.2, maxX: 5.2, minZ: HULL.back - 0.6, maxZ: HULL.front + 0.6 });
     this.framing = [-4.6, 4.6].flatMap((x) => [{ x, y: 0, z: HULL.front + 0.1 }, { x, y: 1, z: HULL.front }, { x, ...((p) => ({ y: p.y, z: p.z }))(rackPoint(0, HEAD.top + 0.24, 0.62)) }, { x, ...((p) => ({ y: p.y, z: p.z }))(rackPoint(0, HEAD.top + 0.24, -0.7)) }]);
@@ -283,9 +288,9 @@ export class RelayScene {
         crowd.set(id, at.x, at.y, at.z, 0, 0, 0, 1, mix(1, box.size, Math.max(0, flown * 2 - 1)));
         return;
       }
-      // It lands flat and wide in its pocket and is round again at once.
+      // It lands flat in its pocket and is round again at once.
       const flat = this.reducedMotion || seen.age > 0.14 ? 0 : 0.2 * (1 - seen.age / 0.14);
-      crowd.set(id, to.x, to.y - flat * RADIUS * 0.6, to.z, 0, 0, 0, 1, box.size * (1 + flat * 0.3), box.tall * (1 - flat));
+      crowd.set(id, to.x, to.y - flat * RADIUS * 0.6, to.z, 0, 0, 0, 1, box.size * (1 + flat * 0.1), box.tall * (1 - flat));
       return;
     }
     crowd.set(id, mix(a.x, b.x, alpha), mix(a.y, b.y, alpha), mix(a.z, b.z, alpha), b.qx, b.qy, b.qz, b.qw);

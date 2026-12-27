@@ -3,32 +3,25 @@ import { Spring } from '../engine/arrival';
 import { FIXED_SECONDS, type Point3 } from '../engine/physics';
 import { FIRST, LIFT, rackPoint, STEP, tubeX, type Point } from '../relay/layout';
 import type { RelayMachine } from '../relay/machine';
-import { FRONT_OF_MOUTH, handWay, outWay, PASS, type Way } from '../relay/paths';
+import { FRONT_OF_MOUTH, HAND_OUT, HANGING, handWay, OUT_AT, outWay, PASS, type Way } from '../relay/paths';
 import { leftToGo, runPoint, type Run } from '../relay/runs';
 
-/** The hand is held this far out of the rack, in front of every flight, and its marbles hang this far apart. */
-export const HAND = { out: 2.2, apart: 0.77, above: 0.75 } as const;
+/** The marbles hang this far above the finger, and this far apart once they have left their tube. */
+export const HAND = { out: HAND_OUT, apart: HANGING, above: 0.75 } as const;
 const HAND_SPEED = 0.5;
 /** Ticks a marble let go in the wrong place takes to vanish there, and to be back in its tube. */
 const VANISH = 5, RETURN = 6;
 /** The most a column hops: its top marble stays below the lid. */
 const HOP = 0.09;
 const mix = (a: Point, b: Point, t: number, into: Point): Point => { into.x = a.x + (b.x - a.x) * t; into.y = a.y + (b.y - a.y) * t; into.z = a.z + (b.z - a.z) * t; return into; };
-const foot = rackPoint(0, 0, 0);
-/** How far out of the rack a point is. */
-const inFront = ({ y, z }: Point): number => (y - foot.y + z - foot.z) * Math.SQRT1_2;
 /** File length out of a tube up to where its top marble is still inside. */
 const IN_MOUTH = PASS.along - FIRST;
-const NEAREST = HAND.apart - 0.01;
-function keepOff(at: Point, other: Point): void {
-  const x = at.x - other.x, y = at.y - other.y, z = at.z - other.z, far = Math.hypot(x, y, z);
-  if (far >= NEAREST) return;
-  const by = far > 0.01 ? NEAREST / far : 0;
-  if (by) { at.x = other.x + x * by; at.y = other.y + y * by; at.z = other.z + z * by; } else at.z = other.z + NEAREST;
-}
+/** A flight that comes this near to the way into the hand is let past first. */
+const NEAREST = 0.86;
 const origin = (): Point => ({ x: 0, y: 0, z: 0 });
 
-interface Hand { readonly tube: number; readonly ids: readonly number[]; readonly base: readonly number[]; at: Point; reach: number; reachBefore: number; clear: boolean; readonly shown: Point[]; readonly before: Point[] }
+/** A group in the hand leaves its tube as one file. Once all of it is out, it hangs from `top` and follows the finger as one piece. */
+interface Hand { readonly tube: number; readonly ids: readonly number[]; readonly base: readonly number[]; at: Point; reach: number; reachBefore: number; clear: boolean; top: Point | null; before: Point }
 /** A group let go over its new tube: it goes there from the hand as one file, and joins its run in front of the mouth. */
 interface Glide { readonly run: Run; readonly way: Way; readonly left: number; readonly behind: readonly number[]; readonly start: number; readonly joins: number }
 
@@ -63,38 +56,45 @@ export class RelayMarbles {
 
   get holding(): boolean { return this.hand !== null; }
   take(tube: number, at: Point): void {
-    const ids = this.group(tube), top = this.game.held(tube).length - 1;
-    const base = ids.map((id, place) => (top - place) * STEP + this.lifted[id]! * LIFT), shown = base.map((far) => outWay(tube).point(far + this.hopOf(tube), origin()));
+    const ids = this.group(tube), top = this.game.held(tube).length - 1, base = ids.map((id, place) => (top - place) * STEP + this.lifted[id]! * LIFT);
     for (const id of ids) { this.lifted[id] = 0; this.strays.delete(id); this.glides.delete(id); }
-    this.hand = { tube, ids, base, at, reach: 0, reachBefore: 0, clear: false, shown, before: shown.map((each) => ({ ...each })) };
-    if (this.still) this.carry(true);
+    this.hand = { tube, ids, base, at, reach: 0, reachBefore: 0, clear: false, top: this.still ? { ...at } : null, before: { ...at } };
   }
   hold(at: Point): void { if (this.hand) this.hand.at = at; }
-  private carry(jump = false): void {
+  private carry(): void {
     const { hand } = this;
     if (!hand) return;
-    const way = outWay(hand.tube), hop = this.hopOf(hand.tube), top = hand.base[0]! + hop + HAND_SPEED;
+    if (hand.top) {
+      Object.assign(hand.before, hand.top);
+      hand.reachBefore = hand.reach;
+      mix(hand.top, hand.at, this.still ? 1 : 0.42, hand.top);
+      return;
+    }
+    const hop = this.hopOf(hand.tube), top = hand.base[0]! + hop + HAND_SPEED;
     hand.reachBefore = hand.reach;
     // It leaves the mouth once nothing is about to fly past in front of it.
     hand.clear ||= top + hand.reach < IN_MOUTH ? false : this.nobodyPasses(hand);
     if (hand.clear || top + hand.reach < IN_MOUTH) hand.reach += HAND_SPEED;
-    hand.shown.forEach((shown, place) => {
-      Object.assign(hand.before[place]!, shown);
-      const far = hand.base[place]! + hop + hand.reach;
-      if (!jump && far < way.length && !this.still) { way.point(far, shown); return; }
-      const down = place * HAND.apart * Math.SQRT1_2, { x, y, z } = hand.at;
-      mix(shown, { x, y: y - down, z: z + down }, this.still ? 1 : 0.42, shown);
-      // However the hand swings, one marble never passes through the one above it.
-      for (let above = 0; above < place; above++) keepOff(shown, hand.shown[above]!);
-    });
+    const last = hand.base.at(-1)! + hop + hand.reach;
+    // The first marble out is now the lowest. They are all alike, so from here on the first is the one on top.
+    if (last >= OUT_AT) hand.top = outWay(hand.tube).point(last, origin());
   }
-  private nobodyPasses({ tube, at }: Hand): boolean {
-    const { game } = this, out = rackPoint(tubeX(tube), PASS.along, PASS.out), here = origin(), x = at.x - out.x, y = at.y - out.y, z = at.z - out.z, long = x * x + y * y + z * z;
+  /** Where a marble of the hand is, between the last tick and this one. */
+  private inHand(hand: Hand, place: number, alpha: number, into: Point): Point {
+    const { top, before } = hand;
+    // Until it is out of the tube it hops with the marbles below it. The tick it comes out, it was still on its way.
+    if (!top || hand.reach !== hand.reachBefore) return outWay(hand.tube).point(hand.base[top ? hand.ids.length - 1 - place : place]! + this.hopOf(hand.tube) + hand.reachBefore + (hand.reach - hand.reachBefore) * alpha, into);
+    mix(before, top, alpha, into);
+    into.y -= place * HAND.apart * Math.SQRT1_2; into.z += place * HAND.apart * Math.SQRT1_2;
+    return into;
+  }
+  private nobodyPasses({ tube }: Hand): boolean {
+    const { game } = this, out = rackPoint(tubeX(tube), PASS.along, 0), front = rackPoint(tubeX(tube), PASS.along, HAND_OUT), here = origin(), x = front.x - out.x, y = front.y - out.y, z = front.z - out.z, long = x * x + y * y + z * z;
     return game.runs.every((run) => run.kind === 'down' || run.ids.every((_, place) => {
       for (let time = Math.max(run.start, game.clock); time < Math.min(game.clock + 16, run.start + run.ticks); time++) {
         runPoint(run, place, time, here);
         const t = Math.max(0, Math.min(1, ((here.x - out.x) * x + (here.y - out.y) * y + (here.z - out.z) * z) / long));
-        if (Math.hypot(here.x - out.x - x * t, here.y - out.y - y * t, here.z - out.z - z * t) < NEAREST + 0.1) return false;
+        if (Math.hypot(here.x - out.x - x * t, here.y - out.y - y * t, here.z - out.z - z * t) < NEAREST) return false;
       }
       return true;
     }));
@@ -107,13 +107,13 @@ export class RelayMarbles {
     const { hand, game } = this;
     this.hand = null;
     if (!hand || this.still) return;
-    const run = game.runOf(hand.ids[0]!, Infinity), out = hand.shown.every((at) => inFront(at) > HAND.out - 0.12);
-    if (!accepted || !out || run?.kind !== 'across' || run.from !== hand.tube || game.waits(hand.ids[0]!)) {
-      hand.ids.forEach((id, place) => this.strays.set(id, { from: { ...hand.shown[place]! }, age: 0 }));
+    const run = game.runOf(hand.ids[0]!, Infinity), shown = hand.ids.map((_, place) => this.inHand(hand, place, 1, origin()));
+    if (!accepted || !hand.top || run?.kind !== 'across' || run.from !== hand.tube || game.waits(hand.ids[0]!)) {
+      hand.ids.forEach((id, place) => this.strays.set(id, { from: shown[place]!, age: 0 }));
       return;
     }
     // A way starts with whoever is furthest from its end.
-    const way = handWay([...hand.shown].reverse(), run.to), places = hand.shown.map((at) => way.nearest(at)), left = way.length - places[0]!, start = game.clock;
+    const way = handWay([...shown].reverse(), run.to), places = shown.map((at) => way.nearest(at)), left = way.length - places[0]!, start = game.clock;
     let joins = start;
     while (joins < run.start + run.ticks && leftToGo(run, joins) > Math.min(left, FRONT_OF_MOUTH)) joins++;
     const glide: Glide = { run, way, left, behind: places.map((place) => places[0]! - place), start, joins };
@@ -171,10 +171,7 @@ export class RelayMarbles {
   /** Draws a marble the dish does not have yet, at a moment that may fall between two ticks. */
   draw(crowd: MarbleCrowd, id: number, time: number, alpha: number): Point3 | null {
     const { game, at, hand } = this, held = hand?.ids.indexOf(id) ?? -1;
-    if (hand && held >= 0) {
-      // Until it is out of the tube it hops with the marbles below it.
-      const far = hand.base[held]! + this.hopOf(hand.tube), way = outWay(hand.tube);
-      if (far + hand.reach < way.length && !this.still) way.point(far + hand.reachBefore + (hand.reach - hand.reachBefore) * alpha, at); else mix(hand.before[held]!, hand.shown[held]!, alpha, at); crowd.set(id, at.x, at.y, at.z, 0, 0, 0, 1); return at; }
+    if (hand && held >= 0) { this.inHand(hand, held, alpha, at); crowd.set(id, at.x, at.y, at.z, 0, 0, 0, 1); return at; }
     const stray = this.strays.get(id);
     if (stray && stray.age < VANISH) { const { from } = stray; crowd.set(id, from.x, from.y, from.z, 0, 0, 0, 1, Math.max(0, 1 - (stray.age + alpha) / VANISH)); return null; }
     const size = stray ? Math.min(1, (stray.age - VANISH + alpha) / RETURN) : 1, seat = this.seatOf(id);

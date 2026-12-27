@@ -18,7 +18,7 @@ vi.setConfig({ testTimeout: 60_000 });
  * hundredth. What the physics engine holds leans on its neighbours a little softly, as in every Funnel Sort; the dish is
  * drawn far enough outside the walls it leans on to stay clear of it.
  */
-const ALLOWED: Readonly<Partial<Record<Part, number>>> = { belt: -0.01, pile: -0.27 };
+const ALLOWED: Readonly<Partial<Record<Part, number>>> = { belt: -0.01 };
 const tight = (room: Rooms): string[] => PARTS.filter((part) => room[part].gap < (ALLOWED[part] ?? 0) || (part === 'crates' || part === 'cabinet') && room[part].gap < 1).map((part) => `${part} ${room[part].gap.toFixed(3)} ${room[part].where}`);
 const clean = (only: Sweep): Rooms => { const room = rooms(), { recoveries } = sweep(only, room); expect(tight(room)).toEqual([]); expect(recoveries).toBe(0); return room; };
 
@@ -59,7 +59,7 @@ describe('the drawn machine', () => {
       ['gate', new THREE.Vector3(tubeX(0), FIRST - 0.2, 0).applyMatrix4(RACK)],
       ['glass', new THREE.Vector3(tubeX(0) + 0.3, FIRST + STEP, 0).applyMatrix4(RACK)],
       ['belt', new THREE.Vector3(2, 1.3, 0.5)],
-      ['box', new THREE.Vector3(1.2, 1.1, 2.52)],
+      ['box', new THREE.Vector3(1.55, 1.05, 2.52)],
     ] as const) {
       const room = rooms();
       view.crowd.mesh.getMatrixAt(0, matrix);

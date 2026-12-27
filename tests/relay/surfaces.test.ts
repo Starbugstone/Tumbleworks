@@ -3,7 +3,7 @@ import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { initPhysics } from '../../src/relay/machine';
 import { openRelay } from '../fixtures/relay-stage';
 import { appendMeshTriangles, coplanarOverlap, type SurfaceTriangle } from '../world/surface-overlap';
-import { read, WINS } from './lines';
+import { read } from './lines';
 
 beforeAll(initPhysics);
 afterEach(() => vi.unstubAllGlobals());
@@ -54,17 +54,17 @@ function doubled(triangles: readonly SurfaceTriangle[], eye: THREE.Vector3): str
 }
 
 it('has no two faces in one plane, at rest and with crates closed', () => {
-  const { runtime, view, game } = openRelay('relay-2');
+  const { runtime, view, game } = openRelay('relay-1');
   const leave = new Set<THREE.Object3D>([view.crowd.mesh, view.jam]), eye = (view as unknown as { camera: THREE.Camera }).camera.position;
   runtime.step(); runtime.render(0, 0);
   const rest = faces(view.scene, leave);
   expect(rest.length).toBeGreaterThan(10_000);
   expect(doubled(rest, eye)).toEqual([]);
-  // Up to the last three tips: three crates stand closed together.
-  for (const order of read(WINS['relay-2']).slice(0, -3)) { if ('tube' in order) game.tip(order.tube); else game.move(order.from, order.to); for (let i = 0; i < 40; i++) runtime.step(); }
+  // Sorted to the end: four crates stand closed together.
+  for (const order of read('14 15 14 15 21 24 25 24 21 02 01 02 35 34 31 23')) { if ('tube' in order) game.tip(order.tube); else game.move(order.from, order.to); for (let i = 0; i < 40; i++) runtime.step(); }
   for (let i = 0; i < 300; i++) runtime.step();
   runtime.render(0, 0);
-  expect(view.lids.count).toBe(3);
+  expect(view.lids.count).toBe(4);
   expect(doubled(faces(view.scene, leave), eye)).toEqual([]);
   // The check sees it when a part is drawn twice.
   const twin = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.4, 0.4)), other = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.4, 0.2));

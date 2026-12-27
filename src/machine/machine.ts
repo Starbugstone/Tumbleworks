@@ -162,6 +162,7 @@ export class Machine implements Replayable {
     this.slotPitch = this.track.length / board.beltCapacity;
     this.entryDistance = entryDistanceFor(this.track);
     this.world = this.physicsService.createWorld(GRAVITY);
+    if (site) Object.assign(this.world.integrationParameters, site.contact.solver);
     this.dockDistances = board.docks.map((_, dock) => dockDistanceFor(this.track, dockX(dock, board.docks.length)));
     this.control = {
       tick: 0, belt: 0, crates: [], marbles: [], boxes: [], lastEntryTick: 0, neckOpen: true,
@@ -219,6 +220,7 @@ export class Machine implements Replayable {
           const marbleBody = this.physicsService.marble(this.world, MARBLE_RADIUS, place, false, 0.3);
           marbleBody.collider(0).setFriction(0.12);
           marbleBody.collider(0).setCollisionGroups(PARKED_GROUPS);
+          if (this.site) marbleBody.collider(0).setContactSkin(this.site.contact.skin);
           this.marbleHandles.set(marble.id, marbleBody.handle);
           this.control.marbles[marble.id] = {
             id: marble.id, color: marble.color, phase: 'crate', crateKey: key, crateSlot: slot, offset: 0, lateral: 0, entered: false,

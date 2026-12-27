@@ -1,5 +1,6 @@
 import { hypot } from '../engine/exact-math';
 import { FIRST, GUTTER, gutterY, rackPoint, SPOUT, STEP, TOP_SLOT, tubeX, type Point } from './layout';
+import { CAPACITY } from './rules';
 
 /** In a turn, a file of marbles is drawn out this much, so the short way across the bend is still a marble wide. */
 const ACROSS = { bend: 0.46, drawnOut: 1.16 }, DOWN = { bend: 0.62, drawnOut: 1.3 };
@@ -78,8 +79,15 @@ export function acrossWay(from: number, to: number): Way {
   ], ACROSS);
 }
 
-/** From the lowest place of a tube out of its mouth to where flights begin: the way into the player's hand. */
-export const outWay = (tube: number): Way => out[tube] ??= new Way([seat(tube, 0), rackPoint(tubeX(tube), PASS.along, 0), rackPoint(tubeX(tube), PASS.along, PASS.out)], ACROSS);
+/** The hand is held this far out of the rack: in front of every flight. */
+export const HAND_OUT = 2.2;
+/**
+ * From the lowest place of a tube into the player's hand: out of the mouth, straight on until it is in front of everything,
+ * and down past its own tube, where a group hangs as it will from the finger.
+ */
+export const outWay = (tube: number): Way => out[tube] ??= new Way([seat(tube, 0), rackPoint(tubeX(tube), PASS.along, 0), rackPoint(tubeX(tube), PASS.along, HAND_OUT), rackPoint(tubeX(tube), PASS.along - CAPACITY * STEP * ACROSS.drawnOut, HAND_OUT)], ACROSS);
+/** File length along that way from which a marble is round the last bend, and the drawn room between two there. */
+export const OUT_AT = PASS.along - FIRST + (HAND_OUT + ACROSS.bend) / ACROSS.drawnOut + 0.1, HANGING = STEP * ACROSS.drawnOut;
 
 /** From the player's hand into a tube. Its last stretch, from in front of the mouth, is that of every way there. */
 export const handWay = (chain: readonly Point[], to: number): Way =>

@@ -20,6 +20,11 @@ const LID = { shuts: 1 / 9, opens: 1 / 6 } as const;
 const IN_THE_MOUTH = 5.3, AT_THE_GATE = 0.4;
 /** The neck lets one marble through in this many ticks, and a file may be early by the second. */
 const TURN = 8.2, SPARE = 14;
+/**
+ * Marbles in the dish are seen from close by, so they may not sink into one another as Funnel Sort's do. The engine is told to
+ * look for contacts well ahead of time, to answer them harder, and to keep a little air in between.
+ */
+const CONTACT = { skin: 0.05, solver: { normalizedPredictionDistance: 0.3, contact_natural_frequency: 90, numSolverIterations: 8 } } as const;
 /** The belt runs on this long after a jam and the last marble into the dish, while the pile comes to rest. */
 const RUN_DOWN = 45;
 
@@ -64,7 +69,7 @@ export class RelayMachine implements Replayable {
     const next = this.colors.map(() => 0);
     const ids = def.tubes.map((tube) => tube.map((color) => { const column = this.colors.indexOf(color); return column * 6 + next[column]!++; }));
     this.upper = { rack: startRack(def), ids, runs: [], waiting: [], lids: def.tubes.map(() => 0), clock: 0, jammedFor: 0 };
-    this.machine = new Machine(machineBoard(def), undefined, { dish: DISH, track: TRACK, drag: 3.5, rise: 1, chute: CHUTE_RUN, dock: dockPlace, queued: queuePlace, feed: (id) => this.feed(id) });
+    this.machine = new Machine(machineBoard(def), undefined, { dish: DISH, track: TRACK, contact: CONTACT, drag: 3.5, rise: 1, chute: CHUTE_RUN, dock: dockPlace, queued: queuePlace, feed: (id) => this.feed(id) });
   }
 
   // ---- Reading ----
