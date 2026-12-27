@@ -11,13 +11,16 @@ afterEach(() => vi.unstubAllGlobals());
 
 /** Two games a board, or with `SOAK=<seed>/<games>` as many as asked for. */
 const [seed, games] = (process.env['SOAK'] ?? '1/2').split('/').map(Number) as [number, number];
-/** The longest it may take from the last touch to rest, a crate of marbles and a full lap included. */
+/**
+ * The longest it may take to rest once the last move ordered has landed, a crate of marbles and a full lap included. A move
+ * waits for the one before it in the same tubes, so whoever sends a pair to and fro ten times a second has a queue to watch.
+ */
 const TO_REST = 1500;
 
 it.each([...RELAY_BOARDS, OLD[0]!.def].map((def, index) => ({ def, index, sound: index < RELAY_BOARDS.length })))('ends, rests and can be taken back whatever a player does and when: board $index', ({ def, index, sound }) => {
   let x = (seed * 7919 + index * 104_729 + 13) >>> 0;
   const dice = (): number => { x ^= x << 13; x >>>= 0; x ^= x >>> 17; x ^= x << 5; x >>>= 0; return x / 4_294_967_296; }, any = <T>(all: readonly T[]): T => all[Math.floor(dice() * all.length)]!;
-  const told = { jams: 0, won: 0, stuck: 0, actions: 0, drags: 0, undos: 0, hints: 0, held: 0, longest: 0 };
+  const told = { jams: 0, won: 0, stuck: 0, actions: 0, drags: 0, undos: 0, hints: 0, held: 0, longest: 0, queue: 0 };
   for (let round = 0; round < games; round++) {
     const { runtime, game } = openRelay(def, round % 4 === 3), at = runtime.targets(), haste = any([2, 5, 12, 30]), reckless = any([0.1, 0.35, 0.7]);
     let finger = -1;
@@ -62,8 +65,10 @@ it.each([...RELAY_BOARDS, OLD[0]!.def].map((def, index) => ({ def, index, sound:
     runtime.drag.cancel();
     // A belt that carries marbles no box wants yet goes round for good, and so does its picture.
     let ticks = 0;
-    while (ticks++ < TO_REST && (runtime.busy || (runtime.status === 'playing' && !game.carrying && !runtime.still))) { runtime.step(); runtime.render(0, 1 / 60); }
-    expect(ticks, `rests: ${where()}`).toBeLessThan(TO_REST);
+    const { runs } = (game as unknown as { upper: { runs: readonly { start: number; ticks: number }[] } }).upper, limit = TO_REST + Math.max(0, ...runs.map(({ start, ticks: long }) => start + long - game.steps));
+    told.queue = Math.max(told.queue, limit - TO_REST);
+    while (ticks++ < limit && (runtime.busy || (runtime.status === 'playing' && !game.carrying && !runtime.still))) { runtime.step(); runtime.render(0, 1 / 60); }
+    expect(ticks, `rests: ${where()}`).toBeLessThan(limit);
     expect(game.machine.recoveries, where()).toEqual({ nudges: 0, teleports: 0, bounces: 0 });
     if (runtime.status === 'won') told.won++; else if (sound && runtime.status === 'playing' && !game.doomed) expect(winnable(), where()).toBe(true);
     const log = JSON.parse(JSON.stringify(replayLog(def.id, game))) as ReturnType<typeof replayLog>, again = new RelayMachine(def);
