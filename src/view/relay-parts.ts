@@ -189,10 +189,10 @@ function merged(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
 }
 
 /** The dish as drawn stands this far outside the walls the marbles know, which they press into a little. */
-const SKIN = 0.11, NECK_SKIN = 0.17;
+const SKIN = 0.14, NECK_SKIN = 0.2;
 export const SHOWN: Dish = { ...DISH, half: DISH.half + SKIN, mouth: { back: DISH.mouth.back - SKIN, front: DISH.mouth.front + SKIN }, neck: { ...DISH.neck, halfX: DISH.neck.halfX + NECK_SKIN, halfZ: DISH.neck.halfZ + NECK_SKIN } };
 /** Where the clear chute from the neck ends, over the belt. */
-export const CHUTE = { radius: 0.56, top: { x: 0, y: DISH.neckY - 0.04, z: DISH.neck.z }, bottom: { x: 0, y: RACEWAY.floorY + RADIUS * 2 + 0.12, z: TRACK.backZ } } as const;
+export const CHUTE = { radius: 0.56, top: { x: 0, y: DISH.neckY - 0.07, z: DISH.neck.z }, bottom: { x: 0, y: RACEWAY.floorY + RADIUS * 2 + 0.12, z: TRACK.backZ } } as const;
 /** The lip in front dips to the middle, so the glass is seen for the funnel it is. */
 const FRONT: readonly Flat[] = [[-SHOWN.half - 0.06, GLASS_RIM + 0.03], [-0.86, 3.5], [0.86, 3.5], [SHOWN.half + 0.06, GLASS_RIM + 0.03]];
 export function dishGlass(glass: Glass): THREE.Mesh {
@@ -235,7 +235,7 @@ export function dishFrame(): THREE.BufferGeometry {
     ...FRONT.slice(1).map(([x, y], i) => tinted(bar({ x: FRONT[i]![0], y: FRONT[i]![1], z: front + 0.055 }, { x, y, z: front + 0.055 }, 0.062, 10), ARCADE.rim)),
     ...FRONT.slice(1, 3).map(([x, y]) => tinted(new THREE.SphereGeometry(0.062, 10, 8).translate(x, y, front + 0.055), ARCADE.rim)),
     ...dishFaces(SHOWN).map((face) => tinted(bar(face[0]!, face[3]!, 0.05, 8), ARCADE.rim)),
-    tinted(new THREE.CylinderGeometry(0.96, 0.9, 0.2, 28, 1, true).translate(0, CHUTE.top.y + 0.03, CHUTE.top.z), ARCADE.rim),
+    tinted(new THREE.CylinderGeometry(1, 0.94, 0.2, 28, 1, true).translate(0, CHUTE.top.y + 0.03, CHUTE.top.z), ARCADE.rim),
     tinted(new THREE.TorusGeometry(CHUTE.radius + 0.03, 0.05, 8, 28).rotateX(Math.PI / 2).translate(CHUTE.bottom.x, CHUTE.bottom.y, CHUTE.bottom.z), ARCADE.rim),
   ]);
 }
