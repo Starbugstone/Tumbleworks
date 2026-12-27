@@ -120,9 +120,12 @@ test('the guide hands over to the readout', async ({ page }) => {
   await expect(page.locator('#guide-text')).toHaveText('The boxes want Triangle and Ring.');
 });
 
-for (const [locale, words] of [['en', 'Belt full. Undo, and keep that crate shut.'], ['fr', 'Tapis plein. Annulez, et gardez cette caisse fermée.']] as const) test(`a full belt nobody can take from says what to do, and one undo mends it: ${locale}`, async ({ page }) => {
-  await open(page, 'relay-2', false, locale);
-  const orders = read(JAMS['relay-2']);
+for (const [locale, end, id, line, words] of [
+  ['en', 'full', 'relay-2', JAMS['relay-2'], 'Belt full. Undo, and keep that crate for later.'], ['fr', 'full', 'relay-2', JAMS['relay-2'], 'Tapis plein. Annulez, et gardez cette caisse pour plus tard.'],
+  ['en', 'stuck', 'relay-3', '04 20', 'No marble can move. Undo.'], ['fr', 'stuck', 'relay-3', '04 20', 'Aucune bille ne peut bouger. Annulez.'],
+] as const) test(`the card of a lost game says what to do, and one undo mends it: ${end} ${locale}`, async ({ page }) => {
+  await open(page, id, false, locale);
+  const orders = read(line);
   for (const order of orders.slice(0, -1)) await give(page, order);
   await advance(page, 200);
   const before = await state(page);
@@ -136,7 +139,8 @@ for (const [locale, words] of [['en', 'Belt full. Undo, and keep that crate shut
   expect(text!.x + text!.width, 'the whole line is on the card').toBeLessThanOrEqual(card!.x + card!.width);
   expect(await title.evaluate((element) => element.scrollWidth <= element.clientWidth && element.scrollHeight <= element.clientHeight + 1)).toBe(true);
   for (const button of ['#card-restart', '#card-action']) expect(await page.locator(button).evaluate((element) => element.scrollWidth <= element.clientWidth), `${button} holds its word`).toBe(true);
-  await page.screenshot({ path: `${output}/jam-${locale}.png` });
+  await page.locator('#card').evaluate((element) => { for (const animation of element.getAnimations({ subtree: true })) animation.finish(); });
+  await page.screenshot({ path: `${output}/jam-${end}-${locale}.png` });
   await page.locator('#card-action').tap();
   await advance(page, 1);
   expect(await state(page)).toMatchObject({ status: 'playing', rack: before.rack, belt: before.belt });

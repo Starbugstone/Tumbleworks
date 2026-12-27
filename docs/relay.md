@@ -43,13 +43,34 @@ A tip can make a jam certain long before the belt is full, while the player goes
 in `src/relay/machine.ts`:
 
 1. **It ends.** Once the belt has jammed, orders still waiting for the neck are ignored, marbles on their way finish it, and the
-   machine comes to rest (`halted`). The card opens within 15 seconds of the tip that was one too many.
+   machine comes to rest (`halted`). The card opens within 12 seconds of the tip that was one too many, whatever was ordered meanwhile.
 2. **It stays ended.** The machine refuses every move and tip unless the game is being played. A group in the player's hand goes home.
 3. **One Undo gets out.** `doomed` runs the rules to where they settle. While it is true, Undo goes back to just before the tip that
    made it so, whatever was done since. The Undo button asks for attention from that tip on.
 
+The card names the crate, not a colour: a front box may well want the crate that jammed the belt, which earlier ones had crowded.
+It came too early, and that is all the card says.
+
 `tests/relay/ends.test.ts` checks this from every tick between that tip and the card, with none, one or two more actions in between
 (`ENDS=1/6` to `ENDS=6/6` for every tick; the suite takes one in five).
+
+## When orders come faster than marbles
+
+A move is accepted at once and seen in about half a second. Moves in the same tubes follow one another, so somebody who sends a
+pair to and fro ten times a second would have a long queue to watch. `src/relay/machine.ts` bounds it, in healthy play and on the
+way to a jam:
+
+- **The bound.** Every marble is home within 3 seconds of the last order (`HOME` in `tests/relay/backlog.test.ts`), and mostly
+  within 2 (`PATIENCE`). Only what needs a tube whose crate still waits for the neck waits longer, and counts from that crate.
+- A move that takes back or carries on the one before it, whose marbles have not set off, replaces it: nothing is seen of the detour.
+- When the last file would land later than `PATIENCE`, all that has not set off is planned again, from where the marbles are to
+  where the rack has them.
+- When that is still too late, or each group lies in another's way, the files under way land first, and then the marbles concerned
+  vanish and are seen again where they belong (`BLINK`), as after a drop in the wrong place. At one order every 9 ticks or slower this
+  is hardly ever seen, and the winning lines never show it.
+
+The rules, the replay log and Undo know nothing of this: it only decides which way the marbles go. Marbles of one colour are alike,
+so which of them ends in which place may differ.
 
 ## Where things are
 
@@ -107,7 +128,11 @@ drawn plates by up to 0.01. Everything else keeps clear, marbles in the dish and
 - A file that sets off is swept against all others on their way, and waits until its whole way is free.
 - A hop or a lifted group moves only marbles whose tube is not in use, and never up to the lid.
 - A group in the player's hand leaves its tube as one file, when nothing is passing the mouth. It follows the finger, as one piece,
-  only once all of it is in front of the rack. A dropped group goes on from the hand.
+  only once all of it is in front of the rack. A dropped group goes on from the hand along one way, which starts with the line it
+  hangs in, and in a tight turn whoever follows hangs back (`handWay`, `glided`). `tests/relay/handover.test.ts` lets go at every
+  tick round that moment: a sample, or all with `HANDS=1/4` to `4/4`.
+- After Undo of a tip the picture comes from the machine alone: `tests/relay/undo.test.ts` compares it with a second view that has
+  just been opened on the same machine (`UNDOS=1` for more moments).
 - No marble in the dish rises faster than one unit a second, so the one leaving at the neck cannot throw its neighbours.
 - A finished box slips outward and jumps over the front. The next one waits until it is clear.
 

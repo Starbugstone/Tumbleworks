@@ -166,6 +166,24 @@ it('says what the front boxes want, in both languages, from the first look to th
   expect([...said]).toEqual(expect.arrayContaining(['The boxes want Ring and Triangle.', 'The boxes want Diamond and Triangle.', '']));
 });
 
+it('says on the card what is always true, in both languages', () => {
+  try {
+    for (const [locale, id, line, card, reason] of [
+      ['en', 'relay-1', '14 15 14 15 21 24 25 24 21 02 01 02 35 34 31 23 !1 !5 !4', 'Belt full. Undo, and keep that crate for later.', 'No box can take the marbles on the belt: undo, and keep that crate for later.'],
+      ['fr', 'relay-1', '14 15 14 15 21 24 25 24 21 02 01 02 35 34 31 23 !1 !5 !4', 'Tapis plein. Annulez, et gardez cette caisse pour plus tard.', 'Aucune boîte ne peut prendre les billes du tapis : annulez, et gardez cette caisse pour plus tard.'],
+      ['en', 'relay-3', '04 20', 'No marble can move. Undo.', 'No marble can move. Undo.'],
+      ['fr', 'relay-3', '04 20', 'Aucune bille ne peut bouger. Annulez.', 'Aucune bille ne peut bouger. Annulez.'],
+    ] as const) {
+      setLocale(locale);
+      const { runtime, play, run } = open(id);
+      play(line);
+      run(900);
+      expect([runtime.status, runtime.jamSummary, runtime.jamReason]).toEqual(['jammed', card, reason]);
+      runtime.dispose();
+    }
+  } finally { setLocale('en'); }
+});
+
 it('says nothing over the card of a jam', () => {
   const { runtime, play, run } = open('relay-2');
   play(JAMS['relay-2']);
