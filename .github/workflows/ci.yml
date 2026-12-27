@@ -59,7 +59,7 @@ jobs:
   trials:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    # One browser per machine: beside a busy neighbour a browser once took four minutes to open its first page.
+    # One browser per machine: two that draw in software slow each other down.
     strategy:
       fail-fast: false
       matrix:
