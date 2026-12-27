@@ -1,8 +1,9 @@
-import { t } from '../i18n';
+import { patternName, t } from '../i18n';
 import type { Feedback, GameRuntime, GameServices, GuideStep, ScreenPoint } from '../engine/contracts';
 import { tubeMoveRejection } from '../puzzles/rules';
 import type { RelayDef } from '../relay/boards';
 import { RelayMachine } from '../relay/machine';
+import { wantedColors } from '../relay/rules';
 import { CHAIN_SECONDS } from '../rewards/combo';
 import { marbleName } from '../view/art';
 import { RelayScene } from '../view/relay-scene';
@@ -35,6 +36,13 @@ export class RelayRuntime implements GameRuntime {
   get jamReason() {
     return this.machine.stuck ? t('No marble can move. Undo.', 'Aucune bille ne peut bouger. Annulez.')
       : t('The belt is full. Undo, and keep that crate shut until a box wants it.', 'Le tapis est plein. Annulez, et gardez cette caisse fermée tant qu’aucune boîte ne la demande.');
+  }
+
+  /** What the front boxes ask for, from left to right: dock 0 is on the right. */
+  get readout(): string {
+    const [first, second] = this.status === 'playing' ? [...new Set(wantedColors(this.machine.machine.rules).reverse())].map(patternName) : [];
+    if (!first) return '';
+    return second ? t(`The boxes want ${first} and ${second}.`, `Les boîtes demandent ${first} et ${second}.`) : t(`The boxes want ${first}.`, `Les boîtes demandent ${first}.`);
   }
 
   private index(target: string | null): number | null {
@@ -139,6 +147,7 @@ export class RelayRuntime implements GameRuntime {
     const next = this.machine.hint();
     this.deadEnd = next === 'undo';
     if (next === 'undo') return [{ type: 'message', text: t('No way on from here. Undo.', 'Plus d’issue ici. Annulez.') }];
+    if (next === 'wait') return [{ type: 'message', text: t('Wait for the boxes to move up.', 'Attendez que les boîtes avancent.') }];
     if (!next) return [];
     this.select(next.type === 'move' ? next.from : null);
     return [{ type: 'tap', target: `tube${next.type === 'move' ? next.to : next.tube}` }];
@@ -166,7 +175,7 @@ export class RelayRuntime implements GameRuntime {
   get guideId() { return this.board.id === 'relay-1' ? 'relay-basics' : undefined; }
   private tips = 0;
   guide(): GuideStep {
-    const { machine } = this, { rules } = machine.machine, front = this.board.docks.map((_, dock) => rules.dockColor(dock));
+    const { machine } = this, front = wantedColors(machine.machine.rules);
     const shut = machine.rack.tubes.flatMap((held, tube) => (machine.closed(tube) ? [{ tube, wanted: front.includes(held[0]!) }] : [])), crate = shut.find(({ wanted }) => wanted)?.tube;
     this.tips = machine.machine.rules.state.released.length;
     if (this.tips) return { done: true, text: t('Keep a crate shut until a box below wants its colour.', 'Gardez une caisse fermée tant qu’aucune boîte ne demande sa couleur.') };
@@ -186,5 +195,5 @@ export class RelayRuntime implements GameRuntime {
   inspect(): Record<string, unknown> { return { ...this.machine.snapshot(), selected: this.selected, recoveries: this.machine.machine.recoveries }; }
   dispose(): void { this.view.dispose(); this.machine.dispose(); }
 }
-/** What the hand shows first: the opening of the shortest win. */
+/** What the hand shows first: the opening of the win the hint finds. */
 const FIRST = { from: 3, to: 4 } as const;

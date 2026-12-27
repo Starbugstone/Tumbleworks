@@ -65,7 +65,16 @@ export function copyRules(rules: MachineRules): MachineRules {
 
 /** A rack and a machine at rest. Many racks share one machine, which only a tip replaces. */
 interface Position { readonly rack: TubeState; readonly machine: MachineRules; readonly key: string }
-export interface Search { readonly line: readonly RelayAction[] | null; readonly states: number; readonly exhaustive: boolean }
+export interface Search {
+  readonly line: readonly RelayAction[] | null;
+  readonly states: number;
+  readonly exhaustive: boolean;
+  /** The line starts with a crate that a front box will want, once the marbles now on their way are home. */
+  readonly soon?: boolean;
+}
+
+/** What the player can read off the machine: the colour of each dock's front box, which is the first that still has room. */
+export const wantedColors = (rules: MachineRules): Color[] => rules.board.docks.flatMap((_, dock) => rules.dockColor(dock) ?? []);
 
 /** The machine after everything released has come to rest, with its key. A tip is only as good as where it settles. */
 function rest(machine: MachineRules): { machine: MachineRules; key: string } {
@@ -73,9 +82,13 @@ function rest(machine: MachineRules): { machine: MachineRules; key: string } {
   return { machine, key: funnelStateKey(machine) };
 }
 
-/** The shortest win from here: every action counts one. */
+/**
+ * The shortest win that tips only crates a front box wants, which is what the first puzzle's guide teaches. Where there is
+ * none, a win that tips as few others as it can. Both come from one walk that meets every position at most once: tips
+ * nobody wants are put aside until the positions reached without them run out.
+ */
 export function solveRelay(board: TubeDef, rack: TubeState, rules: MachineRules, limit = SEARCH_LIMIT): Search {
-  const start = rest(copyRules(rules)), column = new Map(rules.board.supplies.map((supply, index) => [supply[0]!.color, index]));
+  const start = rest(copyRules(rules)), column = new Map(rules.board.supplies.map((supply, index) => [supply[0]!.color, index])), now = wantedColors(rules);
   // The settled machine follows from the one before it and the colour tipped, so each pair is played once.
   const tipped = new Map<string, ReturnType<typeof rest>>();
   const tip = (from: Position, color: Color): ReturnType<typeof rest> => {
@@ -84,25 +97,50 @@ export function solveRelay(board: TubeDef, rack: TubeState, rules: MachineRules,
     if (!after) { const machine = copyRules(from.machine); machine.release(column.get(color)!); tipped.set(name, after = rest(machine)); }
     return after;
   };
-  const nodes: (Position & { readonly parent: number; readonly action: RelayAction | null })[] = [{ rack, ...start, parent: -1, action: null }];
-  const seen = new Set([`${tubeKey(board, rack)}|${start.key}`]);
+  type Step = Position & { readonly parent: number; readonly action: RelayAction | null };
+  const nodes: Step[] = [{ rack, ...start, parent: -1, action: null }], seen = new Set([`${tubeKey(board, rack)}|${start.key}`]);
+  const add = (step: Step): boolean => {
+    const key = `${tubeKey(board, step.rack)}|${step.key}`;
+    if (seen.has(key)) return true;
+    if (seen.size >= limit) return false;
+    seen.add(key);
+    nodes.push(step);
+    return true;
+  };
+  /** A crate whose box is not at the front yet, though it will be once the marbles on their way are home. */
+  const early = (action: RelayAction | undefined): boolean => {
+    const color = action?.type === 'tip' ? rack.tubes[action.tube]![0]! : null;
+    return color !== null && !now.includes(color) && wantedColors(start.machine).includes(color);
+  };
+  let aside: { readonly parent: number; readonly tube: number }[] = [];
+  const pour = (parent: number, tube: number): boolean => {
+    const next = cloneTubeState(nodes[parent]!.rack), after = tip(nodes[parent]!, openCrate(next, tube));
+    return add({ rack: next, ...after, parent, action: { type: 'tip', tube } });
+  };
   for (let head = 0; head < nodes.length; head++) {
     const node = nodes[head]!;
     if (node.machine.status === 'won') {
       const line: RelayAction[] = [];
       for (let at = head; nodes[at]!.action; at = nodes[at]!.parent) line.unshift(nodes[at]!.action!);
-      return { line, states: seen.size, exhaustive: true };
+      return { line, states: seen.size, exhaustive: true, soon: early(line[0]) };
     }
-    if (node.machine.status === 'jammed') continue;
-    for (const action of relayActions(board, node.rack)) {
-      const next = cloneTubeState(node.rack);
-      let after: { machine: MachineRules; key: string } = node;
-      if (action.type === 'move') moveRack(board, next, action.from, action.to); else after = tip(node, openCrate(next, action.tube));
-      const key = `${tubeKey(board, next)}|${after.key}`;
-      if (seen.has(key)) continue;
-      if (seen.size >= limit) return { line: null, states: seen.size, exhaustive: false };
-      seen.add(key);
-      nodes.push({ rack: next, machine: after.machine, key: after.key, parent: head, action });
+    if (node.machine.status !== 'jammed') {
+      const wanted = wantedColors(node.machine), actions = relayActions(board, node.rack);
+      // Of two equally short wins, the one that can start at once.
+      if (head === 0) actions.sort((a, b) => Number(early(a)) - Number(early(b)));
+      for (const action of actions) {
+        if (action.type === 'move') {
+          const next = cloneTubeState(node.rack);
+          moveRack(board, next, action.from, action.to);
+          if (!add({ rack: next, machine: node.machine, key: node.key, parent: head, action })) return { line: null, states: seen.size, exhaustive: false };
+        } else if (!wanted.includes(node.rack.tubes[action.tube]![0]!)) aside.push({ parent: head, tube: action.tube });
+        else if (!pour(head, action.tube)) return { line: null, states: seen.size, exhaustive: false };
+      }
+    }
+    if (head === nodes.length - 1) {
+      const put = aside;
+      aside = [];
+      for (const { parent, tube } of put) if (!pour(parent, tube)) return { line: null, states: seen.size, exhaustive: false };
     }
   }
   return { line: null, states: seen.size, exhaustive: true };

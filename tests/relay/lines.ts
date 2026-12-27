@@ -1,12 +1,15 @@
 import type { RelayId } from '../../src/relay/boards';
 import type { RelayMachine } from '../../src/relay/machine';
 
-/** A shortest win for each board, and a careless game that jams. `34` moves tube 3 onto tube 4, `!4` tips tube 4. */
+/** The win the hint finds for each board, and a careless game that jams. `34` moves tube 3 onto tube 4, `!4` tips tube 4. */
 export const WINS: Readonly<Record<RelayId, string>> = {
-  'relay-1': '34 03 10 15 14 23 25 21 25 02 05 12 !2 10 14 30 !0 35 34 !4 !5',
-  'relay-2': '25 45 14 12 01 04 05 20 25 31 42 04 05 !5 10 35 31 30 23 12 45 40 !0 24 32 35 !5 !2 !4',
-  'relay-3': '05 15 10 30 45 34 31 23 25 !5 21 42 34 32 13 01 03 !3 01 40 24 12 !2 !4 01 !1',
+  'relay-1': '34 03 10 15 14 23 25 21 25 02 05 12 10 14 30 35 !5 34 !4 !0 !2',
+  'relay-2': '25 45 14 12 01 04 05 20 25 42 04 05 01 40 14 34 30 31 !5 35 23 12 45 24 32 03 !3 !2 !4 !5',
+  'relay-3': '05 15 10 30 45 34 31 23 25 21 42 34 32 13 01 03 01 40 24 12 !2 !4 !3 !5 01 !1',
 };
+
+/** How many crates no front box wants every win has to tip: puzzle 2 cannot be won by waiting alone. */
+export const UNASKED: Readonly<Record<RelayId, number>> = { 'relay-1': 0, 'relay-2': 1, 'relay-3': 0 };
 
 /** Wins that reach the third gold marble's chain whatever the pace: the crates are kept and tipped in the boxes' order. */
 export const CHAINS: Readonly<Record<RelayId, string>> = {

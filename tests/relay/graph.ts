@@ -14,6 +14,9 @@ export interface Graph {
   /** Steps to a win, and to a rack that is empty whatever the machine does. -1 where there is no way. */
   readonly win: Int32Array;
   readonly sorted: Int32Array;
+  /** Steps to a win in which every crate tipped is one a front box wants, and the fewest others any win has to tip. */
+  readonly careful: Int32Array;
+  readonly spare: Int32Array;
 }
 
 /** Every position a player can reach, the machine at rest in each. */
@@ -44,14 +47,27 @@ export function explore(def: RelayDef): Graph {
       node.next.push(add(rack, machine));
     }
   }
-  const to = (goal: (node: Node) => boolean, through: (node: Node) => boolean): Int32Array => {
+  const asked = (node: Node, index: number): boolean => { const action = node.actions[index]!; return action.type === 'move' || wanted(node.machine).includes(node.rack.tubes[action.tube]![0]!); };
+  const to = (goal: (node: Node) => boolean, along: (node: Node, index: number) => boolean): Int32Array => {
     const back: number[][] = nodes.map(() => []), far = new Int32Array(nodes.length).fill(-1), queue: number[] = [];
-    nodes.forEach((node, index) => { if (through(node)) for (const next of node.next) back[next]!.push(index); if (goal(node)) { far[index] = 0; queue.push(index); } });
+    nodes.forEach((node, index) => { node.next.forEach((next, way) => { if (along(node, way)) back[next]!.push(index); }); if (goal(node)) { far[index] = 0; queue.push(index); } });
     for (const at of queue) for (const before of back[at]!) if (far[before] === -1) { far[before] = far[at]! + 1; queue.push(before); }
     return far;
   };
+  // Backwards from the wins, one more unasked crate at a time.
+  const spare = new Int32Array(nodes.length).fill(-1), into: { before: number; asked: boolean }[][] = nodes.map(() => []);
+  nodes.forEach((node, index) => node.next.forEach((next, way) => into[next]!.push({ before: index, asked: asked(node, way) })));
+  for (let count = 0, layer = nodes.flatMap((node, index) => node.won ? [index] : []); layer.length; count++) {
+    const dearer: number[] = [];
+    for (const at of layer) {
+      if (spare[at] !== -1) continue;
+      spare[at] = count;
+      for (const each of into[at]!) if (spare[each.before] === -1) (each.asked ? layer : dearer).push(each.before);
+    }
+    layer = dearer;
+  }
   // The rack alone: whether its tubes can still be sorted has nothing to do with the machine, so a jam does not stop this count.
-  return { nodes, find: (rack, machine) => ids.get(`${tubeKey(board, rack)}|${funnelStateKey(machine)}`)!, win: to((node) => node.won, () => true), sorted: rackDistance(def, nodes) };
+  return { nodes, find: (rack, machine) => ids.get(`${tubeKey(board, rack)}|${funnelStateKey(machine)}`)!, win: to((node) => node.won, () => true), careful: to((node) => node.won, asked), spare, sorted: rackDistance(def, nodes) };
 }
 
 /** Tube Sort by itself: the moves and tips until the rack is empty, with a machine that takes everything. */

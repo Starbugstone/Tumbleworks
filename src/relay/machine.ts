@@ -245,11 +245,14 @@ export class RelayMachine implements Replayable {
     return action.type === 'move' ? this.move(action.from, action.to).ok : this.tip(action.at) === 'tipped';
   }
 
-  /** The first action of a shortest win from here, or `undo` where there is none left. */
-  hint(): RelayAction | 'undo' | null {
+  /**
+   * The first action of the win `solveRelay` finds from here. `wait` where that is a crate whose box has not come to the
+   * front yet, and `undo` where no win is left.
+   */
+  hint(): RelayAction | 'undo' | 'wait' | null {
     if (this.status === 'won') return null;
-    const { line, exhaustive } = solveRelay(this.rackDef, this.upper.rack, this.machine.rules);
-    return line ? line[0] ?? null : exhaustive && this.canUndo ? 'undo' : null;
+    const { line, exhaustive, soon } = solveRelay(this.rackDef, this.upper.rack, this.machine.rules);
+    return line ? soon ? 'wait' : line[0] ?? null : exhaustive && this.canUndo ? 'undo' : null;
   }
 
   // ---- The tick ----

@@ -3,6 +3,7 @@ import { RELAY_BOARDS } from '../../src/relay/boards';
 import { machineBoard, rackBoard, SEARCH_LIMIT, solveRelay, startRack } from '../../src/relay/rules';
 import { MachineRules } from '../../src/sim/rules';
 import { explore, winRate } from './graph';
+import { read, UNASKED, WINS } from './lines';
 
 const measured = RELAY_BOARDS.map((def) => {
   const graph = explore(def);
@@ -10,7 +11,7 @@ const measured = RELAY_BOARDS.map((def) => {
     readerSlips: winRate(graph, { tips: 'when wanted', lapses: 0.15 }), carelessSlips: winRate(graph, { tips: 'whenever', lapses: 0.15 }) };
 });
 
-describe.each(measured)('$def.id', ({ def, graph: { nodes, win, sorted }, atOnce, reader }) => {
+describe.each(measured)('$def.id', ({ def, graph: { nodes, win, sorted, spare }, atOnce, reader }) => {
   it('never lets the machine lose a game in secret', () => {
     // Lost, and neither jammed in plain sight nor lost by the tubes alone: only the machine could have done that.
     const hidden = nodes.filter((node, index) => win[index]! < 0 && !node.jammed && sorted[index]! >= 0);
@@ -24,10 +25,12 @@ describe.each(measured)('$def.id', ({ def, graph: { nodes, win, sorted }, atOnce
     expect(atOnce).toBeLessThanOrEqual(0.5);
     expect(reader).toBeGreaterThanOrEqual(0.95);
   });
-  it('can be won in thirty actions, and the hint knows it', () => {
-    const found = solveRelay(rackBoard(def), startRack(def), new MachineRules(machineBoard(def)));
-    expect(found.line!.length).toBe(win[0]);
-    expect(win[0]).toBeLessThanOrEqual(30);
+  it('can be won in thirty actions, and the hint knows how', () => {
+    const { line } = solveRelay(rackBoard(def), startRack(def), new MachineRules(machineBoard(def)));
+    expect(win[0]).toBeLessThanOrEqual(line!.length);
+    expect(line!.length).toBeLessThanOrEqual(30);
+    expect(line).toEqual(read(WINS[def.id]).map((order) => 'tube' in order ? { type: 'tip', tube: order.tube } : { type: 'move', ...order }));
+    expect(spare[0]).toBe(UNASKED[def.id]);
     expect(nodes.length).toBeLessThanOrEqual(SEARCH_LIMIT);
   });
 });

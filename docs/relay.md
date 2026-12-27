@@ -23,7 +23,12 @@ three are at the end of the Workshop there, after the [Switch Machine](switch-ma
 - Keeping a crate shut costs its tube. Tipping a colour no front box wants crowds the belt. Two crates fit, a third jams it.
 - A full belt nobody can take from is lost, and so is a rack where no marble can move. Both say so; one Undo repairs it.
 - Undo is one list over moves and tips. A move runs back along its own way. A tip puts the machine back as it was.
-- Hint is the first step of a shortest win from the present position. From a lost one it points at Undo.
+- A box wants a crate when it is the first of its queue with room left and has the crate's pattern. Guide, hint and readout
+  all go by that (`wantedColors` in `src/relay/rules.ts`).
+- Hint is the first step of the shortest win that tips only wanted crates. Where there is none it takes a win with as few
+  others as possible: puzzle 2 needs one from the start. If the crate's box is about to come to the front, it says to wait.
+  From a lost position it points at Undo.
+- A screen reader hears what the front boxes want, by pattern name, whenever the guide is not talking (`readout`).
 - The first puzzle's hand shows the opening move, then a crate only once a front box wants it.
 - The third gold marble is for a chain of box finishes: three, and four on puzzle 3. Keeping crates and tipping them in
   the boxes' order earns it at every pace (`CHAINS` in `tests/relay/lines.ts`).
@@ -48,12 +53,15 @@ passes none, and its replays give the same fingerprints as before.
 
 ## Adding or changing a puzzle
 
-Edit `RELAY_BOARDS`, then write a shortest win, a jam and a chain into `tests/relay/lines.ts`. `tests/relay/fairness.test.ts`
+Edit `RELAY_BOARDS`, then write the hint's win, a jam and a chain into `tests/relay/lines.ts`. `tests/relay/fairness.test.ts`
 walks every position a player can reach and rejects a puzzle when
 
 - a position is lost although the belt has not jammed and the tubes could still be sorted, or a plain move leads to a jam;
-- tipping every crate at once wins more than half of its games, or tipping only wanted crates wins fewer than 95 %;
-- the shortest win takes more than 30 steps, or the hint has to look at more than 12,000 positions.
+- tipping every crate at once wins more than half of its games, or keeping every unwanted one until no other move helps wins fewer than 95 %;
+- the hint's win takes more than 30 steps, or the hint has to look at more than 12,000 positions.
+
+`tests/relay/hint.test.ts` checks the hint in a sample of those positions and follows it to a win on the real machine. After a
+change to the rules, the search or a puzzle, check every position: run it with `HINTS=1/4` to `HINTS=4/4`, side by side.
 
 `tests/relay/machine.test.ts` plays the same lines on the real machine at several paces, without one recovery.
 

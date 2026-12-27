@@ -26,8 +26,8 @@ async function ready(page: Page, id: string): Promise<void> {
   expect((await state(page)).levelId).toBe(id);
   await page.evaluate(() => { const { app } = (window as unknown as GameWindow).tumbleworks; app.manualClock = true; app.advance(1 / 60); });
 }
-async function open(page: Page, id: string, guide = false): Promise<void> {
-  if (!guide) await page.addInitScript(() => { if (!localStorage.getItem('tumbleworks.preferences.v1')) localStorage.setItem('tumbleworks.preferences.v1', JSON.stringify({ locale: 'en', guides: ['relay-basics'] })); });
+async function open(page: Page, id: string, guide = false, locale = 'en'): Promise<void> {
+  if (!guide) await page.addInitScript((locale) => { if (!localStorage.getItem('tumbleworks.preferences.v1')) localStorage.setItem('tumbleworks.preferences.v1', JSON.stringify({ locale, guides: ['relay-basics'] })); }, locale);
   await page.goto(`/?workshop=${id}`);
   await ready(page, id);
 }
@@ -86,6 +86,37 @@ test('opens from its address with an empty save, teaches with a hand, and leads 
   await ready(page, 'relay-2');
   const { host } = new URL(page.url());
   expect(asked.filter((url) => !/^(data|blob):/.test(url) && new URL(url).host !== host), 'nothing is asked of another site').toEqual([]);
+});
+
+for (const { locale, before, after, back } of [
+  { locale: 'fr', before: 'Les boîtes demandent Croix.', after: 'Les boîtes demandent Losange et Anneau.', back: 'Annuler' },
+  { locale: 'en', before: 'The boxes want Cross.', after: 'The boxes want Diamond and Ring.', back: 'Undo' },
+]) test(`the ${locale} readout keeps up with the front boxes before, during and after a tip`, async ({ page }) => {
+  await open(page, 'relay-2', false, locale);
+  const readout = page.locator('#guide-text'), orders = read(WINS['relay-2']);
+  await expect(readout).toHaveText(before);
+  const orange = orders.findIndex((order, index) => 'tube' in order && orders.slice(0, index).some((each) => 'tube' in each));
+  for (const order of orders.slice(0, orange)) await give(page, order);
+  await advance(page, 300);
+  await expect(readout, 'no box wanted the first crate, so they still want the same').toHaveText(before);
+  await give(page, orders[orange]!, 40);
+  await expect(readout, 'the marbles are on their way').toHaveText(before);
+  await page.screenshot({ path: `${output}/readout-${locale}.png` });
+  await advance(page, 400);
+  expect((await state(page)).boxes).toEqual([2, 1]);
+  await expect(readout).toHaveText(after);
+  await page.getByRole('button', { name: back, exact: true }).tap();
+  await advance(page, 1);
+  await expect(readout, 'Undo brings the old boxes back').toHaveText(before);
+  await page.evaluate(() => (window as unknown as GameWindow).tumbleworks.app['showWorkshop']());
+  await expect(readout, 'nothing is left of it off the board').toBeEmpty();
+});
+
+test('the guide hands over to the readout', async ({ page }) => {
+  await open(page, 'relay-1', true);
+  await expect(page.locator('#guide-text')).toHaveText('Tap a tube, then the one to move its marbles to.');
+  await page.locator('#guide-skip').tap();
+  await expect(page.locator('#guide-text')).toHaveText('The boxes want Triangle and Star.');
 });
 
 test('a full belt nobody can take from says so, and one undo mends it', async ({ page }) => {

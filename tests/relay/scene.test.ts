@@ -1,6 +1,7 @@
 import { Matrix4, Vector3 } from 'three';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { RELAY_BOARDS } from '../../src/relay/boards';
+import { setLocale } from '../../src/preferences';
 import { initPhysics } from '../../src/relay/machine';
 import { openRelay } from '../fixtures/relay-stage';
 import { JAMS, read, WINS, type Order } from './lines';
@@ -144,4 +145,33 @@ it('teaches with a hand over the opening, then over the first crate a front box 
   expect(aim()).toBe('tube4');
   runtime.activate('tube4');
   expect(runtime.guide().done).toBe(true);
+});
+
+it('says what the front boxes want, in both languages, from the first look to the win', () => {
+  const { runtime, give, run, game } = open('relay-2'), said = new Set<string>(), names = { red: ['Ring', 'Anneau'], blue: ['Diamond', 'Losange'], green: ['Triangle', 'Triangle'], yellow: ['Star', 'Étoile'], orange: ['Cross', 'Croix'] } as Record<string, [string, string]>;
+  const reads = () => {
+    // Dock 0 is on the right, so the names come in the order the boxes stand.
+    const { dockNext } = game.machine.rules.state, front = [1, 0].flatMap((dock) => game.def.docks[dock]![dockNext[dock]!] ?? []).filter((color, index, all) => all.indexOf(color) === index);
+    const [english, french] = [0, 1].map((language) => front.map((color) => names[color]![language]!));
+    expect(runtime.readout).toBe(front.length ? `The boxes want ${english!.join(' and ')}.` : '');
+    setLocale('fr');
+    expect(runtime.readout).toBe(front.length ? `Les boîtes demandent ${french!.join(' et ')}.` : '');
+    setLocale('en');
+    said.add(runtime.readout);
+  };
+  reads();
+  for (const order of read(WINS['relay-2'])) { give(order); reads(); for (let tick = 0; tick < 24; tick++) { run(1); reads(); } }
+  while (runtime.status === 'playing') { run(1); reads(); }
+  expect(runtime.status).toBe('won');
+  expect([...said]).toEqual(expect.arrayContaining(['The boxes want Cross.', 'The boxes want Diamond and Triangle.', '']));
+});
+
+it('says nothing over the card of a jam', () => {
+  const { runtime, play, run } = open('relay-2');
+  play(JAMS['relay-2']);
+  run(700);
+  expect(runtime.status).toBe('jammed');
+  expect(runtime.readout).toBe('');
+  runtime.undo();
+  expect(runtime.readout).toBe('The boxes want Cross.');
 });
