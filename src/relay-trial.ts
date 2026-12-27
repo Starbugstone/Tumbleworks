@@ -3,6 +3,7 @@ import { GAME_NAMES } from './gameplays/names';
 import { RelayRuntime } from './gameplays/relay';
 import { t } from './i18n';
 import { RELAY_BOARDS, type RelayId } from './relay/boards';
+import { trialCards } from './trial-cards';
 
 const TITLES: Readonly<Record<RelayId, readonly [english: string, french: string]>> = {
   'relay-1': ['First crates', 'Premières caisses'],
@@ -11,7 +12,7 @@ const TITLES: Readonly<Record<RelayId, readonly [english: string, french: string
 };
 
 /** Relay, on trial (docs/relay.md). Only testers download this file: main.ts asks for it, and it takes nothing from the other trial. */
-export const LEVELS = RELAY_BOARDS.map((board): GameLevel => ({
+const LEVELS = RELAY_BOARDS.map((board): GameLevel => ({
   id: board.id, kind: 'relay', name: GAME_NAMES.relay, difficulty: 'Thinking ahead', target: board.target,
   get title() { return t(...TITLES[board.id]); },
   get instructions() {
@@ -20,3 +21,5 @@ export const LEVELS = RELAY_BOARDS.map((board): GameLevel => ({
   },
   create: (services) => new RelayRuntime(board, services),
 }));
+
+export const TRIALS = trialCards(GAME_NAMES.relay, LEVELS);

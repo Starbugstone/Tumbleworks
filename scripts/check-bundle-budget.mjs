@@ -18,6 +18,8 @@ const BREAKS_BUDGET = 6_000;
 const TRIALS_BUDGET = 16_000;
 // Relay, the second prototype on trial (docs/relay.md), is a file of its own under the same rule.
 const RELAY_BUDGET = 22_000;
+// What both share: how a trial's cards look in the Workshop.
+const TRIAL_CARDS_BUDGET = 2_000;
 const WORLD_GEOMETRY_BUDGET = 120_000;
 const WORLD_PREVIEW_BUDGET = 100_000;
 const repository = fileURLToPath(new URL('../', import.meta.url));
@@ -86,8 +88,8 @@ function apart(name, label, ceiling) {
   }
   return { files, bytes };
 }
-const breaks = apart('breaks', 'Ad preview', BREAKS_BUDGET), trials = apart('trials', 'Puzzles on trial', TRIALS_BUDGET), relay = apart('relay-trial', 'Relay', RELAY_BUDGET);
-const testers = new Set([breaks, trials, relay].flatMap(({ files }) => files));
+const breaks = apart('breaks', 'Ad preview', BREAKS_BUDGET), trials = apart('trials', 'Puzzles on trial', TRIALS_BUDGET), relay = apart('relay-trial', 'Relay', RELAY_BUDGET), cards = apart('trial-cards', 'Workshop cards of the trials', TRIAL_CARDS_BUDGET);
+const testers = new Set([breaks, trials, relay, cards].flatMap(({ files }) => files));
 const code = new Set([...linked, ...fonts, ...bundles.filter(file => !testers.has(file))]);
 for (const file of code) total += gzipSync(readFileSync(join(directory, file)), { level: 9 }).length;
 // Count the textures Vite emits alongside the playable scenes.
@@ -106,7 +108,7 @@ const galleries = themes.map(theme => {
 const gallery = galleries.reduce((largest, item) => item.bytes > largest.bytes ? item : largest, { bytes: 0, files: 0 });
 total += gallery.bytes;
 
-const summary = `${total} bytes, ${(total / 1_000_000).toFixed(3)} MB of ${(FIRST_DOWNLOAD_BUDGET / 1_000_000).toFixed(3)} MB (${code.size + sounds.length + images.length + bootFiles.length + 1 + gallery.files} files; audio ${audioBytes}/${AUDIO_BUDGET} bytes; ad preview apart, ${breaks.bytes}/${BREAKS_BUDGET} bytes; puzzles on trial apart, ${trials.bytes}/${TRIALS_BUDGET} bytes; Relay apart, ${relay.bytes}/${RELAY_BUDGET} bytes)`;
+const summary = `${total} bytes, ${(total / 1_000_000).toFixed(3)} MB of ${(FIRST_DOWNLOAD_BUDGET / 1_000_000).toFixed(3)} MB (${code.size + sounds.length + images.length + bootFiles.length + 1 + gallery.files} files; audio ${audioBytes}/${AUDIO_BUDGET} bytes; ad preview apart, ${breaks.bytes}/${BREAKS_BUDGET} bytes; puzzles on trial apart, ${trials.bytes}/${TRIALS_BUDGET} bytes; Relay apart, ${relay.bytes}/${RELAY_BUDGET} bytes; their cards, ${cards.bytes}/${TRIAL_CARDS_BUDGET} bytes)`;
 if (total > FIRST_DOWNLOAD_BUDGET) {
   console.error(`First download over budget by ${total - FIRST_DOWNLOAD_BUDGET} bytes: ${summary}`);
   process.exit(1);

@@ -61,7 +61,7 @@ test('a player on the production name never gets the preview, even by asking', a
     await expect(page.locator('#break-setting')).toHaveCount(0);
     expect(await page.evaluate(() => Object.keys(localStorage).filter(key => key.includes('breaks')))).toEqual([]);
   });
-  expect(asked.filter(url => /\/(breaks|trials|relay-trial)-/.test(url))).toEqual([]);
+  expect(asked.filter(url => /\/(breaks|trials|relay-trial|trial-cards)-/.test(url))).toEqual([]);
 });
 
 test('a tester on the preprod name gets the question, and pretend windows only', async () => {
@@ -86,7 +86,7 @@ for (const [level, name] of [['switch-2', 'Switch Machine'], ['relay-2', 'Relay'
       await expect(page.locator('body')).toHaveAttribute('data-screen', screen);
       if (files) await expect(page.locator('#level-name')).toHaveText(`2 · ${name}`);
       else { await page.locator('#world-workshop').tap({ timeout: 120_000 }); await expect(page.locator('.wv-experiments')).toBeVisible(); await expect(page.locator('.trials')).toHaveCount(0); }
-      for (const file of [/\/trials-.*\.js/, /\/relay-trial-.*\.js/]) expect(asked.filter(url => file.test(url))).toHaveLength(files);
+      for (const file of [/\/trials-.*\.js/, /\/relay-trial-.*\.js/, /\/trial-cards-.*\.js/]) expect(asked.filter(url => file.test(url))).toHaveLength(files);
     } finally { await browser.close(); }
   });
 }
