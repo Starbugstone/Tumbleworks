@@ -15,7 +15,8 @@ const hints = new Map<string, ReturnType<RelayMachine['hint']>>();
 /** Plays a line through the runtime as a player would, meddles every so many ticks from `phase` on, and measures every frame. */
 export function sweep({ id, line, pace, reduced = false, meddle = 'none', every = 40, phase = 0, alphas = [0, 0.5, 0.99], upTo = Infinity }: Sweep, into: Rooms): { status: string; frames: number; measured: number; meddles: number; recoveries: number } {
   const { runtime, view, game } = openRelay(id, reduced), orders = read(line), done: Order[] = [];
-  let frames = 0, undone = -1, measured = 0, meddles = 0, next = 0, last = 0, now = '';
+  const kept = (): number => (game as unknown as { before: readonly unknown[] }).before.length;
+  let frames = 0, retaken = false, undone = -1, measured = 0, meddles = 0, next = 0, last = 0, now = '';
   const hint = game.hint.bind(game);
   // The search is the same wherever the marbles are on their way: asked once for every state.
   game.hint = () => { const key = `${id} ${JSON.stringify(game.rack)} ${game.machine.rules.occupancy} ${JSON.stringify(game.machine.rules.state.dockNext)} ${game.machine.rules.funnelCount}`; if (!hints.has(key)) hints.set(key, hint()); return hints.get(key)!; };
@@ -42,9 +43,12 @@ export function sweep({ id, line, pace, reduced = false, meddle = 'none', every 
       if (!give(order)) throw new Error(`${id} ${meddle}/${phase} refused ${JSON.stringify(order)} at ${game.steps}`);
       done.push(order); next++; last = game.steps;
     }
-    if (meddle !== 'none' && game.steps % every === phase && game.status === 'playing') { now = `after ${JSON.stringify(done.at(-1) ?? null)}`; if (interrupt(meddle, meddles)) meddles++; last = Math.max(last, game.steps - pace + 1); }
+    if (meddle !== 'none' && game.steps % every === phase && game.status === 'playing') { now = `after ${JSON.stringify(done.at(-1) ?? null)}`; if (!(retaken && game.doomed) && interrupt(meddle, meddles)) meddles++; last = Math.max(last, game.steps - pace + 1); }
+    // From a jam on its way, one Undo takes back its tip too. It is tipped again, and then the jam may come.
+    while (done.length > kept()) { done.pop(); next--; retaken = true; }
     tick();
   }
+  if (upTo === Infinity && (next < orders.length || game.status === 'playing' || game.moving)) throw new Error(`${id} ${meddle}/${phase} never ended: ${game.status} at ${game.steps}, ${orders.length - next} orders left`);
   const result = { status: game.status, frames, measured, meddles, recoveries: Object.values(game.machine.recoveries as unknown as Record<string, number>).reduce((a, b) => a + b, 0) };
   runtime.dispose();
   return result;
