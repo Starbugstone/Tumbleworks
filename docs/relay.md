@@ -101,7 +101,8 @@ drawn plates by up to 0.01. Everything else keeps clear, marbles in the dish and
 - Relay's boxes have pockets a little wider than a marble (`POCKET` in `src/view/relay-boxes.ts`). Funnel Sort's are narrower, and its
   marbles sink into the rims. A marble comes straight down into its pocket.
 - A waiting box moves its pattern from its top to its label face before it sets off, because a marble may land on the way.
-- The dish's physics looks for contacts early and keeps a little air between marbles (`CONTACT` in `src/relay/machine.ts`).
+- The dish's physics takes three finer steps a tick, looks for contacts early and keeps a little air between marbles
+  (`CONTACT` in `src/relay/machine.ts`). With one step a marble off the spout sank up to 0.04 into one that still lay in its way.
 - The dish is drawn a little outside the walls the marbles lean on (`SKIN` in `src/view/relay-parts.ts`).
 - A file that sets off is swept against all others on their way, and waits until its whole way is free.
 - A hop or a lifted group moves only marbles whose tube is not in use, and never up to the lid.

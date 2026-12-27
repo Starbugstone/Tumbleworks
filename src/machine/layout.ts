@@ -229,8 +229,8 @@ export interface Dish {
  * records changes. `feed` is where a released crate's marble is on this tick; with a `velocity` it drops from there.
  */
 export interface MachineSite {
-  /** How marbles meet in the dish: the room a contact keeps between two of them, and how the solver looks for contacts. */
-  readonly contact: { readonly skin: number; readonly solver: Readonly<Record<string, number>> };
+  /** How marbles meet in the dish: the room a contact keeps between two of them, physics steps a tick, and how the solver looks for contacts. */
+  readonly contact: { readonly skin: number; readonly steps: number; readonly solver: Readonly<Record<string, number>> };
   readonly dish: Dish;
   readonly track: Track;
   /** Slows a marble in the dish: it comes in rolling, and must not run up the other side and out. */

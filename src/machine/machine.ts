@@ -162,7 +162,7 @@ export class Machine implements Replayable {
     this.slotPitch = this.track.length / board.beltCapacity;
     this.entryDistance = entryDistanceFor(this.track);
     this.world = this.physicsService.createWorld(GRAVITY);
-    if (site) Object.assign(this.world.integrationParameters, site.contact.solver);
+    if (site) { Object.assign(this.world.integrationParameters, site.contact.solver); this.world.timestep = TICK_SECONDS / site.contact.steps; }
     this.dockDistances = board.docks.map((_, dock) => dockDistanceFor(this.track, dockX(dock, board.docks.length)));
     this.control = {
       tick: 0, belt: 0, crates: [], marbles: [], boxes: [], lastEntryTick: 0, neckOpen: true,
@@ -384,7 +384,7 @@ export class Machine implements Replayable {
     if (!saved) return false;
     this.world.free();
     this.world = RAPIER.World.restoreSnapshot(saved.world);
-    this.world.timestep = TICK_SECONDS;
+    this.world.timestep = TICK_SECONDS / (this.site?.contact.steps ?? 1);
     this.retained.clear();
     this.rules.restore(saved.rules);
     this.control = structuredClone(saved.control);
@@ -425,7 +425,7 @@ export class Machine implements Replayable {
     this.pickFromNeck();
     for (const marble of control.marbles) this.updateMarble(marble);
     this.shakeFeeder();
-    this.world.step();
+    this.stepWorld();
     this.detectImpacts();
     this.reportEnding();
     if (this.rules.status === 'won' && !this.retained.size) {
@@ -530,6 +530,19 @@ export class Machine implements Replayable {
       case 'riding': this.updateRiding(marble); break;
       case 'flying': this.updateFlying(marble); break;
       case 'boxed': this.placeInBox(marble); break;
+    }
+  }
+
+  /** A site may cut the tick finer: what is led along its way then goes there in as many even parts. */
+  private stepWorld(): void {
+    const steps = this.site?.contact.steps ?? 1;
+    if (steps === 1) { this.world.step(); return; }
+    const led: { body: RAPIER.RigidBody; from: RAPIER.Vector; to: RAPIER.Vector }[] = [];
+    this.world.bodies.forEach((body) => { if (body.isKinematic()) led.push({ body, from: body.translation(), to: body.nextTranslation() }); });
+    for (let step = 1; step <= steps; step++) {
+      const t = step / steps;
+      for (const { body, from, to } of led) body.setNextKinematicTranslation({ x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t, z: from.z + (to.z - from.z) * t });
+      this.world.step();
     }
   }
 

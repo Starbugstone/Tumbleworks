@@ -21,10 +21,11 @@ const IN_THE_MOUTH = 5.3, AT_THE_GATE = 0.4;
 /** The neck lets one marble through in this many ticks, and a file may be early by the second. */
 const TURN = 8.2, SPARE = 14;
 /**
- * Marbles in the dish are seen from close by, so they may not sink into one another as Funnel Sort's do. The engine is told to
- * look for contacts well ahead of time, to answer them harder, and to keep a little air in between.
+ * Marbles in the dish are seen from close by, so they may not sink into one another as Funnel Sort's do. One comes off the spout
+ * at more than a third of its radius a tick, often onto another that still lies against the wall: only finer steps catch that.
+ * The engine also looks for contacts well ahead of time, answers them harder, and keeps a little air in between.
  */
-const CONTACT = { skin: 0.05, solver: { normalizedPredictionDistance: 0.3, contact_natural_frequency: 90, numSolverIterations: 8 } } as const;
+const CONTACT = { skin: 0.05, steps: 3, solver: { normalizedPredictionDistance: 0.3, contact_natural_frequency: 90, numSolverIterations: 6 } } as const;
 /** The belt runs on this long after a jam and the last marble into the dish, while the pile comes to rest. */
 const RUN_DOWN = 45;
 
