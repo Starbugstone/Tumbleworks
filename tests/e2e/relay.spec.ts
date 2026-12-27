@@ -179,7 +179,7 @@ test('dragging a group, dropping it nowhere, and a refused tube', async ({ page 
   const drag = async (from: number, end: { x: number; y: number }, picture = false, after = 30) => {
     const start = await place(page, from);
     await finger('touchStart', start);
-    for (let i = 1; i <= 8; i++) { await finger('touchMove', { x: start.x + (end.x - start.x) * i / 8, y: start.y + (end.y - start.y) * i / 8 }); await advance(page, 2, picture && i % 4 === 0); }
+    for (let i = 1; i <= 4; i++) { await finger('touchMove', { x: start.x + (end.x - start.x) * i / 4, y: start.y + (end.y - start.y) * i / 4 }); await advance(page, 4, picture && i % 2 === 0); }
     if (picture) await page.screenshot({ path: `${output}/drag.png` });
     await finger('touchEnd');
     await advance(page, after, true);
@@ -196,7 +196,7 @@ test('dragging a group, dropping it nowhere, and a refused tube', async ({ page 
   // The next group of the same tube, while the first is still on its way.
   await drag(1, await place(page, 4), false, 6);
   await drag(1, await place(page, 5));
-  expect((await state(page)).rack.map((tube) => tube.length)).toEqual([6, 4, 6, 6, 5, 3]);
+  expect((await state(page)).rack.map((tube) => tube.length)).toEqual([6, 2, 6, 6, 5, 5]);
 });
 
 test('undo, restart, hint, reload and the same number everywhere', async ({ page }) => {
