@@ -13,7 +13,7 @@ import { give, JAMS, OLD, read, type Order } from './lines';
 beforeAll(initPhysics);
 afterEach(() => vi.unstubAllGlobals());
 
-/** One tick in five, or with `ENDS=1/4` every one, in four shares. */
+/** One tick in five, or with `ENDS=1/6` every one, in six shares. */
 const [share, EVERY] = (process.env['ENDS'] ?? '1/5').split('/').map(Number) as [number, number];
 /** The longest a jam may take from the tip that makes it certain to the card. */
 const TO_THE_CARD = 900;
@@ -75,7 +75,7 @@ describe.each([...RELAY_BOARDS.map((def) => ({ def, line: JAMS[def.id] })), { de
     expect(tried).toBeGreaterThan(end / EVERY);
     expect(winnable(game)).toBe(true);
     game.dispose();
-  }, 60_000);
+  }, process.env['ENDS'] ? 600_000 : 60_000);
 });
 
 it('takes back one action while the game can still be won', () => {

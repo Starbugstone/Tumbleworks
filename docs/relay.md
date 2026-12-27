@@ -49,7 +49,7 @@ in `src/relay/machine.ts`:
    made it so, whatever was done since. The Undo button asks for attention from that tip on.
 
 `tests/relay/ends.test.ts` checks this from every tick between that tip and the card, with none, one or two more actions in between
-(`ENDS=1/4` to `ENDS=4/4` for every tick; the suite takes one in five).
+(`ENDS=1/6` to `ENDS=6/6` for every tick; the suite takes one in five).
 
 ## Where things are
 
