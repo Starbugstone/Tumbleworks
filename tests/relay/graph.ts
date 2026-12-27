@@ -1,7 +1,7 @@
 import { cloneTubeState, tubeKey } from '../../src/puzzles/rules';
 import type { TubeState } from '../../src/puzzles/types';
 import type { RelayDef } from '../../src/relay/boards';
-import { closed, copyRules, machineBoard, moveRack, openCrate, rackBoard, relayActions, startRack, type RelayAction } from '../../src/relay/rules';
+import { copyRules, machineBoard, moveRack, openCrate, rackBoard, relayActions, startRack, type RelayAction } from '../../src/relay/rules';
 import { funnelStateKey, MachineRules } from '../../src/sim/rules';
 import { settle } from '../../src/sim/solver';
 import type { Color } from '../../src/sim/types';
@@ -14,9 +14,8 @@ export interface Graph {
   /** Steps to a win, and to a rack that is empty whatever the machine does. -1 where there is no way. */
   readonly win: Int32Array;
   readonly sorted: Int32Array;
-  /** Steps to a win in which every crate tipped is one a front box wants, and the fewest others any win has to tip. */
+  /** Steps to a win in which every crate tipped is one a front box wants. */
   readonly careful: Int32Array;
-  readonly spare: Int32Array;
 }
 
 /** Every position a player can reach, the machine at rest in each. */
@@ -54,20 +53,8 @@ export function explore(def: RelayDef): Graph {
     for (const at of queue) for (const before of back[at]!) if (far[before] === -1) { far[before] = far[at]! + 1; queue.push(before); }
     return far;
   };
-  // Backwards from the wins, one more unasked crate at a time.
-  const spare = new Int32Array(nodes.length).fill(-1), into: { before: number; asked: boolean }[][] = nodes.map(() => []);
-  nodes.forEach((node, index) => node.next.forEach((next, way) => into[next]!.push({ before: index, asked: asked(node, way) })));
-  for (let count = 0, layer = nodes.flatMap((node, index) => node.won ? [index] : []); layer.length; count++) {
-    const dearer: number[] = [];
-    for (const at of layer) {
-      if (spare[at] !== -1) continue;
-      spare[at] = count;
-      for (const each of into[at]!) if (spare[each.before] === -1) (each.asked ? layer : dearer).push(each.before);
-    }
-    layer = dearer;
-  }
   // The rack alone: whether its tubes can still be sorted has nothing to do with the machine, so a jam does not stop this count.
-  return { nodes, find: (rack, machine) => ids.get(`${tubeKey(board, rack)}|${funnelStateKey(machine)}`)!, win: to((node) => node.won, () => true), careful: to((node) => node.won, asked), spare, sorted: rackDistance(def, nodes) };
+  return { nodes, find: (rack, machine) => ids.get(`${tubeKey(board, rack)}|${funnelStateKey(machine)}`)!, win: to((node) => node.won, () => true), careful: to((node) => node.won, asked), sorted: rackDistance(def, nodes) };
 }
 
 /** Tube Sort by itself: the moves and tips until the rack is empty, with a machine that takes everything. */
@@ -111,8 +98,10 @@ export function winRate({ nodes, sorted }: Graph, { tips, lapses }: Player, game
       if (!pool.length || (lapses > 0 && dice() < lapses)) pool = all;
       if (tips === 'at once') { const now = all.filter(({ action }) => action.type === 'tip'); if (now.length) pool = now; }
       if (tips === 'when wanted') {
-        const colors = wanted(node.machine), good = pool.filter(({ action }) => action.type === 'move' || (closed(node.rack, action.tube) && colors.includes(node.rack.tubes[action.tube]![0]!)));
-        if (good.length) pool = good;
+        // Never another crate, whatever that costs: with nothing else left to do this player has lost.
+        const colors = wanted(node.machine), asked = ({ action }: (typeof all)[number]): boolean => action.type === 'move' || colors.includes(node.rack.tubes[action.tube]![0]!), good = pool.filter(asked);
+        pool = good.length ? good : all.filter(asked);
+        if (!pool.length) break;
       }
       at = pool[Math.floor(dice() * pool.length)]!.to;
     }

@@ -3,7 +3,7 @@ import { OBB } from 'three/examples/jsm/math/OBB.js';
 import { vi } from 'vitest';
 import type { GameServices } from '../../src/engine/contracts';
 import { RelayRuntime } from '../../src/gameplays/relay';
-import { RELAY_BOARDS } from '../../src/relay/boards';
+import { RELAY_BOARDS, type RelayDef } from '../../src/relay/boards';
 import { RADIUS } from '../../src/relay/layout';
 import type { RelayMarbles } from '../../src/view/relay-marbles';
 import { browser } from './tube-stage';
@@ -26,14 +26,14 @@ export interface RelayProbe {
 }
 
 /** The real runtime and view on a stage that draws nothing. Every marble drawn notes whose it is. */
-export function openRelay(id: string, reduced = false) {
+export function openRelay(board: string | RelayDef, reduced = false) {
   const known = browser(reduced);
   // The physics engine reads the clock from the window it finds.
   for (const [name, value] of Object.entries({ ...known, window: { ...known.window, performance } })) vi.stubGlobal(name, value);
   const canvas = { clientWidth: 375, clientHeight: 690 };
   const renderer = new Proxy({}, { get: (_, key) => key === 'getClearColor' ? (into: THREE.Color) => into : key === 'domElement' ? canvas : () => 0 });
   const stage = { canvas, renderer, rect: { left: 0, top: 0, width: 375, height: 690 }, createScene: () => new THREE.Scene(), disposeScene: () => undefined, lightFrom: () => undefined, fitShadows: () => undefined, draw: () => undefined };
-  const runtime = new RelayRuntime(RELAY_BOARDS.find((board) => board.id === id)!, { stage } as unknown as GameServices);
+  const runtime = new RelayRuntime(typeof board === 'string' ? RELAY_BOARDS.find(({ id }) => id === board)! : board, { stage } as unknown as GameServices);
   const view = (runtime as unknown as { view: RelayProbe }).view, crowd = view.crowd as unknown as { drawn: number[]; set(id: number, ...rest: number[]): void; commit(): void }, set = crowd.set.bind(crowd), commit = crowd.commit.bind(crowd);
   crowd.drawn = [];
   let fresh = true;

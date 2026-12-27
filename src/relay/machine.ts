@@ -1,10 +1,11 @@
 import { fingerprintOf, type Replayable, type ReplayAction } from '../engine/replay';
 import { initPhysics, Machine, type MachineEvent, type Pose } from '../machine/machine';
 import type { TubeDef, TubeMoveResult, TubeState } from '../puzzles/types';
+import { settle } from '../sim/solver';
 import type { Color } from '../sim/types';
 import type { RelayDef } from './boards';
 import { CHUTE_RUN, DISH, dockPlace, FIRST, LIFT, queuePlace, rackPoint, STEP, TRACK, tubeX, type Point } from './layout';
-import { closed, machineBoard, moveRack, openCrate, rackBoard, relayActions, relayColors, solveRelay, startRack, type RelayAction } from './rules';
+import { closed, copyRules, machineBoard, moveRack, openCrate, rackBoard, relayActions, relayColors, solveRelay, startRack, type RelayAction } from './rules';
 import { acrossRun, arrives, clearStart, downRun, GATE, gateOpen, gateShut, leads, nears, runEnds, runPoint, type Run } from './runs';
 
 export { initPhysics };
@@ -19,7 +20,7 @@ const LID = { shuts: 1 / 9, opens: 1 / 6 } as const;
 const IN_THE_MOUTH = 5.3, AT_THE_GATE = 0.4;
 /** The neck lets one marble through in this many ticks, and a file may be early by the second. */
 const TURN = 8.2, SPARE = 14;
-/** The belt runs on this long after a jam, while the pile comes to rest. */
+/** The belt runs on this long after a jam and the last marble into the dish, while the pile comes to rest. */
 const RUN_DOWN = 45;
 
 /**
@@ -85,15 +86,25 @@ export class RelayMachine implements Replayable {
   /** No tube can take a marble, and there is no crate to tip: Tube Sort's own dead end. */
   get stuck(): boolean { return this.machine.rules.status === 'playing' && this.upper.rack.tubes.some((tube) => tube.length) && !relayActions(this.rackDef, this.upper.rack).length; }
   get canUndo(): boolean { return this.before.length > 0 && this.status !== 'won'; }
-  /** Something is on its way to a place it has been given. */
-  get moving(): boolean { return this.upper.runs.length > 0 || (this.upper.waiting.length > 0 && this.machine.rules.status === 'playing') || this.machine.transferring || this.upper.lids.some((lid, tube) => lid !== (this.closed(tube) ? 1 : 0)); }
+  /** Something is on its way to a place it has been given. Once the belt has jammed, what still waits for the neck waits for good. */
+  get moving(): boolean {
+    const { runs, waiting, lids } = this.upper, jammed = this.machine.rules.status === 'jammed';
+    return runs.length > 0 || (jammed ? this.machine.landing : waiting.length > 0 || this.machine.transferring)
+      || lids.some((lid, tube) => lid !== (this.closed(tube) ? 1 : 0) && !(jammed && waiting.some(({ to }) => to === tube)));
+  }
   /** The belt has something to carry, or is about to. */
   get carrying(): boolean {
     const { rules } = this.machine;
     return rules.occupancy > 0 || rules.funnelCount > 0;
   }
   /** Everything has stopped after a jam. */
-  get halted(): boolean { return this.machine.rules.status === 'jammed' && this.upper.jammedFor >= RUN_DOWN; }
+  get halted(): boolean { return this.machine.rules.status === 'jammed' && this.upper.jammedFor >= RUN_DOWN && !this.moving; }
+  /** The belt has jammed, or is sure to with what has been tipped so far: only Undo helps. */
+  get doomed(): boolean {
+    const rules = copyRules(this.machine.rules);
+    settle(rules);
+    return rules.status === 'jammed';
+  }
 
   /** Marbles are on their way into or out of this tube, or about to be. */
   busy(tube: number): boolean { return this.upper.runs.some(({ from, to }) => from === tube || to === tube) || this.upper.waiting.some(({ from, to }) => from === tube || to === tube); }
@@ -189,7 +200,7 @@ export class RelayMachine implements Replayable {
   }
 
   move(from: number, to: number): TubeMoveResult {
-    if (this.status === 'won') return { ok: false, reason: 'finished' };
+    if (this.status !== 'playing') return { ok: false, reason: 'finished' };
     const before = { rack: structuredClone(this.upper.rack), ids: this.upper.ids.map((ids) => [...ids]) };
     const result = moveRack(this.rackDef, this.upper.rack, from, to);
     if (!result.ok) return result;
@@ -203,7 +214,7 @@ export class RelayMachine implements Replayable {
   }
 
   tip(tube: number): Tip {
-    if (this.machine.rules.status !== 'playing') return 'finished';
+    if (this.status !== 'playing') return 'finished';
     if (!this.closed(tube)) return 'open';
     this.before.push({ type: 'tip', upper: this.keep() });
     this.machine.tap(this.colors.indexOf(openCrate(this.upper.rack, tube)));
@@ -214,25 +225,37 @@ export class RelayMachine implements Replayable {
     return 'tipped';
   }
 
-  /** Takes the last action back. A move sends its marbles home and leaves the machine running; a tip winds everything back to its moment. */
+  /**
+   * Takes the last action back. A move sends its marbles home and leaves the machine running; a tip winds everything back to
+   * its moment. When a jam is certain it takes back everything since the tip that made it so, and that tip: one Undo always
+   * leaves a position that can be won.
+   */
   undo(): Before['type'] | null {
     if (!this.canUndo) return null;
-    const before = this.before.pop()!;
-    if (before.type === 'tip') { this.machine.undo(); this.upper = before.upper; }
-    else {
-      const from = this.upper.ids.findIndex((ids, tube) => ids.length > before.ids[tube]!.length), to = this.upper.ids.findIndex((ids, tube) => ids.length < before.ids[tube]!.length);
-      const slot = this.upper.ids[to]!.length, ids = this.upper.ids[from]!.slice(before.ids[from]!.length).reverse();
-      // The last to arrive leaves first, so every marble comes home to its own place.
-      this.upper.rack = before.rack;
-      this.upper.ids = before.ids;
-      // Still waiting to leave, it never left.
-      if (!this.recall(ids)) this.upper.waiting.push({ type: 'send', from, to, ids, fromSlot: before.ids[from]!.length + ids.length - 1, toSlot: slot });
-      this.dispatch();
-    }
+    let before = this.before.pop()!;
+    // Only a tip can bring a jam about, and going back to it restores what was moved since.
+    if (this.doomed) while (before.type === 'move' || this.rewind(before).doomed) before = this.before.pop()!;
+    else if (before.type === 'tip') this.rewind(before);
+    else this.sendHome(before);
     this.actions.push({ step: this.steps, type: 'undo' });
     return before.type;
   }
 
+  private rewind(before: Extract<Before, { type: 'tip' }>): this {
+    this.machine.undo();
+    this.upper = before.upper;
+    return this;
+  }
+  private sendHome({ rack, ids: home }: Extract<Before, { type: 'move' }>): void {
+    const from = this.upper.ids.findIndex((ids, tube) => ids.length > home[tube]!.length), to = this.upper.ids.findIndex((ids, tube) => ids.length < home[tube]!.length);
+    const slot = this.upper.ids[to]!.length, ids = this.upper.ids[from]!.slice(home[from]!.length).reverse();
+    // The last to arrive leaves first, so every marble comes home to its own place.
+    this.upper.rack = rack;
+    this.upper.ids = home;
+    // Still waiting to leave, it never left.
+    if (!this.recall(ids)) this.upper.waiting.push({ type: 'send', from, to, ids, fromSlot: home[from]!.length + ids.length - 1, toSlot: slot });
+    this.dispatch();
+  }
   private recall(ids: readonly number[]): boolean {
     const last = this.upper.waiting.at(-1);
     if (last?.type !== 'send' || last.ids.length !== ids.length || !last.ids.every((id) => ids.includes(id))) return false;
@@ -264,7 +287,7 @@ export class RelayMachine implements Replayable {
     upper.clock++;
     this.dispatch();
     for (const run of upper.runs) if (run.kind === 'across' && run.start + run.ticks === upper.clock) events.push({ type: 'arrived', tube: run.to, count: run.ids.length });
-    if (this.machine.rules.status === 'jammed') upper.jammedFor++;
+    if (this.machine.rules.status === 'jammed') upper.jammedFor = upper.runs.some(({ kind }) => kind === 'down') ? 0 : upper.jammedFor + 1;
     events.push(...this.machine.step());
     upper.runs = upper.runs.filter((run) => runEnds(run) > upper.clock);
     upper.lids.forEach((lid, tube) => {

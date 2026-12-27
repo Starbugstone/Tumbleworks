@@ -69,6 +69,7 @@ export class RelayRuntime implements GameRuntime {
       return true;
     },
     move: (point: ScreenPoint, target: string | null): void => {
+      if (this.dragFrom === null) return;
       if (this.index(target) !== this.dragFrom) this.dragLeftSource = true;
       this.view.marbles.hold(this.view.hand(point));
     },
@@ -106,7 +107,8 @@ export class RelayRuntime implements GameRuntime {
   }
   private tip(tube: number): readonly Feedback[] {
     if (this.machine.tip(tube) !== 'tipped') return [];
-    this.deadEnd = false;
+    // The tip that is one too many says so at once: Undo asks for attention while the belt still fills up.
+    this.deadEnd = this.machine.doomed;
     this.select(null);
     this.view.tipped(tube);
     return [{ type: 'move' }];
@@ -119,7 +121,6 @@ export class RelayRuntime implements GameRuntime {
       this.view.refuse(to);
       return [{ type: 'blocked' }];
     }
-    this.deadEnd = false;
     this.select(null);
     this.view.marbles.drop(true);
     return [{ type: 'move' }];
@@ -128,6 +129,8 @@ export class RelayRuntime implements GameRuntime {
   step(): readonly Feedback[] {
     this.view.aboutToStep();
     const events = this.machine.step(), feedback: Feedback[] = [];
+    // The game may end under a finger that still holds a group.
+    if (this.status !== 'playing') { this.drag.cancel(); if (this.selected !== null) this.select(null); }
     this.view.step(events);
     for (const event of events) {
       if (event.type === 'impact') feedback.push({ type: 'impact', strength: event.strength });
@@ -196,4 +199,4 @@ export class RelayRuntime implements GameRuntime {
   dispose(): void { this.view.dispose(); this.machine.dispose(); }
 }
 /** What the hand shows first: the opening of the win the hint finds. */
-const FIRST = { from: 3, to: 4 } as const;
+const FIRST = { from: 1, to: 4 } as const;

@@ -6,7 +6,7 @@ import { type Order, read } from '../relay/lines';
 import { measure, measureBoxes, newPicture, openRelay, restingBoxesToo, type Rooms } from './relay-stage';
 
 /** What a player may do in the middle of anything. */
-export const MEDDLES = ['none', 'undo', 'tip', 'move', 'hint', 'refuse', 'drag', 'astray', 'choose'] as const;
+export const MEDDLES = ['none', 'undo', 'tip', 'move', 'hint', 'refuse', 'drag', 'astray', 'choose', 'up', 'down', 'sideways', 'back'] as const;
 export type Meddle = (typeof MEDDLES)[number];
 export interface Sweep { readonly id: RelayId; readonly line: string; readonly pace: number; readonly reduced?: boolean; readonly meddle?: Meddle; readonly every?: number; readonly phase?: number; readonly alphas?: readonly number[]; readonly upTo?: number }
 
@@ -58,6 +58,23 @@ export function sweep({ id, line, pace, reduced = false, meddle = 'none', every 
       case 'hint': runtime.hint(); look(); return true;
       case 'refuse': { const from = game.rack.tubes.findIndex((tube, at) => tube.length > 0 && !game.closed(at)); if (from < 0) return false; const to = [0, 1, 2, 3, 4, 5].find((at) => at !== from && !game.closed(at) && !moves.some((move) => move.from === from && move.to === at)); if (to === undefined) return false; runtime.activate(`tube${from}`); wait(held); runtime.activate(`tube${to}`); look(); return true; }
       case 'choose': { const from = [0, 1, 2, 3, 4, 5].map((at) => (at + turn) % 6).find((at) => game.rack.tubes[at]!.length > 0 && !game.closed(at)); if (from === undefined) return false; runtime.activate(`tube${from}`); wait(held); runtime.activate(`tube${from}`); return true; }
+      case 'up': case 'down': case 'sideways': case 'back': {
+        const open = [0, 1, 2, 3, 4, 5].map((at) => (at + turn) % 6).find((at) => game.rack.tubes[at]!.length > 0 && !game.closed(at) && !game.busy(at));
+        if (open === undefined) return false;
+        const from = `tube${open}`, a = runtime.targets()[from]!, far = [55, 110, 30, 190, 350][turn % 5]!, side = turn % 2 ? 1 : -1;
+        const [dx, dy] = kind === 'up' ? [0, -far] : kind === 'down' ? [0, far] : [side * far, 0], to = (t: number): ScreenPoint => ({ x: a.x + dx * t, y: a.y + dy * t });
+        runtime.press(from);
+        if (!runtime.drag.start(from, a)) return false;
+        wait(turn % 6);
+        // In one jerk, or drawn along.
+        const steps = turn % 3 ? 1 + turn % 7 : 1;
+        for (let i = 1; i <= steps; i++) { runtime.drag.move(to(i / steps), null); if (steps > 1) tick(); }
+        wait(1 + turn % 8);
+        if (kind === 'back') { for (let i = 1; i <= steps; i++) { runtime.drag.move(to(1 - i / steps), from); tick(); } wait(turn % 4); runtime.drag.end(from); }
+        else runtime.drag.end(null);
+        look();
+        return true;
+      }
       default: {
         const move = moves[turn * 5 % Math.max(1, moves.length)];
         if (!move) return false;

@@ -58,7 +58,7 @@ it('a tap answers in the same tick: the group stands up, the crate opens', () =>
   run(1);
   expect(place(top)!.distanceTo(before)).toBeGreaterThan(0.1);
   runtime.activate('tube2');
-  play('25 45 14 12 01 04 05 20 25 31 42 04 05');
+  play('14 35 15');
   run(60);
   expect(game.closed(5)).toBe(true);
   const lowest = game.held(5)[0]!, shut = place(lowest)!.clone(), closed = game.lid(5);
@@ -77,8 +77,8 @@ it('with reduced motion a marble is only ever seen in a tube, in the dish, on th
   for (const reduced of [true, false]) {
     const { run, give, place, game } = open('relay-1', reduced), seen = new Set<string>();
     run(2);
-    const top = game.held(3).at(-1)!;
-    give({ from: 3, to: 4 });
+    const top = game.held(1).at(-1)!;
+    give({ from: 1, to: 4 });
     for (let i = 0; i < 60; i++) { run(1); const at = place(top)!; seen.add(at.toArray().map((v) => v.toFixed(2)).join(',')); }
     if (reduced) expect(seen.size).toBeLessThanOrEqual(2); else expect(seen.size).toBeGreaterThan(10);
   }
@@ -110,8 +110,8 @@ describe('touch', () => {
 
   it('names what is in a tube and calls a closed one a crate', () => {
     const { runtime, play } = open('relay-2');
-    play('25 45 14 12 01 04 05 20 25 31 42 04 05');
-    expect(runtime.targets()['tube5']!.label).toBe('Crate 6: Triangle (green)');
+    play('14 35 15');
+    expect(runtime.targets()['tube5']!.label).toBe('Crate 6: Ring (red)');
     expect(runtime.targets()['tube0']!.label).toMatch(/^Tube 1: .+ on top$/);
   });
 });
@@ -131,17 +131,17 @@ it('a hint lifts a group and rings where it goes, and from a lost position point
 
 it('teaches with a hand over the opening, then over the first crate a front box wants, and never over another', () => {
   const { runtime, play, run, game } = open('relay-1'), aim = () => runtime.guide().target;
-  expect(aim()).toBe('tube3');
-  runtime.activate('tube3');
+  expect(aim()).toBe('tube1');
+  runtime.activate('tube1');
   expect(aim()).toBe('tube4');
-  runtime.activate('tube3');
-  // A blue crate closes first here, while the front boxes are green and yellow.
-  play('34 03 10 15 14 23 25 21 25 02 05 12');
-  expect(game.closed(2)).toBe(true);
+  runtime.activate('tube1');
+  // A blue crate closes first here, while the front boxes are green and red.
+  play('14 15 14 15 21 24 25 35');
+  expect(game.closed(5)).toBe(true);
   expect(aim()).toBeUndefined();
   while (runtime.undo()) run(1);
   run(200);
-  play('34 23 03 10 25 15 14 21 25 02 05 30 12 35 10 14 34');
+  play('14 15 14 31 34 23 24 21 24');
   expect(aim()).toBe('tube4');
   runtime.activate('tube4');
   expect(runtime.guide().done).toBe(true);
@@ -163,7 +163,7 @@ it('says what the front boxes want, in both languages, from the first look to th
   for (const order of read(WINS['relay-2'])) { give(order); reads(); for (let tick = 0; tick < 24; tick++) { run(1); reads(); } }
   while (runtime.status === 'playing') { run(1); reads(); }
   expect(runtime.status).toBe('won');
-  expect([...said]).toEqual(expect.arrayContaining(['The boxes want Cross.', 'The boxes want Diamond and Triangle.', '']));
+  expect([...said]).toEqual(expect.arrayContaining(['The boxes want Ring and Triangle.', 'The boxes want Diamond and Triangle.', '']));
 });
 
 it('says nothing over the card of a jam', () => {
@@ -173,5 +173,5 @@ it('says nothing over the card of a jam', () => {
   expect(runtime.status).toBe('jammed');
   expect(runtime.readout).toBe('');
   runtime.undo();
-  expect(runtime.readout).toBe('The boxes want Cross.');
+  expect(runtime.readout).toBe('The boxes want Ring and Triangle.');
 });

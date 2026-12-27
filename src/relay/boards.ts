@@ -14,8 +14,12 @@ export interface RelayDef {
 const CODE: Readonly<Record<string, Color>> = { r: 'red', b: 'blue', g: 'green', y: 'yellow', o: 'orange' };
 const read = (...rows: string[]): Color[][] => rows.map((row) => [...row].map((letter) => CODE[letter]!));
 
+/**
+ * From every position a player can reach on these, short of a stop the game announces, there is a win that tips only crates a
+ * front box wants (`tests/relay/fairness.test.ts`). On the last two the tubes cannot all be finished before a crate is tipped.
+ */
 export const RELAY_BOARDS: readonly RelayDef[] = [
-  { id: 'relay-1', target: 3, tubes: read('rrgbbr', 'yrbygb', 'bgbggr', 'ygryyy', '', ''), docks: read('ybbr', 'gyrg') },
-  { id: 'relay-2', target: 3, tubes: read('bgogrb', 'yyybor', 'ryrgog', 'orbyob', 'yborgg', ''), docks: read('ogrgy', 'obyrb') },
-  { id: 'relay-3', target: 4, tubes: read('ygrgbb', 'ygrrgb', 'goorby', 'royrog', 'oyyobb', ''), docks: read('gorry', 'gboby') },
+  { id: 'relay-1', target: 3, tubes: read('ryyrrr', 'ybgbbg', 'rygbgy', 'ryggbb', '', ''), docks: read('rbbg', 'gryy') },
+  { id: 'relay-2', target: 3, tubes: read('ooyogg', 'bbrrrb', 'yyogyy', 'bggoyr', 'gbob', 'rr'), docks: read('gygoo', 'rbybr') },
+  { id: 'relay-3', target: 4, tubes: read('ygbrro', 'oooyor', 'ygbgbr', 'gbrg', 'brbo', 'gyyy'), docks: read('grbby', 'ogyor') },
 ];

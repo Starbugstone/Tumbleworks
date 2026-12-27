@@ -7,7 +7,7 @@ import { initPhysics } from '../../src/relay/machine';
 import { RACK } from '../../src/view/relay-parts';
 import { measure, openRelay, PARTS, rooms, type Part, type Rooms } from '../fixtures/relay-stage';
 import { MEDDLES, sweep, type Meddle, type Sweep } from '../fixtures/relay-sweep';
-import { JAMS, WINS } from './lines';
+import { JAMS, OLD, WINS } from './lines';
 
 beforeAll(initPhysics);
 afterEach(() => vi.unstubAllGlobals());
@@ -27,8 +27,24 @@ describe('the drawn machine', () => {
     clean({ id, line: reduced ? JAMS[id] : WINS[id], pace, reduced, alphas: [0.5] });
   });
 
-  it.each((['undo', 'tip', 'move', 'hint', 'refuse', 'choose', 'drag', 'astray'] as const).map((meddle, index) => [meddle, RELAY_BOARDS[index % 3]!.id, index % 4 === 3] as const))('stays clear when a player keeps coming in with: %s', (meddle, id, reduced) => {
+  it.each((['undo', 'tip', 'move', 'hint', 'refuse', 'choose', 'drag', 'astray', 'up', 'down', 'sideways', 'back'] as const).map((meddle, index) => [meddle, RELAY_BOARDS[index % 3]!.id, index % 4 === 3] as const))('stays clear when a player keeps coming in with: %s', (meddle, id, reduced) => {
     clean({ id, line: WINS[id], pace: 8, reduced, meddle, every: 40, phase: 17, alphas: [0.5], upTo: 520 });
+  });
+
+  it('leads a group out past its mouth before it goes to the finger, also straight up', () => {
+    const { runtime, view, game } = openRelay(OLD[0]!.def), room = rooms(), look = (): void => { for (const alpha of [0, 0.25, 0.5, 0.75, 0.99]) { runtime.render(alpha, 0); measure(view, room, () => `tick ${game.steps} a${alpha}`); } };
+    const tick = (count: number): void => { for (let i = 0; i < count; i++) { runtime.step(); look(); } };
+    const from = runtime.pick(208.93, 205.31)!;
+    expect(from).toBe('tube3');
+    tick(2);
+    runtime.press(from);
+    expect(runtime.drag.start(from, { x: 208.93, y: 205.31 })).toBe(true);
+    tick(4);
+    runtime.drag.move({ x: 208.93, y: 150.31 }, null);
+    tick(20);
+    runtime.drag.cancel();
+    runtime.dispose();
+    expect(tight(room)).toEqual([]);
   });
 
   it('is measured by a check that sees a marble in a part', () => {

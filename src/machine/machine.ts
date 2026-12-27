@@ -288,10 +288,13 @@ export class Machine implements Replayable {
   /** A pile resting in the funnel after a jam is not motion; while the game is on, it still has to drain. */
   get transferring(): boolean {
     const playing = this.rules.status === 'playing';
-    return this.control.crates.some((crate) => crate.released && crate.phase !== 'gone') ||
-      this.control.marbles.some((m) => (m.phase === 'falling' && playing) || m.phase === 'exiting' || m.phase === 'merging' || m.phase === 'flying') ||
-      this.control.boxes.some((box) => box.state === 'leaving' || (box.time < box.duration && box.state !== 'gone')) ||
-      (playing && this.rules.funnelCount > 0);
+    return this.control.crates.some((crate) => crate.released && crate.phase !== 'gone') || this.landing ||
+      (playing && (this.control.marbles.some((m) => m.phase === 'falling') || this.rules.funnelCount > 0));
+  }
+  /** A marble is between the pile and its place, or a box is changing its own. */
+  get landing(): boolean {
+    return this.control.marbles.some((m) => m.phase === 'exiting' || m.phase === 'merging' || m.phase === 'flying') ||
+      this.control.boxes.some((box) => box.state === 'leaving' || (box.time < box.duration && box.state !== 'gone'));
   }
   get recoveries(): Readonly<Control['recoveries']> { return this.control.recoveries; }
   get tick(): number { return this.control.tick; }

@@ -15,7 +15,7 @@ mkdirSync(output, { recursive: true });
 const state = (page: Page) => page.evaluate(() => (window as unknown as GameWindow).tumbleworks.app.debugState()) as unknown as Promise<State>;
 const progress = (page: Page) => page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? '{}') as { completed?: string[]; best?: Record<string, number> }, PROGRESS);
 /** Puzzle 1 with every crate kept until all are sorted; the first one tipped is one a front box wants. */
-const LESSON = '34 23 03 10 25 15 14 21 25 02 05 30 12 35 10 14 34 !4 !5 !0 !2';
+const LESSON = '14 15 14 15 21 24 25 24 21 02 01 02 35 34 31 23 !3 !4 !5 !1';
 /** Simulation ticks, drawn once at the end. */
 const advance = (page: Page, ticks: number) => page.evaluate((count) => { for (let i = 0; i < count; i++) (window as unknown as GameWindow).tumbleworks.app.advance(1 / 60, i === count - 1); }, ticks);
 
@@ -89,21 +89,21 @@ test('opens from its address with an empty save, teaches with a hand, and leads 
 });
 
 for (const { locale, before, after, back } of [
-  { locale: 'fr', before: 'Les boîtes demandent Croix.', after: 'Les boîtes demandent Losange et Anneau.', back: 'Annuler' },
-  { locale: 'en', before: 'The boxes want Cross.', after: 'The boxes want Diamond and Ring.', back: 'Undo' },
+  { locale: 'fr', before: 'Les boîtes demandent Anneau et Triangle.', after: 'Les boîtes demandent Losange et Triangle.', back: 'Annuler' },
+  { locale: 'en', before: 'The boxes want Ring and Triangle.', after: 'The boxes want Diamond and Triangle.', back: 'Undo' },
 ]) test(`the ${locale} readout keeps up with the front boxes before, during and after a tip`, async ({ page }) => {
   await open(page, 'relay-2', false, locale);
   const readout = page.locator('#guide-text'), orders = read(WINS['relay-2']);
   await expect(readout).toHaveText(before);
-  const orange = orders.findIndex((order, index) => 'tube' in order && orders.slice(0, index).some((each) => 'tube' in each));
-  for (const order of orders.slice(0, orange)) await give(page, order);
-  await advance(page, 300);
-  await expect(readout, 'no box wanted the first crate, so they still want the same').toHaveText(before);
-  await give(page, orders[orange]!, 40);
+  const tip = orders.findIndex((order) => 'tube' in order);
+  for (const order of orders.slice(0, tip)) await give(page, order);
+  await advance(page, 100);
+  await expect(readout, 'sorting asks nothing of the boxes').toHaveText(before);
+  await give(page, orders[tip]!, 40);
   await expect(readout, 'the marbles are on their way').toHaveText(before);
   await page.screenshot({ path: `${output}/readout-${locale}.png` });
   await advance(page, 400);
-  expect((await state(page)).boxes).toEqual([2, 1]);
+  expect((await state(page)).boxes).toEqual([0, 1]);
   await expect(readout).toHaveText(after);
   await page.getByRole('button', { name: back, exact: true }).tap();
   await advance(page, 1);
@@ -116,7 +116,7 @@ test('the guide hands over to the readout', async ({ page }) => {
   await open(page, 'relay-1', true);
   await expect(page.locator('#guide-text')).toHaveText('Tap a tube, then the one to move its marbles to.');
   await page.locator('#guide-skip').tap();
-  await expect(page.locator('#guide-text')).toHaveText('The boxes want Triangle and Star.');
+  await expect(page.locator('#guide-text')).toHaveText('The boxes want Triangle and Ring.');
 });
 
 test('a full belt nobody can take from says so, and one undo mends it', async ({ page }) => {

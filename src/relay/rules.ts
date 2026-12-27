@@ -83,9 +83,8 @@ function rest(machine: MachineRules): { machine: MachineRules; key: string } {
 }
 
 /**
- * The shortest win that tips only crates a front box wants, which is what the first puzzle's guide teaches. Where there is
- * none, a win that tips as few others as it can. Both come from one walk that meets every position at most once: tips
- * nobody wants are put aside until the positions reached without them run out.
+ * The shortest win that tips only crates a front box wants, which is what the first puzzle's guide teaches. A board is only
+ * accepted if there is one from every position a player can reach short of a jam, so without one the game is lost.
  */
 export function solveRelay(board: TubeDef, rack: TubeState, rules: MachineRules, limit = SEARCH_LIMIT): Search {
   const start = rest(copyRules(rules)), column = new Map(rules.board.supplies.map((supply, index) => [supply[0]!.color, index])), now = wantedColors(rules);
@@ -112,11 +111,6 @@ export function solveRelay(board: TubeDef, rack: TubeState, rules: MachineRules,
     const color = action?.type === 'tip' ? rack.tubes[action.tube]![0]! : null;
     return color !== null && !now.includes(color) && wantedColors(start.machine).includes(color);
   };
-  let aside: { readonly parent: number; readonly tube: number }[] = [];
-  const pour = (parent: number, tube: number): boolean => {
-    const next = cloneTubeState(nodes[parent]!.rack), after = tip(nodes[parent]!, openCrate(next, tube));
-    return add({ rack: next, ...after, parent, action: { type: 'tip', tube } });
-  };
   for (let head = 0; head < nodes.length; head++) {
     const node = nodes[head]!;
     if (node.machine.status === 'won') {
@@ -129,18 +123,16 @@ export function solveRelay(board: TubeDef, rack: TubeState, rules: MachineRules,
       // Of two equally short wins, the one that can start at once.
       if (head === 0) actions.sort((a, b) => Number(early(a)) - Number(early(b)));
       for (const action of actions) {
-        if (action.type === 'move') {
-          const next = cloneTubeState(node.rack);
-          moveRack(board, next, action.from, action.to);
-          if (!add({ rack: next, machine: node.machine, key: node.key, parent: head, action })) return { line: null, states: seen.size, exhaustive: false };
-        } else if (!wanted.includes(node.rack.tubes[action.tube]![0]!)) aside.push({ parent: head, tube: action.tube });
-        else if (!pour(head, action.tube)) return { line: null, states: seen.size, exhaustive: false };
+        const next = cloneTubeState(node.rack);
+        let after: ReturnType<typeof rest> = node;
+        if (action.type === 'move') moveRack(board, next, action.from, action.to);
+        else {
+          const color = openCrate(next, action.tube);
+          if (!wanted.includes(color)) continue;
+          after = tip(node, color);
+        }
+        if (!add({ rack: next, machine: after.machine, key: after.key, parent: head, action })) return { line: null, states: seen.size, exhaustive: false };
       }
-    }
-    if (head === nodes.length - 1) {
-      const put = aside;
-      aside = [];
-      for (const { parent, tube } of put) if (!pour(parent, tube)) return { line: null, states: seen.size, exhaustive: false };
     }
   }
   return { line: null, states: seen.size, exhaustive: true };
