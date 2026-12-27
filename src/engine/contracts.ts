@@ -62,6 +62,8 @@ export interface GameRuntime {
   readonly canUndo: boolean;
   /** Moves made on this line, where the game counts moves: its target limits them. Elsewhere the target is a chain of finishes. */
   readonly moves?: number;
+  /** What `moves` counts, for the win sheet, where that is not moves between tubes. With its colon: French puts a space before it. */
+  readonly movesLabel?: string;
   /** Finishes this close together form a chain, in simulation seconds, or in moves where the game counts them. */
   readonly comboWindow: number;
   readonly counter: { label: string; value: string; full?: boolean };

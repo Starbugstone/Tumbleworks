@@ -20,6 +20,7 @@ export interface WinResult {
   readonly best: number;
   readonly target: number | undefined;
   readonly moves: boolean;
+  readonly movesLabel?: string | undefined;
   readonly place: string;
   readonly pips: readonly { readonly kind: string; readonly done: boolean; readonly fresh: boolean }[];
   readonly action: string;
@@ -63,7 +64,7 @@ export class WinSheet {
     this.element.setAttribute('aria-label', [
       t('Nicely sorted!', 'Bien trié !'), goldLabel(result.gold),
       result.hinted ? t('Hint used', 'Indice utilisé') : t('No hint', 'Sans indice'),
-      `${moves ? t('Moves:', 'Déplacements :') : t('Best chain:', 'Meilleure chaîne :')} ${best}${target === undefined ? '' : t(`, target ${target}`, `, objectif ${target}`)}`,
+      `${moves ? result.movesLabel ?? t('Moves:', 'Déplacements :') : t('Best chain:', 'Meilleure chaîne :')} ${best}${target === undefined ? '' : t(`, target ${target}`, `, objectif ${target}`)}`,
       result.place, ...(done ? [t(`${done} of 3 puzzles complete`, `${done} jeux terminés sur 3`)] : []),
     ].join('. '));
   }

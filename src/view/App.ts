@@ -951,7 +951,7 @@ export class App {
     const island = worldLocation(project?.chapter ?? stop?.chapter ?? 0).name;
     const build = !demoEntry && !!stop && this.unbuilt === stop.index;
     this.win.fill({
-      gold: this.gold, seats: this.attempt.seats, hinted: this.attempt.hinted, best: this.attempt.best, target: this.attempt.target, moves: this.runtime.moves !== undefined,
+      gold: this.gold, seats: this.attempt.seats, hinted: this.attempt.hinted, best: this.attempt.best, target: this.attempt.target, moves: this.runtime.moves !== undefined, movesLabel: this.runtime.movesLabel,
       place: project ? island : stop ? t(`${island} · Stop ${stop.local + 1}`, `${island} · Étape ${stop.local + 1}`) : level.title,
       pips: stop?.levels.map((entry) => ({ kind: entry.kind, done: isCompleted(entry.id), fresh: this.winFresh && entry.id === level.id })) ?? [],
       build,

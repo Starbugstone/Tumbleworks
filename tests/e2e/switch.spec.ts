@@ -245,3 +245,14 @@ test('an existing save keeps its village, its gold and its place', async ({ page
   const place = await page.evaluate(() => (window as unknown as GameWindow).tumbleworks.app['worldProgress']().frontier);
   expect(place).toBe(11);
 });
+
+test('the win sheet counts runs, in both languages', async ({ page }) => {
+  await open(page, 'switch-1');
+  await win(page, 'switch-1');
+  const sheet = page.locator('#win');
+  await expect(sheet).toHaveAttribute('aria-label', /\. Runs: 1, target 3\./);
+  await expect(sheet).not.toHaveAttribute('aria-label', /Moves/);
+  await page.evaluate(async () => (await import(/* @vite-ignore */ '/src/preferences.ts' as string) as typeof import('../../src/preferences')).setLocale('fr'));
+  await expect(sheet).toHaveAttribute('aria-label', /\. Essais : 1, objectif 3\./);
+  await expect(sheet).not.toHaveAttribute('aria-label', /Déplacements/);
+});
