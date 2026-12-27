@@ -125,7 +125,7 @@ it('a hint lifts a group and rings where it goes, and from a lost position point
   run(200);
   const told = runtime.hint();
   expect(told.length).toBe(1);
-  expect(runtime.lost).toBe(told[0]!.type === 'message');
+  expect(runtime.deadEnd).toBe(told[0]!.type === 'message');
 });
 
 it('teaches with a hand over the opening, then over the first crate a front box wants, and never over another', () => {

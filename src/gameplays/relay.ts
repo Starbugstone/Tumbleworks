@@ -15,7 +15,7 @@ export class RelayRuntime implements GameRuntime {
   private dragFrom: number | null = null;
   private dragLeftSource = false;
   /** A hint found no way on from here: Undo is what helps. */
-  lost = false;
+  deadEnd = false;
 
   constructor(readonly board: RelayDef, services: GameServices) {
     this.machine = new RelayMachine(board);
@@ -98,7 +98,7 @@ export class RelayRuntime implements GameRuntime {
   }
   private tip(tube: number): readonly Feedback[] {
     if (this.machine.tip(tube) !== 'tipped') return [];
-    this.lost = false;
+    this.deadEnd = false;
     this.select(null);
     this.view.tipped(tube);
     return [{ type: 'move' }];
@@ -111,7 +111,7 @@ export class RelayRuntime implements GameRuntime {
       this.view.refuse(to);
       return [{ type: 'blocked' }];
     }
-    this.lost = false;
+    this.deadEnd = false;
     this.select(null);
     this.view.marbles.drop(true);
     return [{ type: 'move' }];
@@ -137,7 +137,7 @@ export class RelayRuntime implements GameRuntime {
   hint(): readonly Feedback[] {
     if (this.status !== 'playing') return [];
     const next = this.machine.hint();
-    this.lost = next === 'undo';
+    this.deadEnd = next === 'undo';
     if (next === 'undo') return [{ type: 'message', text: t('No way on from here. Undo.', 'Plus d’issue ici. Annulez.') }];
     if (!next) return [];
     this.select(next.type === 'move' ? next.from : null);
@@ -146,7 +146,7 @@ export class RelayRuntime implements GameRuntime {
   undo(): boolean {
     const back = this.machine.undo();
     if (!back) return false;
-    this.lost = false;
+    this.deadEnd = false;
     this.drag.cancel();
     this.select(null);
     if (back === 'tip') this.view.jumped();

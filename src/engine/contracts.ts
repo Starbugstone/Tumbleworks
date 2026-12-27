@@ -40,6 +40,8 @@ export interface Trials {
 export interface GameRuntime {
   readonly guideId?: string;
   guide?(): GuideStep;
+  /** Where the board stands, for a screen reader, whenever no guide is talking. A board without one stays silent. */
+  readonly readout?: string;
   /** Immediate visual selection while the pointer is held. Actions still commit on release. */
   press?(target: string | null): void;
   readonly drag?: {
@@ -64,7 +66,7 @@ export interface GameRuntime {
   readonly comboWindow: number;
   readonly counter: { label: string; value: string; full?: boolean };
   /** The last hint found no way on from here: Undo is pointed at until the player acts. */
-  readonly lost?: boolean;
+  readonly deadEnd?: boolean;
   readonly jamSummary?: string;
   readonly jamReason: string;
   activate(target: string): readonly Feedback[];
