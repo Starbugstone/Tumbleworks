@@ -273,6 +273,22 @@ test('the keys take a hint over: its ring becomes their own cursor, which stays'
   await expect(ring, 'and what stays is no hint').toHaveClass(/keys/);
 });
 
+test('tabbing to a tube puts the ring on that tube, also on a board at rest', async ({ page }) => {
+  await open(page, 'relay-1');
+  await page.locator('#restart').focus();
+  await page.keyboard.press('h');
+  // No frame is drawn between the focus and the look at the ring: nothing else may put it right.
+  const seen = await page.evaluate(() => {
+    const ring = document.querySelector<HTMLElement>('#focus-ring')!, targets = Object.values((window as unknown as GameWindow).tumbleworks.app.runtime.targets());
+    return [...document.querySelectorAll<HTMLElement>('#board-controls button')].map((control, index) => {
+      control.focus();
+      return Math.hypot(parseFloat(ring.style.left) - targets[index]!.x, parseFloat(ring.style.top) - targets[index]!.y);
+    });
+  });
+  expect(seen.length).toBeGreaterThan(3);
+  expect(Math.max(...seen)).toBeLessThan(1);
+});
+
 test('undo, restart, hint, reload and the same number everywhere', async ({ page }) => {
   await open(page, 'relay-3');
   await expect(page.locator('#level-name')).toHaveText('3 · Relay');

@@ -642,7 +642,16 @@ export class App {
     this.focusTarget = target;
     this.ring.hidden = false;
     this.ring.classList.toggle('keys', by === 'keys');
+    this.placeRing();
     if (by === 'hint') this.hintTimer = window.setTimeout(() => { this.ring.hidden = true; this.focusTarget = null; }, 6000);
+  }
+
+  private placeRing(targets = this.runtime.targets()): void {
+    const focus = this.focusTarget ? targets[this.focusTarget] : undefined;
+    if (focus) {
+      this.ring.style.left = `${focus.x}px`;
+      this.ring.style.top = `${focus.y}px`;
+    } else if (!this.ring.hidden) this.ring.hidden = true;
   }
 
   private hint(): void {
@@ -855,11 +864,7 @@ export class App {
       const label = point.label ?? id;
       if (control && control.textContent !== label) control.textContent = label;
     });
-    const focus = this.focusTarget ? targets[this.focusTarget] : undefined;
-    if (focus) {
-      this.ring.style.left = `${focus.x}px`;
-      this.ring.style.top = `${focus.y}px`;
-    } else if (!this.ring.hidden) this.ring.hidden = true;
+    this.placeRing(targets);
     this.refreshGuide(targets);
   }
 
