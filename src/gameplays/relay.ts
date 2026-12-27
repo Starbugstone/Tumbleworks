@@ -32,10 +32,11 @@ export class RelayRuntime implements GameRuntime {
     const { rules } = this.machine.machine, all = this.board.docks.flatMap((queue, dock) => queue.map((_, box) => rules.boxFill(dock, box) >= 3));
     return { label: t('Boxes', 'Boîtes'), value: `${all.filter(Boolean).length} / ${all.length}`, full: rules.free <= 0 };
   }
-  get jamSummary() { return this.machine.stuck ? t('No tube has room', 'Aucun tube libre') : t('No box can take these marbles', 'Aucune boîte pour ces billes'); }
+  /** The card shows only this line, so it says what to do. The longer reason is for a screen reader. */
+  get jamSummary() { return this.machine.stuck ? t('No tube has room. Undo one step.', 'Aucun tube libre. Annulez un coup.') : t('Belt full. Undo, and keep that crate shut.', 'Tapis plein. Annulez, et gardez cette caisse fermée.'); }
   get jamReason() {
-    return this.machine.stuck ? t('No marble can move. Undo.', 'Aucune bille ne peut bouger. Annulez.')
-      : t('The belt is full. Undo, and keep that crate shut until a box wants it.', 'Le tapis est plein. Annulez, et gardez cette caisse fermée tant qu’aucune boîte ne la demande.');
+    return this.machine.stuck ? t('No marble can move, and there is no crate to tip.', 'Aucune bille ne peut bouger, et il n’y a pas de caisse à vider.')
+      : t('No box can take the marbles on the belt. Undo goes back to just before the crate that was one too many. Keep it until a box wants it.', 'Aucune boîte ne peut prendre les billes du tapis. Annuler revient juste avant la caisse de trop. Gardez-la jusqu’à ce qu’une boîte la demande.');
   }
 
   /** What the front boxes ask for, from left to right: dock 0 is on the right. */

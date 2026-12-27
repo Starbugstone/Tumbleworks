@@ -8,8 +8,8 @@ more puzzles. Players on production never see it or download it.
 | Address | Puzzle |
 | --- | --- |
 | `/?workshop=relay-1` | First crates: four colours, two empty tubes, eight boxes |
-| `/?workshop=relay-2` | One to keep: five colours, one empty tube, ten boxes |
-| `/?workshop=relay-3` | Three waiting: five colours, one empty tube, ten boxes |
+| `/?workshop=relay-2` | One to keep: five colours, two short tubes, ten boxes |
+| `/?workshop=relay-3` | Three waiting: five colours, three short tubes, ten boxes |
 
 They open at once on a development server and on <https://preprod.tumbleworks.starbugstone.com>, with any save. The same
 three are at the end of the Workshop there, after the [Switch Machine](switch-machine.md).
@@ -21,20 +21,35 @@ three are at the end of the Workshop there, after the [Switch Machine](switch-ma
 - One tap tips a crate. The rules count it as empty on that tap, so the next marbles may go there while the six still roll.
 - From the funnel on it is Funnel Sort: one marble at a time onto the belt, three to a box, the next box steps up.
 - Keeping a crate shut costs its tube. Tipping a colour no front box wants crowds the belt. Two crates fit, a third jams it.
-- A full belt nobody can take from is lost, and so is a rack where no marble can move. Both say so; one Undo repairs it.
-- Undo is one list over moves and tips. A move runs back along its own way. A tip puts the machine back as it was.
+- A full belt nobody can take from is lost, and so is a rack where no marble can move. Both say so, and nothing else is ever lost:
+  from every other position there is a win that tips only wanted crates. One Undo repairs either (see [How a game ends](#how-a-game-ends)).
+- Undo is one list over moves and tips, one action at a time. A move runs back along its own way. A tip puts the machine back as
+  it was. Only when a jam is certain does Undo take back more: everything since the tip that made it so, and that tip.
 - A box wants a crate when it is the first of its queue with room left and has the crate's pattern. Guide, hint and readout
   all go by that (`wantedColors` in `src/relay/rules.ts`).
-- Hint is the first step of the shortest win that tips only wanted crates. Where there is none it takes a win with as few
-  others as possible: puzzle 2 needs one from the start. If the crate's box is about to come to the front, it says to wait.
-  From a lost position it points at Undo.
+- Hint is the first step of the shortest win that tips only wanted crates. If the crate's box is about to come to the front, it
+  says to wait. Once a jam is certain it points at Undo.
 - A screen reader hears what the front boxes want, by pattern name, whenever the guide is not talking (`readout`).
 - The first puzzle's hand shows the opening move, then a crate only once a front box wants it.
-- The third gold marble is for a chain of box finishes: three, and four on puzzle 3. Keeping crates and tipping them in
-  the boxes' order earns it at every pace (`CHAINS` in `tests/relay/lines.ts`).
+- The third gold marble is for a chain of three box finishes. Keeping crates and tipping them in the boxes' order earns it at
+  every pace (`CHAINS` in `tests/relay/lines.ts`).
 
 The rules are a thin layer over the modules both games already use (`src/relay/rules.ts`): Tube Sort's `spent` flag marks a
 closed crate, and the machine sees one column per colour. Neither module has a new flag.
+
+## How a game ends
+
+A tip can make a jam certain long before the belt is full, while the player goes on sorting and tipping. What holds from then on,
+in `src/relay/machine.ts`:
+
+1. **It ends.** Once the belt has jammed, orders still waiting for the neck are ignored, marbles on their way finish it, and the
+   machine comes to rest (`halted`). The card opens within 15 seconds of the tip that was one too many.
+2. **It stays ended.** The machine refuses every move and tip unless the game is being played. A group in the player's hand goes home.
+3. **One Undo gets out.** `doomed` runs the rules to where they settle. While it is true, Undo goes back to just before the tip that
+   made it so, whatever was done since. The Undo button asks for attention from that tip on.
+
+`tests/relay/ends.test.ts` checks this from every tick between that tip and the card, with none, one or two more actions in between
+(`ENDS=1/4` to `ENDS=4/4` for every tick; the suite takes one in five).
 
 ## Where things are
 
@@ -46,7 +61,7 @@ closed crate, and the machine sees one column per colour. Neither module has a n
 | `src/relay/machine.ts` | The game: rack, files on their way, the real `Machine` below, undo and the replay log |
 | `src/view/relay-parts.ts`, `relay-boxes.ts` | The cabinet in one draw, lids, gates; the receiving boxes |
 | `src/view/relay-marbles.ts`, `relay-scene.ts` | Where each marble is drawn, also in the player's hand; the scene |
-| `src/relay-trial.ts` | Names, words and Workshop cards; `main.ts` loads it on testers' hosts only (`testing` in `src/breaks/preview.ts`) |
+| `src/relay-trial.ts`, `trial-cards.ts` | Names and words; the Workshop cards both trials share. `main.ts` loads them on testers' hosts only (`testing` in `src/breaks/preview.ts`) |
 
 The shared `Machine` takes an optional `MachineSite`: another dish, track, chute and feed for the same machine. Funnel Sort
 passes none, and its replays give the same fingerprints as before.
@@ -56,9 +71,13 @@ passes none, and its replays give the same fingerprints as before.
 Edit `RELAY_BOARDS`, then write the hint's win, a jam and a chain into `tests/relay/lines.ts`. `tests/relay/fairness.test.ts`
 walks every position a player can reach and rejects a puzzle when
 
-- a position is lost although the belt has not jammed and the tubes could still be sorted, or a plain move leads to a jam;
-- tipping every crate at once wins more than half of its games, or keeping every unwanted one until no other move helps wins fewer than 95 %;
-- the hint's win takes more than 30 steps, or the hint has to look at more than 12,000 positions.
+- a position with a legal move and no jam has no win that tips only wanted crates, or a plain move leads to a jam;
+- tipping every crate at once wins more than half of its games, or never tipping an unwanted one wins fewer than 95 %;
+- puzzle 2 or 3 can be sorted completely before the first tip;
+- the hint's win takes more than 30 steps, or there are more than 12,000 positions.
+
+The first three boards failed the first of these: 64 positions were lost and nothing said so. They are kept as `OLD` in
+`tests/relay/lines.ts`, so that the check is seen to find them.
 
 `tests/relay/hint.test.ts` checks the hint in a sample of those positions and follows it to a win on the real machine. After a
 change to the rules, the search or a puzzle, check every position: run it with `HINTS=1/4` to `HINTS=4/4`, side by side.
@@ -76,13 +95,18 @@ hint, a refused tap, a drag or a drop in the wrong place, and draws each tick at
 for i in 1 2 3 4; do SWEEP=$i/4 OUT=output/current/sweep-$i.txt npx vitest run tests/relay/clearance.test.ts & done; wait
 ```
 
-`OUT=<file>` writes the smallest gap of each kind. Two contacts are soft on purpose: a marble rolls on the belt, and marbles
-the physics engine holds lean on each other a little, as in every Funnel Sort. What keeps the rest clear:
+`OUT=<file>` writes the smallest gap of each kind. One contact is meant: a marble rolls on the belt, and its facets dip into the
+drawn plates by up to 0.01. Everything else keeps clear, marbles in the dish and in their boxes included. What keeps it so:
 
+- Relay's boxes have pockets a little wider than a marble (`POCKET` in `src/view/relay-boxes.ts`). Funnel Sort's are narrower, and its
+  marbles sink into the rims. A marble comes straight down into its pocket.
+- A waiting box moves its pattern from its top to its label face before it sets off, because a marble may land on the way.
+- The dish's physics looks for contacts early and keeps a little air between marbles (`CONTACT` in `src/relay/machine.ts`).
 - The dish is drawn a little outside the walls the marbles lean on (`SKIN` in `src/view/relay-parts.ts`).
 - A file that sets off is swept against all others on their way, and waits until its whole way is free.
 - A hop or a lifted group moves only marbles whose tube is not in use, and never up to the lid.
-- A marble in the player's hand leaves its tube when nothing is passing the mouth. A dropped group goes on from the hand.
+- A group in the player's hand leaves its tube as one file, when nothing is passing the mouth. It follows the finger, as one piece,
+  only once all of it is in front of the rack. A dropped group goes on from the hand.
 - No marble in the dish rises faster than one unit a second, so the one leaving at the neck cannot throw its neighbours.
 - A finished box slips outward and jumps over the front. The next one waits until it is clear.
 

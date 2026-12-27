@@ -71,9 +71,10 @@ test('opens from its address with an empty save, teaches with a hand, and leads 
   }
   await page.locator('#win-next').tap();
   await expect(page.locator('body')).toHaveAttribute('data-screen', 'workshop');
-  await expect(page.locator('.trials')).toContainText('prototype');
-  await expect(page.locator('[data-trial][data-status="completed"]')).toHaveCount(3);
-  await page.locator('.trials').scrollIntoViewIfNeeded();
+  const cards = page.locator('.trials', { has: page.locator('[data-trial="switch-1"]') });
+  await expect(cards).toContainText('prototype');
+  await expect(cards.locator('[data-trial][data-status="completed"]')).toHaveCount(3);
+  await cards.scrollIntoViewIfNeeded();
   await page.screenshot({ path: `${output}/workshop.png` });
   await page.locator('[data-trial="switch-2"]').tap();
   await ready(page, 'switch-2');

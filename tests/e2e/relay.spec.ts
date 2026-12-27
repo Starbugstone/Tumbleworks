@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { CAMPAIGN } from '../../src/campaign';
 import type { RelayId } from '../../src/relay/boards';
+import { FIRST, LIFT, rackPoint, STEP, tubeX } from '../../src/relay/layout';
 import type { App } from '../../src/view/App';
 import { PHONE } from '../fixtures/viewports';
 import { JAMS, read, WINS, type Order } from '../relay/lines';
@@ -119,8 +120,8 @@ test('the guide hands over to the readout', async ({ page }) => {
   await expect(page.locator('#guide-text')).toHaveText('The boxes want Triangle and Ring.');
 });
 
-test('a full belt nobody can take from says so, and one undo mends it', async ({ page }) => {
-  await open(page, 'relay-2');
+for (const [locale, words] of [['en', 'Belt full. Undo, and keep that crate shut.'], ['fr', 'Tapis plein. Annulez, et gardez cette caisse fermée.']] as const) test(`a full belt nobody can take from says what to do, and one undo mends it: ${locale}`, async ({ page }) => {
+  await open(page, 'relay-2', false, locale);
   const orders = read(JAMS['relay-2']);
   for (const order of orders.slice(0, -1)) await give(page, order);
   await advance(page, 200);
@@ -129,7 +130,13 @@ test('a full belt nobody can take from says so, and one undo mends it', async ({
   await advance(page, 700);
   expect((await state(page)).status).toBe('jammed');
   await expect(page.locator('#card')).toBeVisible();
-  await page.screenshot({ path: `${output}/jam.png` });
+  const title = page.locator('#card-title');
+  await expect(title).toHaveText(words);
+  const [text, card] = [await title.boundingBox(), await page.locator('#card').boundingBox()];
+  expect(text!.x + text!.width, 'the whole line is on the card').toBeLessThanOrEqual(card!.x + card!.width);
+  expect(await title.evaluate((element) => element.scrollWidth <= element.clientWidth && element.scrollHeight <= element.clientHeight + 1)).toBe(true);
+  for (const button of ['#card-restart', '#card-action']) expect(await page.locator(button).evaluate((element) => element.scrollWidth <= element.clientWidth), `${button} holds its word`).toBe(true);
+  await page.screenshot({ path: `${output}/jam-${locale}.png` });
   await page.locator('#card-action').tap();
   await advance(page, 1);
   expect(await state(page)).toMatchObject({ status: 'playing', rack: before.rack, belt: before.belt });
@@ -147,13 +154,13 @@ test('dragging a group, dropping it nowhere, and a refused tube', async ({ page 
     await advance(page, 30);
   };
   const start = (await state(page)).rack;
-  await drag(2, await place(page, 5));
-  expect((await state(page)).rack.map((tube) => tube.length)).toEqual([6, 6, 5, 6, 6, 1]);
+  await drag(1, await place(page, 4));
+  expect((await state(page)).rack.map((tube) => tube.length)).toEqual([6, 5, 6, 6, 5, 2]);
   await page.locator('#undo').tap();
   await advance(page, 40);
   expect((await state(page)).rack).toEqual(start);
-  await drag(2, { x: 187, y: 420 });
-  await drag(2, await place(page, 0));
+  await drag(1, { x: 187, y: 420 });
+  await drag(1, await place(page, 0));
   expect((await state(page)).rack, 'neither of these is a move').toEqual(start);
 });
 
@@ -182,10 +189,46 @@ test('undo, restart, hint, reload and the same number everywhere', async ({ page
   expect(await progress(page)).toEqual(saved);
 });
 
-test('with reduced motion no marble is drawn on its way, and the win arrives', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
+for (const reduced of [true, false]) test(`${reduced ? 'with reduced motion no marble is seen' : 'otherwise marbles are seen'} between two tubes or on the way from a crate to the dish`, async ({ page }) => {
+  if (reduced) await page.emulateMedia({ reducedMotion: 'reduce' });
   await open(page, 'relay-1');
-  await win(page, 'relay-1');
+  // Every place a marble can rest in the rack, chosen or not. The dish begins well below the lowest.
+  const seats = [0, 1, 2, 3, 4, 5].flatMap((tube) => [0, 1, 2, 3, 4, 5].flatMap((slot) => [0, LIFT].map((up) => rackPoint(tubeX(tube), FIRST + slot * STEP + up, 0))));
+  let between = 0, pictures = 0;
+  const watch = async (ticks: number) => {
+    const found = await page.evaluate(({ ticks, seats }) => {
+      const { app } = (window as unknown as GameWindow).tumbleworks, { mesh } = (app as unknown as { runtime: { view: { crowd: { mesh: { count: number; instanceMatrix: { array: Float32Array } } } } } }).runtime.view.crowd;
+      let between = 0;
+      for (let tick = 0; tick < ticks; tick++) {
+        // Every other tick is drawn: a flight takes fifteen or more.
+        app.advance(1 / 60, tick % 2 === 1);
+        if (tick % 2 === 0) continue;
+        const { array } = mesh.instanceMatrix;
+        for (let i = 0; i < mesh.count; i++) { const [x, y, z] = [array[i * 16 + 12]!, array[i * 16 + 13]!, array[i * 16 + 14]!]; if (y > 4.6 && !seats.some((seat) => Math.hypot(seat.x - x, seat.y - y, seat.z - z) < 0.02)) between++; }
+      }
+      return between;
+    }, { ticks, seats });
+    between += found; pictures += ticks / 2;
+  };
+  // Four moves and a tip are watched; the way there and the rest are played.
+  const orders = read(WINS['relay-1']), tip = orders.findIndex((order) => 'tube' in order);
+  for (const [index, order] of orders.entries()) {
+    const seen = index < 4 || index === tip;
+    if ('tube' in order) await tap(page, order.tube); else { await tap(page, order.from); if (seen) await watch(4); await tap(page, order.to); }
+    if (seen) await watch('tube' in order ? 100 : 40); else await advance(page, 40);
+  }
+  expect(pictures).toBeGreaterThan(130);
+  if (reduced) expect(between).toBe(0); else expect(between).toBeGreaterThan(100);
+  await advance(page, 1200);
+  await expect(page.locator('#win-next')).toBeVisible();
+});
+
+for (const { missing, left } of [{ missing: 'trials', left: 'relay-1' }, { missing: 'relay-trial', left: 'switch-1' }]) test(`the other game stays when ${missing} cannot be loaded`, async ({ page }) => {
+  await page.route(`**/src/${missing}.ts*`, (route) => route.abort());
+  await open(page, left);
+  await page.evaluate(() => (window as unknown as GameWindow).tumbleworks.app['showWorkshop']());
+  await expect(page.locator('.trials')).toHaveCount(1);
+  await expect(page.locator(`.trials [data-trial="${left}"]`)).toBeVisible();
 });
 
 test('an existing save keeps its village, its gold and its place', async ({ page }) => {
