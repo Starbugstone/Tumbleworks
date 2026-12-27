@@ -21,12 +21,13 @@ Every job in `ci.yml` gates deployment.
 | Job | Checks |
 | --- | --- |
 | `game` | `npm ci`, typecheck, lint, shipping unit tests including puzzle physics/scripted witnesses and cinematic films, build with its first-download budget |
-| `browser` | Real-touch and rendering checks, and the [Switch Machine trial](switch-machine.md), using the Compose game server and pinned Playwright image with two workers |
+| `browser` | Real-touch and rendering checks, using the Compose game server and pinned Playwright image with two workers |
+| `trials` | The puzzles on trial, [Switch Machine](switch-machine.md) and [Relay](relay.md), played by touch from their address to the Workshop; two machines with one browser each share the tests |
 | `rewards` | The win sheet, finish chains, gold marbles, marble jar, piece payoffs and drags in the running game |
 | `breaks` | The [ad preview](breaks.md) in the running game: every answer, withdrawal, other tab, failure and moment; three machines share its tests |
 | `hosting` | The controller's own tests, the preprod installation and branch gate, then `tests/o2switch/site-test.sh` |
 
-`site-test.sh` builds the commit with the real controller and the settings below, and serves the release with Apache. It checks the cache headers, the 404 and 403 rules, the HTTPS redirect and certificate renewal, then runs `tests/e2e/smoke.spec.ts` in Chromium: the page boots, the board draws and a real tap reaches the game. `tests/e2e/breaks-release.spec.ts` then finishes a construction stop under both host names: the [ad preview](breaks.md) appears on preprod only, and no request leaves the game. It also opens a [puzzle on trial](switch-machine.md) under both names: preprod plays it, production shows its map and never asks for the file.
+`site-test.sh` builds the commit with the real controller and the settings below, and serves the release with Apache. It checks the cache headers, the 404 and 403 rules, the HTTPS redirect and certificate renewal, then runs `tests/e2e/smoke.spec.ts` in Chromium: the page boots, the board draws and a real tap reaches the game. `tests/e2e/breaks-release.spec.ts` then finishes a construction stop under both host names: the [ad preview](breaks.md) appears on preprod only, and no request leaves the game. It also opens both puzzles on trial, the [Switch Machine](switch-machine.md) and [Relay](relay.md), under both names: preprod plays them, production shows its map and never asks for their files.
 
 Village films use `VillageCinematic`. `npm test` runs their timeline, native
 geometry, visibility and camera checks plus the shipping world/Workshop tests.

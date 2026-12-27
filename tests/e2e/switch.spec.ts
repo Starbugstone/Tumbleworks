@@ -71,9 +71,10 @@ test('opens from its address with an empty save, teaches with a hand, and leads 
   }
   await page.locator('#win-next').tap();
   await expect(page.locator('body')).toHaveAttribute('data-screen', 'workshop');
-  await expect(page.locator('.trials')).toContainText('prototype');
-  await expect(page.locator('[data-trial][data-status="completed"]')).toHaveCount(3);
-  await page.locator('.trials').scrollIntoViewIfNeeded();
+  const cards = page.locator('.trials', { has: page.locator('[data-trial="switch-1"]') });
+  await expect(cards).toContainText('prototype');
+  await expect(cards.locator('[data-trial][data-status="completed"]')).toHaveCount(3);
+  await cards.scrollIntoViewIfNeeded();
   await page.screenshot({ path: `${output}/workshop.png` });
   await page.locator('[data-trial="switch-2"]').tap();
   await ready(page, 'switch-2');
@@ -214,19 +215,24 @@ test('with reduced motion groups step from fork to fork, a mistake is still mark
   await page.screenshot({ path: `${output}/reduced-wrong.png` });
   await solve(page, 'switch-2');
   await tap(page, 'plunger');
-  // Counted from the instances the renderer is given: rolling marbles would be somewhere new in every tick.
+  // Counted from the instances the renderer is given: rolling marbles would be somewhere new in every picture. One tick in twelve
+  // is drawn, tests/switch/scene.test.ts reads them all: software drawing lags behind, and what is left of it holds up the next test.
   const seen = await page.evaluate(() => {
     const { app } = (window as unknown as GameWindow).tumbleworks, places = new Map<number, Set<string>>(), tilts = new Map<number, Set<string>>();
     const note = (into: Map<number, Set<string>>, id: number, value: string) => { if (!into.has(id)) into.set(id, new Set()); into.get(id)!.add(value); };
     const { view } = app.runtime as unknown as { view: { crowd: { mesh: { count: number; instanceMatrix: { array: Float32Array } } }; forks: { beam: { rotation: { z: number } } }[] } };
+    let pictures = 0;
     for (let tick = 0; tick < 420 && app.debugState()['status'] !== 'won'; tick++) {
-      app.advance(1 / 60);
+      app.advance(1 / 60, tick % 12 === 0);
+      if (tick % 12) continue;
+      pictures++;
       const { count, instanceMatrix: { array } } = view.crowd.mesh;
       for (let id = 0; id < count; id++) note(places, id, `${array[id * 16 + 12]!.toFixed(2)},${array[id * 16 + 13]!.toFixed(2)}`);
       view.forks.forEach(({ beam }, fork) => note(tilts, fork, beam.rotation.z.toFixed(3)));
     }
-    return { marbles: places.size, places: Math.max(...[...places.values()].map((each) => each.size)), tilts: Math.max(...[...tilts.values()].map((each) => each.size)) };
+    return { pictures, marbles: places.size, places: Math.max(...[...places.values()].map((each) => each.size)), tilts: Math.max(...[...tilts.values()].map((each) => each.size)) };
   });
+  expect(seen.pictures).toBeGreaterThan(12);
   expect(seen.marbles).toBe(24);
   expect(seen.places, 'cup, forks, shaft and jar, and nothing between').toBeLessThanOrEqual(5);
   expect(seen.tilts, 'a beam is on one side or the other').toBeLessThanOrEqual(2);
@@ -244,4 +250,15 @@ test('an existing save keeps its village, its gold and its place', async ({ page
   await expect(page.locator('#boot')).toBeHidden({ timeout: 120_000 });
   const place = await page.evaluate(() => (window as unknown as GameWindow).tumbleworks.app['worldProgress']().frontier);
   expect(place).toBe(11);
+});
+
+test('the win sheet counts runs, in both languages', async ({ page }) => {
+  await open(page, 'switch-1');
+  await win(page, 'switch-1');
+  const sheet = page.locator('#win');
+  await expect(sheet).toHaveAttribute('aria-label', /\. Runs: 1, target 3\./);
+  await expect(sheet).not.toHaveAttribute('aria-label', /Moves/);
+  await page.evaluate(async () => (await import(/* @vite-ignore */ '/src/preferences.ts' as string) as typeof import('../../src/preferences')).setLocale('fr'));
+  await expect(sheet).toHaveAttribute('aria-label', /\. Essais : 1, objectif 3\./);
+  await expect(sheet).not.toHaveAttribute('aria-label', /Déplacements/);
 });

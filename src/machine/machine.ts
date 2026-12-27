@@ -6,8 +6,8 @@ import { fingerprintOf, type Replayable, type ReplayAction } from '../engine/rep
 import { MachineRules, type ReleaseResult } from '../sim/rules';
 import type { BoardDef, Color } from '../sim/types';
 import {
-  BOX, columnX, conveyorTrack, CRATE, dockDistanceFor, dockX, entryDistanceFor, FLIGHT, FUNNEL, funnelFaces, funnelHalfWidth, GRAVITY, MARBLE_RADIUS,
-  RACEWAY, RIDE_Y, STACK, TICK_SECONDS,
+  BOX, columnX, conveyorTrack, CRATE, dishFaces, dockDistanceFor, dockX, entryDistanceFor, FLIGHT, FUNNEL, funnelHalfWidth, GRAVITY, MARBLE_RADIUS,
+  RACEWAY, RIDE_Y, STACK, TICK_SECONDS, type Dish, type MachineSite,
 } from './layout';
 
 export const initPhysics = (): Promise<void> => physics.init();
@@ -115,6 +115,8 @@ interface Saved {
 const BOX_REST_Y = BOX.floorThickness + MARBLE_RADIUS;
 /** Steps from the neck's pick to the landing, counting the pick step. The belt moves on meanwhile. */
 const EXIT_STEPS = Math.ceil((FUNNEL.exitSeconds + FUNNEL.dropSeconds) / TICK_SECONDS - 1e-6);
+/** Steps in which a marble picked for a site's chute gets from where it lay to its place in the file. */
+const CHUTE_JOIN_STEPS = 3;
 const FALL_NUDGE_SECONDS = 4;
 const FALL_RESCUE_SECONDS = 8;
 const easeInOut = (t: number): number => t * t * (3 - 2 * t);
@@ -125,6 +127,7 @@ export class Machine implements Replayable {
   /** The belt is divided into capacity slots of this length, travelling with it. */
   readonly slotPitch: number;
   readonly sourceColumns: number;
+  readonly dish: Dish;
   private readonly shelfLocations = new Map<number, { x: number; y: number; z: number }>();
   readonly entryDistance: number;
   world: RAPIER.World;
@@ -139,7 +142,7 @@ export class Machine implements Replayable {
   private readonly dockDistances: number[];
   lastRecovery = '';
 
-  constructor(readonly board: BoardDef, private readonly physicsService: PhysicsService = physics) {
+  constructor(readonly board: BoardDef, private readonly physicsService: PhysicsService = physics, private readonly site?: MachineSite) {
     this.rules = new MachineRules(board);
     const layers = new Map<number, number[]>();
     if (board.predecessors) {
@@ -154,10 +157,12 @@ export class Machine implements Replayable {
       }));
     }
     this.sourceColumns = Math.max(board.supplies.length, ...[...layers.values()].map((ids) => ids.length));
-    this.track = conveyorTrack(board.trackShape, board.beltCapacity);
+    this.dish = site?.dish ?? { ...FUNNEL, half: funnelHalfWidth(this.sourceColumns) };
+    this.track = site?.track ?? conveyorTrack(board.trackShape, board.beltCapacity);
     this.slotPitch = this.track.length / board.beltCapacity;
     this.entryDistance = entryDistanceFor(this.track);
     this.world = this.physicsService.createWorld(GRAVITY);
+    if (site) { Object.assign(this.world.integrationParameters, site.contact.solver); this.world.timestep = TICK_SECONDS / site.contact.steps; }
     this.dockDistances = board.docks.map((_, dock) => dockDistanceFor(this.track, dockX(dock, board.docks.length)));
     this.control = {
       tick: 0, belt: 0, crates: [], marbles: [], boxes: [], lastEntryTick: 0, neckOpen: true,
@@ -178,20 +183,19 @@ export class Machine implements Replayable {
     this.world.createCollider(
       RAPIER.ColliderDesc.cuboid(span, 0.25, span).setTranslation(0, floorY - 0.25, RACEWAY.centerZ).setFriction(0.5).setRestitution(0.28), body);
 
-    const { mouth, neck, mouthY, neckY } = FUNNEL;
-    const mouthHalf = funnelHalfWidth(this.sourceColumns);
+    const { mouth, neck, mouthY, neckY, rimY, half: mouthHalf } = this.dish;
     const midZ = (mouth.back + mouth.front) / 2;
     const halfZ = (mouth.front - mouth.back) / 2 + 0.2;
     const halfX = mouthHalf + 0.2;
-    for (const face of funnelFaces(this.sourceColumns)) {
+    for (const face of dishFaces(this.dish)) {
       const vertices = new Float32Array([...face, ...face.map((p) => ({ ...p, y: p.y - 0.12 }))].flatMap((p) => [p.x, p.y, p.z]));
       const collider = RAPIER.ColliderDesc.convexHull(vertices);
       if (!collider) throw new Error('Invalid funnel panel');
       this.world.createCollider(collider.setFriction(0.05).setRestitution(0.12), body);
     }
 
-    const rimHalf = (FUNNEL.rimY - mouthY) / 2;
     const rim = (x: number, z: number, hx: number, hz: number): void => {
+      const rimHalf = (rimY - mouthY) / 2;
       this.world.createCollider(RAPIER.ColliderDesc.cuboid(hx, rimHalf, hz).setTranslation(x, mouthY + rimHalf, z).setFriction(0.05).setRestitution(0.08), body);
     };
     rim(-mouthHalf - 0.06, midZ, 0.06, halfZ);
@@ -216,6 +220,7 @@ export class Machine implements Replayable {
           const marbleBody = this.physicsService.marble(this.world, MARBLE_RADIUS, place, false, 0.3);
           marbleBody.collider(0).setFriction(0.12);
           marbleBody.collider(0).setCollisionGroups(PARKED_GROUPS);
+          if (this.site) marbleBody.collider(0).setContactSkin(this.site.contact.skin);
           this.marbleHandles.set(marble.id, marbleBody.handle);
           this.control.marbles[marble.id] = {
             id: marble.id, color: marble.color, phase: 'crate', crateKey: key, crateSlot: slot, offset: 0, lateral: 0, entered: false,
@@ -269,11 +274,14 @@ export class Machine implements Replayable {
 
   /** Where a box wants to be for its current state; queued boxes line up under their dock. */
   private boxTarget(box: BoxControl): { x: number; y: number; z: number; scale: number } {
-    const x = dockX(box.dock, this.board.docks.length);
-    if (box.state === 'docked') return { x, y: 0, z: BOX.z, scale: 1 };
-    if (box.state === 'leaving') return { x, y: -BOX.leaveDrop, z: BOX.z - 0.2, scale: 0.7 };
+    const { x, y, z } = this.dockPlace(box.dock);
+    if (box.state === 'docked') return { x, y, z, scale: 1 };
+    if (box.state === 'leaving') return { x, y: y - BOX.leaveDrop, z: z - 0.2, scale: 0.7 };
     const ahead = this.control.boxes.filter((other) => other.dock === box.dock && other.index < box.index && other.state === 'queued').length;
-    return { x, y: 0, z: BOX.queueZ + ahead * BOX.queueSpacing, scale: BOX.queueScale };
+    return this.site?.queued(box.dock, ahead) ?? { x, y, z: BOX.queueZ + ahead * BOX.queueSpacing, scale: BOX.queueScale };
+  }
+  private dockPlace(dock: number): { x: number; y: number; z: number } {
+    return this.site?.dock(dock) ?? { x: dockX(dock, this.board.docks.length), y: 0, z: BOX.z };
   }
 
   // ---- Reading state ----
@@ -282,10 +290,13 @@ export class Machine implements Replayable {
   /** A pile resting in the funnel after a jam is not motion; while the game is on, it still has to drain. */
   get transferring(): boolean {
     const playing = this.rules.status === 'playing';
-    return this.control.crates.some((crate) => crate.released && crate.phase !== 'gone') ||
-      this.control.marbles.some((m) => (m.phase === 'falling' && playing) || m.phase === 'exiting' || m.phase === 'merging' || m.phase === 'flying') ||
-      this.control.boxes.some((box) => box.state === 'leaving' || (box.time < box.duration && box.state !== 'gone')) ||
-      (playing && this.rules.funnelCount > 0);
+    return this.control.crates.some((crate) => crate.released && crate.phase !== 'gone') || this.landing ||
+      (playing && (this.control.marbles.some((m) => m.phase === 'falling') || this.rules.funnelCount > 0));
+  }
+  /** A marble is between the pile and its place, or a box is changing its own. */
+  get landing(): boolean {
+    return this.control.marbles.some((m) => m.phase === 'exiting' || m.phase === 'merging' || m.phase === 'flying') ||
+      this.control.boxes.some((box) => box.state === 'leaving' || (box.time < box.duration && box.state !== 'gone'));
   }
   get recoveries(): Readonly<Control['recoveries']> { return this.control.recoveries; }
   get tick(): number { return this.control.tick; }
@@ -313,9 +324,10 @@ export class Machine implements Replayable {
     into.qx = q.x; into.qy = q.y; into.qz = q.z; into.qw = q.w;
     const marble = this.control.marbles[id]!;
     if (marble.phase === 'boxed' && this.retained.get(marble.dock) === marble.box) {
-      into.x = dockX(marble.dock, this.board.docks.length) + (marble.slot - 1) * BOX.slotSpacing;
-      into.y = BOX_REST_Y;
-      into.z = BOX.z;
+      const { x, y, z } = this.dockPlace(marble.dock);
+      into.x = x + (marble.slot - 1) * BOX.slotSpacing;
+      into.y = y + BOX_REST_Y;
+      into.z = z;
     }
     if (delivery) {
       delivery.dock = marble.dock; delivery.box = marble.box; delivery.slot = marble.slot;
@@ -336,7 +348,7 @@ export class Machine implements Replayable {
     return this.control.boxes.map((box) => {
       const retained = this.retained.get(box.dock) === box.index;
       if (retained) return { dock: box.dock, index: box.index, color: box.color,
-        x: dockX(box.dock, this.board.docks.length), y: 0, z: BOX.z, scale: 1,
+        ...this.dockPlace(box.dock), scale: 1,
         fill: this.board.boxSize, visible: true, docked: false, retained, departure: null };
       const ahead = box.state === 'queued' ? this.control.boxes.filter((other) => other.dock === box.dock && other.index < box.index && other.state === 'queued').length : 0;
       return { dock: box.dock, index: box.index, color: box.color, x: box.x, y: box.y, z: box.z, scale: box.scale,
@@ -372,7 +384,7 @@ export class Machine implements Replayable {
     if (!saved) return false;
     this.world.free();
     this.world = RAPIER.World.restoreSnapshot(saved.world);
-    this.world.timestep = TICK_SECONDS;
+    this.world.timestep = TICK_SECONDS / (this.site?.contact.steps ?? 1);
     this.retained.clear();
     this.rules.restore(saved.rules);
     this.control = structuredClone(saved.control);
@@ -413,7 +425,7 @@ export class Machine implements Replayable {
     this.pickFromNeck();
     for (const marble of control.marbles) this.updateMarble(marble);
     this.shakeFeeder();
-    this.world.step();
+    this.stepWorld();
     this.detectImpacts();
     this.reportEnding();
     if (this.rules.status === 'won' && !this.retained.size) {
@@ -438,8 +450,8 @@ export class Machine implements Replayable {
         crate.phase = 'opening';
         crate.time = 0;
         this.events.push({ type: 'pour', supply: crate.supply, color: crate.color });
-        for (const id of crate.marbleIds) this.dropFromCrate(id, true);
-      } else if (crate.phase === 'opening' && crate.time >= CRATE.openSeconds) {
+        if (!this.site) for (const id of crate.marbleIds) this.dropFromCrate(id, true);
+      } else if (crate.phase === 'opening' && (this.site ? crate.marbleIds.every((id) => this.control.marbles[id]?.phase !== 'crate') : crate.time >= CRATE.openSeconds)) {
         crate.phase = 'gone';
       }
     }
@@ -508,7 +520,8 @@ export class Machine implements Replayable {
     switch (marble.phase) {
       case 'crate': {
         const crate = this.control.crates.find((candidate) => candidate.key === marble.crateKey);
-        if (crate) this.marbleBody(marble.id).setNextKinematicTranslation(this.crateSlotWorld(crate, marble.crateSlot));
+        if (crate && this.site) this.followFeed(marble, crate, this.site);
+        else if (crate) this.marbleBody(marble.id).setNextKinematicTranslation(this.crateSlotWorld(crate, marble.crateSlot));
         break;
       }
       case 'falling': this.updateFalling(marble); break;
@@ -520,10 +533,39 @@ export class Machine implements Replayable {
     }
   }
 
+  /** A site may cut the tick finer: what is led along its way then goes there in as many even parts. */
+  private stepWorld(): void {
+    const steps = this.site?.contact.steps ?? 1;
+    if (steps === 1) { this.world.step(); return; }
+    const led: { body: RAPIER.RigidBody; from: RAPIER.Vector; to: RAPIER.Vector }[] = [];
+    this.world.bodies.forEach((body) => { if (body.isKinematic()) led.push({ body, from: body.translation(), to: body.nextTranslation() }); });
+    for (let step = 1; step <= steps; step++) {
+      const t = step / steps;
+      for (const { body, from, to } of led) body.setNextKinematicTranslation({ x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t, z: from.z + (to.z - from.z) * t });
+      this.world.step();
+    }
+  }
+
+  /** On its way to the dish a marble goes where the site's own track takes it, and pushes aside what already lies there. */
+  private followFeed(marble: MarbleControl, crate: CrateControl, site: MachineSite): void {
+    const next = crate.phase === 'opening' ? site.feed(marble.id) : null;
+    if (!next) return;
+    const body = this.marbleBody(marble.id);
+    if (!next.velocity) {
+      body.collider(0).setCollisionGroups(PLACED_GROUPS);
+      body.setNextKinematicTranslation(next.at);
+      return;
+    }
+    this.dropFromCrate(marble.id, false);
+    body.setLinearDamping(site.drag);
+    body.setTranslation(next.at, true);
+    body.setLinvel(next.velocity, true);
+  }
+
   /** The belt offset the entry will have when a marble picked now reaches the bottom of the chute. */
   private landingOffset(): number {
     const length = this.track.length;
-    const beltThen = this.control.belt + RACEWAY.speed * TICK_SECONDS * (EXIT_STEPS - 1);
+    const beltThen = this.control.belt + RACEWAY.speed * TICK_SECONDS * ((this.site?.chute.steps ?? EXIT_STEPS) - 1);
     return (((this.entryDistance - beltThen) % length) + length) % length;
   }
 
@@ -576,9 +618,9 @@ export class Machine implements Replayable {
     for (const marble of this.control.marbles) {
       if (marble.phase !== 'falling') continue;
       const at = this.marbleBody(marble.id).translation();
-      const reach = hypot(at.x, at.z - FUNNEL.neck.z);
-      if (at.y > FUNNEL.neckY + FUNNEL.pickHeight || reach > FUNNEL.pickRadius) continue;
-      const bottom = reach < FUNNEL.pickRadius * 0.5 && at.y < FUNNEL.neckY + MARBLE_RADIUS * 1.6;
+      const reach = hypot(at.x, at.z - this.dish.neck.z);
+      if (at.y > this.dish.neckY + FUNNEL.pickHeight || reach > FUNNEL.pickRadius) continue;
+      const bottom = reach < FUNNEL.pickRadius * 0.5 && at.y < this.dish.neckY + MARBLE_RADIUS * 1.6;
       const score = bottom ? order.indexOf(marble.id) : 1000 + at.y;
       if (score >= best) continue;
       best = score;
@@ -599,14 +641,28 @@ export class Machine implements Replayable {
     body.setAngvel({ x: 0, y: 0, z: 0 }, false);
     body.setBodyType(RAPIER.RigidBodyType.KinematicPositionBased, false);
     // It slips out of the pile without touching it; a moving kinematic ball would fling its neighbours.
-    body.collider(0).setCollisionGroups(PARKED_GROUPS);
+    // A site's chute leads it straight down, so the pile may rest on it until it is gone.
+    body.collider(0).setCollisionGroups(this.site ? PLACED_GROUPS : PARKED_GROUPS);
     this.control.lastEntryTick = this.control.tick;
   }
 
+  /** How far its belt slot is past the landing; negative on the way there. */
+  private pastEntry(marble: MarbleControl): number {
+    const { length } = this.track;
+    return (this.control.belt + marble.offset - this.entryDistance + length * 1.5) % length - length / 2;
+  }
   /** Down through the neck, then a short drop onto the belt where it joins the flow. */
   private updateExiting(marble: MarbleControl): void {
     const body = this.marbleBody(marble.id);
-    const neck = { x: 0, y: FUNNEL.neckY - MARBLE_RADIUS * 0.4, z: FUNNEL.neck.z };
+    if (this.site) {
+      const step = Math.round(marble.time / TICK_SECONDS), { steps, at } = this.site.chute;
+      const slot = at(this.pastEntry(marble), marble.lateral), t = Math.min(step / CHUTE_JOIN_STEPS, 1);
+      body.setNextKinematicTranslation({ x: marble.fromX + (slot.x - marble.fromX) * t, y: marble.fromY + (slot.y - marble.fromY) * t, z: marble.fromZ + (slot.z - marble.fromZ) * t });
+      this.roll(marble, 0, 0);
+      if (step + 1 >= steps) this.joinBelt(marble, body);
+      return;
+    }
+    const neck = { x: 0, y: this.dish.neckY - MARBLE_RADIUS * 0.4, z: this.dish.neck.z };
     if (marble.time < FUNNEL.exitSeconds) {
       const t = easeInOut(marble.time / FUNNEL.exitSeconds);
       body.setNextKinematicTranslation({ x: marble.fromX + (neck.x - marble.fromX) * t, y: marble.fromY + (neck.y - marble.fromY) * t, z: marble.fromZ + (neck.z - marble.fromZ) * t });
@@ -625,9 +681,10 @@ export class Machine implements Replayable {
     const body = this.marbleBody(marble.id);
     const t = body.translation();
     if (!this.control.neckOpen) marble.time = Math.min(marble.time, 1);
-    const lost = t.y < RACEWAY.floorY - 0.5 || Math.abs(t.x) > funnelHalfWidth(this.sourceColumns) + 1 || t.z > 1.5 || t.z < FUNNEL.mouth.back - 2;
+    if (this.site) { const v = body.linvel(); if (v.y > this.site.rise) body.setLinvel({ x: v.x * this.site.rise / v.y, y: this.site.rise, z: v.z * this.site.rise / v.y }, true); }
+    const lost = t.y < RACEWAY.floorY - 0.5 || Math.abs(t.x) > this.dish.half + 1 || t.z > 1.5 || t.z < this.dish.mouth.back - 2;
     if (lost || marble.time > FALL_RESCUE_SECONDS) this.teleportToFunnel(marble, lost ? 'left the funnel' : 'never reached the neck');
-    else if (marble.time > FALL_NUDGE_SECONDS && Math.floor(marble.time * 60) % 45 === 0) this.nudge(marble, { x: -t.x * 0.6, y: 2.2, z: (FUNNEL.neck.z - t.z) * 0.6 });
+    else if (marble.time > FALL_NUDGE_SECONDS && Math.floor(marble.time * 60) % 45 === 0) this.nudge(marble, { x: -t.x * 0.6, y: 2.2, z: (this.dish.neck.z - t.z) * 0.6 });
   }
 
   /** The chute ends here: the marble takes the slot reserved for it at the neck and rides from there. */
@@ -661,7 +718,12 @@ export class Machine implements Replayable {
     const point = this.track.point(distance, marble.lateral);
     let { x, z } = point;
     let y = RIDE_Y + point.y;
-    if (marble.phase === 'merging') {
+    if (marble.phase === 'merging' && this.site) {
+      // Still on the site's bend from the chute into the belt.
+      const past = this.pastEntry(marble);
+      if (past < this.site.chute.end) ({ x, y, z } = this.site.chute.at(past, marble.lateral));
+      else marble.phase = 'riding';
+    } else if (marble.phase === 'merging') {
       const t = Math.min(marble.time / FLIGHT.mergeSeconds, 1);
       const eased = easeInOut(t);
       x = marble.fromX + (x - marble.fromX) * eased;
@@ -693,7 +755,7 @@ export class Machine implements Replayable {
 
   private boxSlot(marble: MarbleControl): { x: number; y: number; z: number } {
     const box = this.control.boxes.find((candidate) => candidate.dock === marble.dock && candidate.index === marble.box);
-    if (!box) return { x: dockX(marble.dock, this.board.docks.length), y: BOX_REST_Y, z: BOX.z };
+    if (!box) { const { x, y, z } = this.dockPlace(marble.dock); return { x, y: y + BOX_REST_Y, z }; }
     return { x: box.x + (marble.slot - 1) * BOX.slotSpacing * box.scale, y: box.y + BOX_REST_Y * box.scale, z: box.z };
   }
 
@@ -754,7 +816,7 @@ export class Machine implements Replayable {
     const body = this.marbleBody(marble.id);
     const from = body.translation();
     this.lastRecovery = `${why} at ${from.x.toFixed(2)},${from.y.toFixed(2)},${from.z.toFixed(2)}`;
-    body.setTranslation({ x: 0, y: FUNNEL.mouthY + 0.6, z: (FUNNEL.mouth.back + FUNNEL.mouth.front) / 2 }, true);
+    body.setTranslation({ x: 0, y: this.dish.mouthY + 0.6, z: (this.dish.mouth.back + this.dish.mouth.front) / 2 }, true);
     body.setLinvel({ x: 0, y: -2, z: 0 }, true);
     body.setAngvel({ x: 0, y: 0, z: 0 }, true);
     marble.time = 0;
@@ -769,12 +831,12 @@ export class Machine implements Replayable {
       if (marble.phase !== 'falling') continue;
       const body = this.marbleBody(marble.id);
       const at = body.translation();
-      if (at.y > FUNNEL.neckY + FUNNEL.shakeHeight) continue;
+      if (at.y > this.dish.neckY + FUNNEL.shakeHeight) continue;
       const v = body.linvel();
       if (hypot(v.x, v.z) > 1.2) continue;
       const phase = (this.control.tick * 0.37 + marble.id * 1.7) % (Math.PI * 2);
       const mass = body.mass();
-      const toNeck = { x: -at.x, z: FUNNEL.neck.z - at.z };
+      const toNeck = { x: -at.x, z: this.dish.neck.z - at.z };
       body.applyImpulse({
         x: (toNeck.x * 0.5 + cos(phase) * 0.6) * FUNNEL.shakeImpulse * mass,
         y: (0.35 + 0.25 * sin(phase * 2)) * FUNNEL.shakeImpulse * mass,

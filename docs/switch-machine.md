@@ -36,7 +36,7 @@ along it, forwards or backwards, and the view looks up every position from the c
 | `src/view/switch-layout.ts` | Every path, fork, cup and jar in the wall's own plane |
 | `src/view/switch-field.ts` | The grooves, carved round those paths, so no wall can stand in a marble's way |
 | `src/view/switch-parts.ts`, `switch-scene.ts` | The parts and the scene |
-| `src/trials.ts` | Names, words and Workshop cards; `main.ts` loads it on testers' hosts only (`testing` in `src/breaks/preview.ts`) |
+| `src/trials.ts`, `trial-cards.ts` | Names and words; the Workshop cards every trial shares. `main.ts` loads them on testers' hosts only (`testing` in `src/breaks/preview.ts`) |
 
 ## Adding or changing a puzzle
 

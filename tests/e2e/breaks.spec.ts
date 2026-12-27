@@ -351,14 +351,18 @@ test('the last stop of an island goes to its film', async ({ page }) => {
 /** Two whole taps on Build inside one task, as fast as a finger can be. */
 async function doubleTapBuild(page: Page): Promise<void> {
   await expect(page.locator('#win-action')).toHaveText('Build', { timeout: 30_000 });
-  await page.locator('#win-next').click({ trial: true }); // the sheet has stopped rising
-  const box = (await page.locator('#win-next').boundingBox())!;
-  await page.evaluate(([x, y]) => {
+  // Found and tapped in one task: measured from here, the sheet could still move before the taps arrive.
+  await page.waitForFunction(() => {
+    const state = window as unknown as { rest?: { y: number; frames: number } }, box = document.getElementById('win-next')!.getBoundingClientRect();
+    const x = box.left + box.width / 2, y = box.top + box.height / 2;
+    state.rest = state.rest?.y === y ? { y, frames: state.rest.frames + 1 } : { y, frames: 0 };
+    if (state.rest.frames < 5 || !document.elementFromPoint(x, y)?.closest('#win-next')) return false;
     for (let tap = 0; tap < 2; tap++) {
       const target = document.elementFromPoint(x, y)!, options = { bubbles: true, cancelable: true, clientX: x, clientY: y, detail: 1 };
       target.dispatchEvent(new PointerEvent('pointerdown', options)); target.dispatchEvent(new PointerEvent('pointerup', options)); target.dispatchEvent(new MouseEvent('click', options));
     }
-  }, [box.x + box.width / 2, box.y + box.height / 2] as const);
+    return true;
+  }, undefined, { polling: 'raf', timeout: 30_000 });
 }
 /** Counts every panel that ever appears, however briefly. */
 const countOffers = (page: Page) => page.evaluate(() => {

@@ -135,8 +135,8 @@ export class App {
     return worldProgress(extraTrial ? CAMPAIGN.slice(0, -1) : CAMPAIGN, completed);
   }
 
-  constructor(canvas: HTMLCanvasElement, projects: readonly GameLevel[] = [], private readonly trials?: Trials) {
-    this.workshopLevels = [...projects, ...trials?.levels ?? []];
+  constructor(canvas: HTMLCanvasElement, projects: readonly GameLevel[] = [], private readonly trials: readonly Trials[] = []) {
+    this.workshopLevels = [...projects, ...trials.flatMap(({ levels }) => levels)];
     this.stage = new Stage(canvas);
     this.services = { stage: this.stage, physics };
     this.pointer = new BoardPointer(canvas, {
@@ -150,7 +150,11 @@ export class App {
         return started;
       },
       move: (point, target) => { this.runtime.drag?.move(point, target); this.runtime.render(0, 0); },
-      end: (target) => { this.feedback(this.runtime.drag?.end(target) ?? []); this.runtime.render(0, 0); this.checkEnding(); this.refresh(); },
+      end: (target) => {
+        // A hint asked for under the finger was for the board as it was, and a release can choose another piece without a move.
+        this.dismissPrompts();
+        this.feedback(this.runtime.drag?.end(target) ?? []); this.runtime.render(0, 0); this.checkEnding(); this.refresh();
+      },
       cancel: () => { this.runtime.drag?.cancel(); this.runtime.render(0, 0); this.refresh(); },
     });
     this.world = new WorldView(this.stage, {
@@ -315,7 +319,7 @@ export class App {
     }
   }
 
-  static async start(canvas: HTMLCanvasElement, projects: readonly GameLevel[] = [], trials?: Trials): Promise<App> {
+  static async start(canvas: HTMLCanvasElement, projects: readonly GameLevel[] = [], trials?: readonly Trials[]): Promise<App> {
     await physics.init();
     const app = new App(canvas, projects, trials);
     void app.loadBreaks();
@@ -390,15 +394,15 @@ export class App {
     }
   }
 
-  private mayEnter(id: string): boolean { return this.trial(id) >= 0 || canEnterProject(id, this.worldProgress(), new Set(completedLevels())); }
-  /** A level's place among the puzzles on trial, or -1. */
-  private trial(id: string): number { return this.trials?.levels.findIndex((level) => level.id === id) ?? -1; }
-  /** The number a player reads: a puzzle on trial counts from the first of its own. */
-  private numberOf(level: GameLevel, index: number): number { return (this.trial(level.id) + 1) || index + 1; }
-  /** The puzzle on trial after this one, as a Workshop index. */
+  private mayEnter(id: string): boolean { return this.trialOf(id) !== undefined || canEnterProject(id, this.worldProgress(), new Set(completedLevels())); }
+  /** The puzzles of the prototype this level belongs to. */
+  private trialOf(id: string): readonly GameLevel[] | undefined { return this.trials.find(({ levels }) => levels.some((level) => level.id === id))?.levels; }
+  /** The number a player reads: a puzzle on trial counts from the first of its own game. */
+  private numberOf(level: GameLevel, index: number): number { return (this.trialOf(level.id)?.findIndex(({ id }) => id === level.id) ?? index) + 1; }
+  /** The next puzzle of the same prototype, as a Workshop index. */
   private nextTrial(): number | null {
-    const next = this.source === 'workshop' ? this.boardIndex + 1 : -1, level = this.levels[this.boardIndex];
-    return level && this.trial(level.id) >= 0 && next < this.levels.length ? next : null;
+    const next = this.boardIndex + 1, level = this.levels[this.boardIndex], after = this.levels[next];
+    return this.source === 'workshop' && level && after && this.trialOf(level.id)?.includes(after) ? next : null;
   }
 
   private loadBoard(index: number, source = this.source): void {
@@ -537,7 +541,7 @@ export class App {
   private showWorkshop(focusId?: string): void {
     this.workshopRoute(null);
     this.leaveBoard();
-    this.world.workshop(this.workshopLevels, this.worldProgress(), focusId, this.trials?.cards((id) => this.loadBoard(this.workshopLevels.findIndex((level) => level.id === id), 'workshop')));
+    this.world.workshop(this.workshopLevels, this.worldProgress(), focusId, this.trials.map(({ cards }) => cards((id) => this.loadBoard(this.workshopLevels.findIndex((level) => level.id === id), 'workshop'))));
     element('level-name').textContent = t('Levels', 'Niveaux');
     this.world.reveal();
   }
@@ -613,10 +617,7 @@ export class App {
     if (this.screen !== 'game') return;
     this.redraw = true;
     this.dismissPrompts();
-    if (keepFocus) {
-      this.focusTarget = target;
-      this.ring.hidden = false;
-    }
+    if (keepFocus) this.pointAt(target, 'keys');
     this.feedback(this.runtime.activate(target));
     this.checkEnding();
     this.refresh();
@@ -624,20 +625,40 @@ export class App {
 
   /** Picking up a piece answers the hint and the instruction, whether by tap or by drag. */
   private dismissPrompts(): void {
+    this.dropHint();
+    element('instruction').hidden = true;
+  }
+  /** A hint belongs to the position it was asked in: its ring and its words go with the next tap or drop, Undo or Restart. */
+  private dropHint(): void {
+    window.clearTimeout(this.hintTimer);
     this.ring.hidden = true;
     this.focusTarget = null;
     this.setMessage('');
-    element('instruction').hidden = true;
+  }
+
+  /** One ring, two meanings: a hint pulses and leaves by itself; the place the keys have reached is dashed, still, and stays. */
+  private pointAt(target: string, by: 'hint' | 'keys'): void {
+    window.clearTimeout(this.hintTimer);
+    this.focusTarget = target;
+    this.ring.hidden = false;
+    this.ring.classList.toggle('keys', by === 'keys');
+    this.placeRing();
+    if (by === 'hint') this.hintTimer = window.setTimeout(() => { this.ring.hidden = true; this.focusTarget = null; }, 6000);
+  }
+
+  private placeRing(targets = this.runtime.targets()): void {
+    const focus = this.focusTarget ? targets[this.focusTarget] : undefined;
+    if (focus) {
+      this.ring.style.left = `${focus.x}px`;
+      this.ring.style.top = `${focus.y}px`;
+    } else if (!this.ring.hidden) this.ring.hidden = true;
   }
 
   private hint(): void {
     if (this.screen !== 'game') return;
     if (this.runtime.status !== 'playing') return;
     sfx.unlock();
-    window.clearTimeout(this.hintTimer);
-    this.ring.hidden = true;
-    this.focusTarget = null;
-    this.setMessage('');
+    this.dropHint();
     this.helped = true;
     const events = this.runtime.hint();
     // "Wait for the belt" is not a hint: only a move shown to the player counts.
@@ -704,10 +725,7 @@ export class App {
       }
       if (event.text) this.setMessage(event.text, 5500, event.type === 'blocked');
       if (event.target) {
-        this.focusTarget = event.target;
-        this.ring.hidden = false;
-        window.clearTimeout(this.hintTimer);
-        this.hintTimer = window.setTimeout(() => { this.ring.hidden = true; this.focusTarget = null; }, 6000);
+        this.pointAt(event.target, 'hint');
       }
     }
   }
@@ -729,9 +747,7 @@ export class App {
     this.quietWin = false;
     this.card.hidden = true;
     this.win.close();
-    this.ring.hidden = true;
-    this.focusTarget = null;
-    this.setMessage('');
+    this.dropHint();
     this.runtime.render(0, 0);
     this.refresh();
   }
@@ -824,7 +840,7 @@ export class App {
     this.load.classList.toggle('jammed', this.runtime.status === 'jammed');
     this.refreshCombo();
     this.undoButton.disabled = !this.runtime.canUndo;
-    this.undoButton.classList.toggle('attention', this.runtime.status === 'jammed');
+    this.undoButton.classList.toggle('attention', this.runtime.status === 'jammed' || this.runtime.deadEnd === true);
     button('hint').disabled = this.runtime.status !== 'playing';
     const ended = this.runtime.status !== 'playing';
     // Writing an unchanged value still dirties the page's layout, so only real changes are written.
@@ -839,7 +855,7 @@ export class App {
         const control = document.createElement('button');
         control.textContent = point.label ?? id;
         control.addEventListener('click', () => { sfx.unlock(); this.activate(id); });
-        control.addEventListener('focus', () => { this.focusTarget = id; this.ring.hidden = false; });
+        control.addEventListener('focus', () => this.pointAt(id, 'keys'));
         return control;
       }));
     }
@@ -848,11 +864,7 @@ export class App {
       const label = point.label ?? id;
       if (control && control.textContent !== label) control.textContent = label;
     });
-    const focus = this.focusTarget ? targets[this.focusTarget] : undefined;
-    if (focus) {
-      this.ring.style.left = `${focus.x}px`;
-      this.ring.style.top = `${focus.y}px`;
-    } else if (!this.ring.hidden) this.ring.hidden = true;
+    this.placeRing(targets);
     this.refreshGuide(targets);
   }
 
@@ -951,7 +963,7 @@ export class App {
     const island = worldLocation(project?.chapter ?? stop?.chapter ?? 0).name;
     const build = !demoEntry && !!stop && this.unbuilt === stop.index;
     this.win.fill({
-      gold: this.gold, seats: this.attempt.seats, hinted: this.attempt.hinted, best: this.attempt.best, target: this.attempt.target, moves: this.runtime.moves !== undefined,
+      gold: this.gold, seats: this.attempt.seats, hinted: this.attempt.hinted, best: this.attempt.best, target: this.attempt.target, moves: this.runtime.moves !== undefined, movesLabel: this.runtime.movesLabel,
       place: project ? island : stop ? t(`${island} · Stop ${stop.local + 1}`, `${island} · Étape ${stop.local + 1}`) : level.title,
       pips: stop?.levels.map((entry) => ({ kind: entry.kind, done: isCompleted(entry.id), fresh: this.winFresh && entry.id === level.id })) ?? [],
       build,
@@ -1115,8 +1127,8 @@ export class App {
       const keys = Object.keys(this.runtime.targets());
       const index = this.focusTarget ? keys.indexOf(this.focusTarget) : -1;
       const delta = event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 1;
-      this.focusTarget = keys[(index + delta + keys.length) % keys.length] ?? null;
-      this.ring.hidden = false;
+      const next = keys[(index + delta + keys.length) % keys.length];
+      if (next) this.pointAt(next, 'keys');
     } else if ((event.key === 'Enter' || event.key === ' ') && this.focusTarget) {
       event.preventDefault(); sfx.unlock(); this.activate(this.focusTarget, true);
     }

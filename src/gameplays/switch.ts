@@ -26,6 +26,7 @@ export class SwitchRuntime implements GameRuntime {
   get canUndo() { return this.machine.canUndo; }
   /** Runs, not taps: a fork may be tried as often as the player likes. */
   get moves() { return this.machine.runs; }
+  get movesLabel() { return t('Runs:', 'Essais :'); }
   readonly comboWindow = 0;
   get counter() { return { label: t('Sorted', 'Triés'), value: `${this.machine.sorted} / ${this.board.delivery.length}` }; }
   readonly jamReason = '';

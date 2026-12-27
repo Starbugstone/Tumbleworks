@@ -49,6 +49,16 @@ describe('the first-download budget', () => {
     expect(check(site({ 'index.js': 95_000, 'trials-AbCd1234.js': 17_000 }), '200000').stderr).toContain('Puzzles on trial over budget');
     expect(check(site({ 'index.js': 10_000, 'trials-AbCd1234.js': 5_000 }, '<script src="/assets/index.js"></script><script src="/assets/trials-AbCd1234.js"></script>')).status).toBe(1);
   });
+  it('leaves out Relay in the same way, and neither trial pays for the other', () => {
+    expect(check(site({ 'index.js': 95_000, 'relay-trial-AbCd1234.js': 20_000 }), '101000').status).toBe(0);
+    expect(check(site({ 'index.js': 95_000, 'relay-trial-AbCd1234.js': 23_000 }), '200000').stderr).toContain('Relay over budget');
+    expect(check(site({ 'index.js': 95_000, 'trials-AbCd1234.js': 15_000, 'relay-trial-AbCd1234.js': 20_000 }), '101000').status).toBe(0);
+    expect(check(site({ 'index.js': 10_000, 'relay-trial-AbCd1234.js': 5_000 }, '<script src="/assets/index.js"></script><script src="/assets/relay-trial-AbCd1234.js"></script>')).status).toBe(1);
+  });
+  it('holds the Workshop cards both trials share to a ceiling of their own', () => {
+    expect(check(site({ 'index.js': 95_000, 'trial-cards-AbCd1234.js': 900, 'trial-cards-AbCd1235.css': 400 }), '95500').status).toBe(0);
+    expect(check(site({ 'index.js': 95_000, 'trial-cards-AbCd1234.js': 3_000 }), '200000').stderr).toContain('Workshop cards of the trials over budget');
+  });
   it('counts the chosen island poster and its launcher thumbnails once', () => {
     const root = site({ 'index.js': 40_000 });
     writeFileSync(join(root, 'poster.webp'), randomBytes(30_000));

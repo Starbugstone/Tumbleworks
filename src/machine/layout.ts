@@ -213,10 +213,41 @@ export function conveyorTrack(shape: BeltShape = 'oval', capacity: number = MIN_
   return build(high);
 }
 
+interface Place { readonly x: number; readonly y: number; readonly z: number }
+/** The dish that gathers every pour, and half its width at the mouth. */
+export interface Dish {
+  readonly half: number;
+  readonly mouthY: number;
+  readonly rimY: number;
+  readonly mouth: { readonly back: number; readonly front: number };
+  readonly neckY: number;
+  readonly neck: { readonly halfX: number; readonly halfZ: number; readonly z: number };
+}
+
+/**
+ * Another toy round the same machine. Without one the machine stands as Funnel Sort draws it, and nothing it does or
+ * records changes. `feed` is where a released crate's marble is on this tick; with a `velocity` it drops from there.
+ */
+export interface MachineSite {
+  /** How marbles meet in the dish: the room a contact keeps between two of them, physics steps a tick, and how the solver looks for contacts. */
+  readonly contact: { readonly skin: number; readonly steps: number; readonly solver: Readonly<Record<string, number>> };
+  readonly dish: Dish;
+  readonly track: Track;
+  /** Slows a marble in the dish: it comes in rolling, and must not run up the other side and out. */
+  readonly drag: number;
+  /** No marble in the dish rises faster than this: the one picked at the neck shoulders its neighbours, and must not throw them. */
+  readonly rise: number;
+  /** The way from the neck onto the belt: steps from pick to landing, and where the belt slot is that far past the landing. */
+  readonly chute: { readonly steps: number; readonly end: number; at(along: number, lateral: number): Place };
+  /** The box standing at a dock, and the one with this many queued boxes ahead of it. */
+  dock(dock: number): Place;
+  queued(dock: number, ahead: number): Place & { readonly scale: number };
+  feed(marbleId: number): { readonly at: Place; readonly velocity?: Place } | null;
+}
+
 /** Four tapered faces shared by the hopper mesh and its solid collision panels. */
-export function funnelFaces(columns: number): { x: number; y: number; z: number }[][] {
-  const half = funnelHalfWidth(columns);
-  const { mouth, mouthY, neck, neckY } = FUNNEL;
+export const funnelFaces = (columns: number): { x: number; y: number; z: number }[][] => dishFaces({ ...FUNNEL, half: funnelHalfWidth(columns) });
+export function dishFaces({ half, mouth, mouthY, neck, neckY }: Dish): { x: number; y: number; z: number }[][] {
   const outside = [
     { x: -half, y: mouthY, z: mouth.back }, { x: half, y: mouthY, z: mouth.back },
     { x: half, y: mouthY, z: mouth.front }, { x: -half, y: mouthY, z: mouth.front },

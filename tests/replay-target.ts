@@ -6,6 +6,8 @@ import { Machine } from '../src/machine/machine';
 import { TUBE_BOARDS } from '../src/puzzles/levels';
 import { TubeRules } from '../src/puzzles/rules';
 import { BOARDS } from '../src/sim/boards';
+import { RELAY_BOARDS } from '../src/relay/boards';
+import { RelayMachine } from '../src/relay/machine';
 import { SWITCH_BOARDS } from '../src/switch/boards';
 import { SwitchMachine } from '../src/switch/machine';
 
@@ -19,6 +21,8 @@ export function gameFor(level: string): Replayable {
   if (tube) return new TubeRules(tube);
   const forks = SWITCH_BOARDS.find((board) => board.id === level);
   if (forks) return new SwitchMachine(forks);
+  const relay = RELAY_BOARDS.find((board) => board.id === level);
+  if (relay) return new RelayMachine(relay);
   throw new Error(`No level ${level}`);
 }
 

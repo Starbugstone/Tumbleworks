@@ -6,6 +6,7 @@ import { beltWarmth, boxLeap, boxZ, crateFall, crateToss, dockHop, docking, LEAP
 import { beltDeck, beltOutline, ring, slab } from './belt-deck';
 import { FigureEightTrack, RoundedCircuit } from '../engine/belt-path';
 import { BeltSurface } from './belt-surface';
+import { APRON, BOX_FILL_ORDER, BOX_SEAT_Y, boxApron, boxShell } from './box-mould';
 import * as THREE from 'three';
 import { bakeOcclusion, candy, moulded } from '../engine/candy';
 import { Shake } from '../engine/shake';
@@ -72,7 +73,6 @@ function rounded(width: number, height: number, depth: number, material: THREE.M
   return mesh;
 }
 
-const BOX_FILL_ORDER: readonly number[] = [0, 2, 1];
 const BOX_SHAKE_SECONDS = 0.24;
 /** A landing drives the box down on its spring: a little under a tenth of a unit, one overshoot, then rest. */
 const BOX_DIP_KICK = 5.6;
@@ -82,8 +82,6 @@ const BOX_DIP_DEPTH = 0.1;
 const BOX_ROCK_KICK = 3.6;
 /** Marbles already seated hop a moment after the blow reaches them. */
 const BOX_JOSTLE_SECONDS = 0.2;
-/** Where a seated marble's centre rests above its box's base, as the machine places it. */
-const BOX_SEAT_Y = BOX.floorThickness + MARBLE_RADIUS;
 /** Distance in one tick above which a marble is flying or falling, not riding the belt. */
 const TRAIL_STEP = 0.115;
 /** An accepted tap answers on its own frame: the rim lights for a moment and the tray swells, outward only, round its load. */
@@ -93,8 +91,6 @@ const CRATE_KICK_SECONDS = 0.18;
 const CRATE_LAND_KICK = 5;
 const HOPPER_KICK = 3.6;
 const WARM_RIM = new THREE.Color(0xd2452a);
-/** The label face of a docked box leans back to look straight up at the phone camera. */
-const APRON = { back: 0.34, top: 0.45, front: 0.98, foot: 0.05, lean: -0.85 } as const;
 /** `kickAge` counts from the accepted tap, `rest` is the row the crate last stood on, and `y` and `z` are how far it is drawn from where the machine has it: its load goes with it. */
 interface CrateVisual { readonly group: THREE.Group; readonly shell: THREE.Mesh; readonly paint: THREE.Material; kickAge: number; readonly settle: Spring; restY: number; restZ: number; loaded: boolean; y: number; z: number }
 /** `leapAge` counts game time from the moment a finished box leaves its dock until it is gone; -1 while it stands. */
@@ -404,24 +400,10 @@ export class MachineScene {
 
   /** All boxes have the same mould. Only their transform and paint vary between docks. */
   private buildBoxShells(count: number): THREE.InstancedMesh {
-    const face = new THREE.Shape();
-    roundRect(face, BOX.halfWidth - .025, BOX.halfDepth - .025, .18);
-    for (const slot of [-1, 0, 1]) {
-      const hole = new THREE.Path();
-      hole.absarc(slot * BOX.slotSpacing, 0, MARBLE_RADIUS * .89, 0, Math.PI * 2, true);
-      face.holes.push(hole);
-    }
-    const shell = new THREE.ExtrudeGeometry(face, { depth: BOX.height - .05, bevelEnabled: true,
-      bevelThickness: .025, bevelSize: .025, bevelSegments: 2, curveSegments: 8 });
-    shell.rotateX(-Math.PI / 2).translate(0, .025, 0);
     const material = shiny(0xffffff);
     material.vertexColors = true;
-    const shells = this.instanced(moulded(shell, .55, 1.12), material, count, true);
-    // A docked box grows a sloping face for its label: from the front wall alone the pattern was a sliver.
-    const profile = new THREE.Shape([[APRON.back, .03], [APRON.front, .03], [APRON.front, APRON.foot], [BOX.halfDepth + .03, APRON.top], [APRON.back, APRON.top]].map(([z, y]) => new THREE.Vector2(-z!, y)));
-    const width = BOX.halfWidth * 2 - .1;
-    const apron = new THREE.ExtrudeGeometry(profile, { depth: width, bevelEnabled: true, bevelThickness: .03, bevelSize: .02, bevelSegments: 2 });
-    this.aprons = this.instanced(moulded(apron.rotateY(Math.PI / 2).translate(-width / 2, 0, 0), .55, 1.12), material, count, true);
+    const shells = this.instanced(boxShell(), material, count, true);
+    this.aprons = this.instanced(boxApron(), material, count, true);
     return shells;
   }
 
