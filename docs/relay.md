@@ -109,12 +109,25 @@ change to the rules, the search or a puzzle, check every position: run it with `
 
 `tests/relay/clearance.test.ts` measures every drawn marble against the triangles of every drawn part, and boxes against
 one another and the cabinet. `tests/relay/surfaces.test.ts` looks for two visible faces in one plane. The suite takes a
-sample; after a change to a way, a part or a spring, run it all. It comes in at every tick with an undo, a tip, a move, a
-hint, a refused tap, a drag or a drop in the wrong place, and draws each tick at three moments:
+sample; after a change to a way, a part or a spring, run it all. It comes in at every tick with an undo, a tip, a tip taken back
+long after, a move, a hint, a refused tap, a drag or a drop in the wrong place, and draws each tick at three moments:
 
 ```sh
 for i in 1 2 3 4; do SWEEP=$i/4 OUT=output/current/sweep-$i.txt npx vitest run tests/relay/clearance.test.ts & done; wait
 ```
+
+Reviews found what lay between two sweeps, where one part hands a marble to the next. Each such place, and what comes in there:
+
+| Handover | Test |
+| --- | --- |
+| Tube to hand | `handover.test.ts`: Undo of a move or a tip, a hint, a tip, other moves and a resize under the finger, at every tick |
+| Hand to its way, and into the tube | `handover.test.ts`: let go at every tick, then dropped, cancelled, refused, undone, hinted, or another move at once; no marble meets another or jumps |
+| A crate the hand has just filled | `handover.test.ts`: tipped at every tick after the drop |
+| Changing places at once | `clearance.test.ts` with `RUSH=<seed>/<games>`: Undo, move, tip, hint and drag in the middle of it |
+| Gate, gutter, dish, neck, belt, box, leap | The sweep, each crossed with everything above; `undo.test.ts` for the picture after Undo |
+| Restart, anywhere | `undo.test.ts`: a restarted board looks like a new one |
+
+Reduced motion is a case of each. ×3 and ×5 show fewer of the same pictures, for every tick is measured.
 
 `OUT=<file>` writes the smallest gap of each kind. One contact is meant: a marble rolls on the belt, and its facets dip into the
 drawn plates by up to 0.01. Everything else keeps clear, marbles in the dish and in their boxes included. What keeps it so:
