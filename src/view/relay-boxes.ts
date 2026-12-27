@@ -31,6 +31,13 @@ const OUTWARD = 0.4, OUT_IN = 0.25;
 const MAKE_WAY = 0.1;
 const ease = (t: number): number => { const u = Math.max(0, Math.min(1, t)); return u * u * (3 - 2 * u); };
 
+/** The place in the queue of the one behind a box that is this far on its way to the dock: a step nearer for every tick since that box was clear. */
+const following = (along: number): number => {
+  let rank = 1;
+  for (let ticks = 1; ease(ticks * FIXED_SECONDS / BOX.moveSeconds) < along + 1e-6 && rank > 0; ticks++) if (ease(ticks * FIXED_SECONDS / BOX.moveSeconds) >= CLEAR) rank -= 1 / STEP_UP;
+  return Math.max(0, rank);
+};
+
 interface Box { readonly dock: number; readonly index: number; readonly color: Color; readonly group: THREE.Group; readonly badge: THREE.Mesh; readonly press: Spring;
   /** From the queue, 0, to its dock, 1; and its place in the queue. Each with the tick before. */
   along: number; alongBefore: number; rank: number; rankBefore: number; leap: number; gain: number; shaken: number; shown: boolean }
@@ -87,7 +94,7 @@ export class RelayBoxes {
       // Nobody steps up before the box in front is well on its way to the dock.
       const held = coming && coming.along < CLEAR;
       box.rankBefore = box.rank;
-      if (jump) box.rankBefore = box.rank = ahead + (coming === box ? 0 : held ? 1 : coming && !this.still ? (1 - coming.along) / (1 - CLEAR) : 0);
+      if (jump) box.rankBefore = box.rank = ahead + (coming === box ? 0 : held ? 1 : coming && !this.still ? following(coming.along) : 0);
       else if (!held) box.rank = this.still ? ahead : Math.max(ahead, box.rank - 1 / STEP_UP);
       if (!jump && state.departure !== null && box.leap < 0 && !this.still) box.leap = 0;
       else if (!jump && box.leap >= 0) box.leap += FIXED_SECONDS;

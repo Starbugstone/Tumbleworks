@@ -18,8 +18,8 @@ export interface Run {
   readonly span: number;
   readonly start: number;
   readonly ticks: number;
-  /** A crate that made way for the marbles that came after it: out of sight from this tick on, until it is below the gate. */
-  readonly hidden?: number;
+  /** A crate that had to wait for its turn at the neck: out of sight until it is below the gate. */
+  readonly hidden?: true;
 }
 
 /** Two marbles on their way keep this far apart, centre to centre; in one file they stand `STEP` apart. */
@@ -49,14 +49,14 @@ export function acrossRun(from: number, to: number, ids: readonly number[], from
   const head = fromSlot * STEP, span = acrossWay(from, to).length - head - toSlot * STEP;
   return { kind: 'across', from, to, ids, head, span, start, ticks: Math.round(12 + span * 1.35) };
 }
-export function downRun(tube: number, ids: readonly number[], start: number, hidden?: number): Run {
+export function downRun(tube: number, ids: readonly number[], start: number, hidden = false): Run {
   const head = TOP_SLOT * STEP, span = downWay(tube).length - head;
   const last = span + (ids.length - 1) * STEP;
-  return { kind: 'down', from: tube, to: tube, ids, head, span, start, ticks: Math.ceil(last / ROLL.speed + ROLL.over / 2), ...(hidden === undefined ? {} : { hidden }) };
+  return { kind: 'down', from: tube, to: tube, ids, head, span, start, ticks: Math.ceil(last / ROLL.speed + ROLL.over / 2), ...(hidden ? { hidden } : {}) };
 }
-/** How large the marble at this place in the file is seen: one that made way comes out of nothing in the gutter, over this much of its way. */
+/** How large the marble at this place in the file is seen: one that waited out of sight comes out of nothing in the gutter, over this much of its way. */
 const COMES_OUT = 0.5;
-export const seenAt = (run: Run, place: number, time: number): number => (run.hidden === undefined ? 1 : Math.max(0, Math.min(1, (run.head - place * STEP + gone(run, time) - PAST_GATE) / COMES_OUT)));
+export const seenAt = (run: Run, place: number, time: number): number => (!run.hidden ? 1 : Math.max(0, Math.min(1, (run.head - place * STEP + gone(run, time) - PAST_GATE) / COMES_OUT)));
 /** The whole file has come out of its tube, and is on its way over the rack. */
 export const outOfTube = (run: Run, time: number): boolean => run.kind === 'across' && run.head - (run.ids.length - 1) * STEP + gone(run, time) > OUT_OF_MOUTH;
 
@@ -85,11 +85,10 @@ export function gateShut(run: Run): number {
   while (gone(run, tick) - (run.ids.length - 1) * STEP + run.head < PAST_GATE) tick++;
   return tick + GATE.shuts;
 }
-/** How far a gate has sunk at this time: 0 shut, 1 out of the way. */
-export function gateOpen(run: Run, time: number): number {
-  const shut = gateShut(run);
-  return Math.max(0, Math.min(1, (time - run.start) / GATE.opens + 1, (shut - time) / GATE.shuts));
-}
+/** A crate that waits for its turn goes down the hole its open gate leaves, in this many ticks: this much of it is left. */
+export const SINKS = 8;
+export const sinking = (age: number): number => 1 - Math.max(0, Math.min(1, age / SINKS)) ** 2;
+
 /** The first tick at which the leader is within this distance of the end of its way. */
 export function nears(run: Run, distance: number): number {
   let tick = run.start;

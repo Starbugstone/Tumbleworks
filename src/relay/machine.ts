@@ -6,7 +6,7 @@ import type { Color } from '../sim/types';
 import type { RelayDef } from './boards';
 import { CHUTE_RUN, DISH, dockPlace, FIRST, LIFT, queuePlace, rackPoint, STEP, TRACK, tubeX, type Point } from './layout';
 import { CAPACITY, closed, copyRules, machineBoard, moveRack, openCrate, rackBoard, relayActions, relayColors, solveRelay, startRack, type RelayAction } from './rules';
-import { acrossRun, arrives, clearStart, downRun, GATE, gateOpen, gateShut, leads, nears, outOfTube, runEnds, runPoint, seenAt, type Run } from './runs';
+import { acrossRun, arrives, clearStart, downRun, GATE, gateShut, leads, nears, outOfTube, runEnds, runPoint, seenAt, sinking, SINKS, type Run } from './runs';
 
 export { initPhysics };
 export type RelayEvent = MachineEvent
@@ -16,6 +16,8 @@ export type Tip = 'tipped' | 'open' | 'finished';
 
 /** How much of its way a lid makes in a tick. */
 const LID = { shuts: 1 / 9, opens: 1 / 6 } as const;
+/** The same for a gate: open before a file starts, shut again behind its last marble. */
+const GATES = { opens: 1 / GATE.opens, shuts: 1 / GATE.shuts } as const;
 /** An arriving marble needs the lid out of its way from here on, and the gate shut from here. */
 const IN_THE_MOUTH = 5.3, AT_THE_GATE = 0.4;
 /** The neck lets one marble through in this many ticks, and a file may be early by the second. */
@@ -38,8 +40,8 @@ export const PATIENCE = 120;
 export const BLINK = { gone: 5, back: 6 } as const;
 interface Seat { readonly tube: number; readonly slot: number }
 /**
- * Tipped, and waiting for its turn at the neck. It stands in its tube until marbles are ordered into that tube: the tube is
- * theirs from then on, so the crate makes way, and is seen again below the gate when its turn comes.
+ * Tipped, but not yet on its way to the dish. The rack has nothing of it any more, so it may not stand in its tube as if it
+ * were still there: unless it can go at once it sinks out of sight, and is seen again below the gate when its turn comes.
  */
 interface Crate { readonly tube: number; readonly color: Color; aside: { readonly ids: readonly number[]; readonly start: number } | null }
 
@@ -64,6 +66,8 @@ interface Upper {
   blink: { readonly ids: readonly number[]; readonly from: readonly Seat[]; readonly tubes: readonly number[]; readonly start: number } | null;
   /** 0 up in the head of the rack, 1 plugging the mouth. */
   lids: number[];
+  /** 0 shut, 1 out of the way. */
+  gates: number[];
   clock: number;
   jammedFor: number;
 }
@@ -71,7 +75,7 @@ interface Upper {
 const seatPoint = (tube: number, slot: number): Point => rackPoint(tubeX(tube), FIRST + slot * STEP, 0);
 /** What files do to the tubes, in the order they were planned. */
 function carry(at: number[][], runs: readonly Run[]): void {
-  for (const { kind, from, to, ids, hidden } of runs) if (hidden === undefined) { const left = at[from]!.splice(-ids.length); if (kind === 'across') at[to]!.push(...left.reverse()); }
+  for (const { kind, from, to, ids, hidden } of runs) if (!hidden) { const left = at[from]!.splice(-ids.length); if (kind === 'across') at[to]!.push(...left.reverse()); }
 }
 type Before = { readonly type: 'move'; readonly rack: TubeState } | { readonly type: 'tip'; readonly upper: Upper };
 
@@ -94,7 +98,7 @@ export class RelayMachine implements Replayable {
     this.colors = relayColors(def);
     const next = this.colors.map(() => 0);
     const ids = def.tubes.map((tube) => tube.map((color) => { const column = this.colors.indexOf(color); return column * 6 + next[column]!++; }));
-    this.upper = { rack: startRack(def), ids, at: structuredClone(ids), runs: [], crates: [], behind: false, hurry: false, blink: null, lids: def.tubes.map(() => 0), clock: 0, jammedFor: 0 };
+    this.upper = { rack: startRack(def), ids, at: structuredClone(ids), runs: [], crates: [], behind: false, hurry: false, blink: null, lids: def.tubes.map(() => 0), gates: def.tubes.map(() => 0), clock: 0, jammedFor: 0 };
     this.machine = new Machine(machineBoard(def), undefined, { dish: DISH, track: TRACK, contact: CONTACT, drag: 3.5, rise: 1, chute: CHUTE_RUN, dock: dockPlace, queued: queuePlace, feed: (id) => this.feed(id) });
   }
 
@@ -107,8 +111,19 @@ export class RelayMachine implements Replayable {
   held(tube: number): readonly number[] { return this.upper.ids[tube]!; }
   closed(tube: number): boolean { return closed(this.upper.rack, tube); }
   lid(tube: number): number { return this.upper.lids[tube]!; }
-  gate(tube: number, time = this.clock): number {
-    return Math.max(0, ...this.upper.runs.map((run) => (run.kind === 'down' && run.from === tube && run.hidden === undefined ? gateOpen(run, time) : 0)));
+  gate(tube: number): number { return this.upper.gates[tube]!; }
+  /** The gate of a tube that was tipped stands open until its crate has gone, unless other marbles have been ordered in. */
+  pouring(tube: number): boolean {
+    const { crates, runs, rack } = this.upper;
+    return !rack.tubes[tube]!.length && (crates.some((crate) => crate.tube === tube) || runs.some((run) => run.kind === 'down' && run.from === tube && !this.past(run)));
+  }
+  /** The last marble of a crate has left its gate behind. */
+  private past(run: Run): boolean { return gateShut(run) - GATE.shuts < this.clock; }
+  private gateGoal(tube: number): number {
+    const { runs, at } = this.upper;
+    if (runs.some((run) => run.kind === 'down' && !run.hidden && run.from === tube && !this.past(run))) return 1;
+    // Marbles that were ordered in and taken back again may still be there.
+    return this.pouring(tube) && (this.tipped(tube) !== null || !at[tube]!.length && !runs.some((run) => run.kind === 'across' && run.to === tube)) ? 1 : 0;
   }
   get status(): 'playing' | 'won' | 'jammed' {
     if (this.machine.rules.status !== 'playing') return this.machine.rules.status;
@@ -119,8 +134,8 @@ export class RelayMachine implements Replayable {
   get canUndo(): boolean { return this.before.length > 0 && this.status !== 'won'; }
   /** Something is on its way to a place it has been given. Once the belt has jammed, what still waits for the neck waits for good. */
   get moving(): boolean {
-    const { runs, blink, crates, behind, hurry, lids } = this.upper, jammed = this.machine.rules.status === 'jammed';
-    return runs.length > 0 || blink !== null || (jammed ? this.machine.landing || hurry || behind && !this.queued : crates.length > 0 || behind || this.machine.transferring) || lids.some((lid, tube) => lid !== this.lidGoal(tube));
+    const { runs, blink, crates, behind, hurry, lids, gates } = this.upper, jammed = this.machine.rules.status === 'jammed';
+    return runs.length > 0 || blink !== null || (jammed ? this.machine.landing || hurry || behind && !this.queued : crates.length > 0 || behind || this.machine.transferring) || lids.some((lid, tube) => lid !== this.lidGoal(tube)) || gates.some((gate, tube) => gate !== this.gateGoal(tube));
   }
   /** The belt has something to carry, or is about to. */
   get carrying(): boolean {
@@ -139,7 +154,7 @@ export class RelayMachine implements Replayable {
   /** Marbles are on their way into or out of this tube, or about to be. */
   busy(tube: number): boolean {
     const { runs } = this.upper;
-    return this.unsettled(tube) || runs.some(({ from, to, hidden }) => hidden === undefined && (from === tube || to === tube));
+    return this.unsettled(tube) || runs.some(({ from, to, hidden }) => !hidden && (from === tube || to === tube));
   }
   /** What the rack has here is not all in place yet, or something else is. */
   private unsettled(tube: number): boolean {
@@ -149,7 +164,7 @@ export class RelayMachine implements Replayable {
   /** The marbles in this tube are at rest, and those that left it before are out of their way: the hand can lift the top ones out. */
   clear(tube: number): boolean {
     const { runs, lids, clock } = this.upper;
-    return !lids[tube] && !this.unsettled(tube) && runs.every((run) => run.hidden !== undefined || run.to !== tube && (run.from !== tube || outOfTube(run, clock)) || run.kind === 'down' && gateShut(run) <= clock);
+    return !lids[tube] && !this.unsettled(tube) && runs.every((run) => run.hidden || run.to !== tube && (run.from !== tube || outOfTube(run, clock)) || run.kind === 'down' && gateShut(run) <= clock);
   }
   private lidGoal(tube: number): number { return this.closed(tube) && !this.busy(tube) ? 1 : 0; }
   /** The first crate waits for nothing but its turn at the neck. */
@@ -157,7 +172,7 @@ export class RelayMachine implements Replayable {
   /** All six marbles of this crate are together. */
   private whole({ tube, aside }: Crate, at: readonly (readonly number[])[]): boolean { return aside !== null || this.fits(at, tube) === CAPACITY; }
   private colorOf(id: number): Color { return this.colors[Math.floor(id / CAPACITY)]!; }
-  /** The colour of the crate that was tipped here and still stands in its tube, waiting for its turn at the neck. */
+  /** The colour of the crate that was tipped here and whose marbles are still in the tube, or on their way into it. */
   tipped(tube: number): Color | null { return this.upper.crates.find((crate) => crate.tube === tube && !crate.aside)?.color ?? null; }
   /** The colour of the lid over this tube: its crate's, or while it goes up again that of the crate that was tipped last. */
   lidColor(tube: number): Color | null {
@@ -169,11 +184,11 @@ export class RelayMachine implements Replayable {
   /** An accepted move or tip whose marbles have not set off. */
   waits(id: number): boolean { const { at, ids, crates } = this.upper; return crates.some(({ color }) => color === this.colorOf(id)) || at.findIndex((tube) => tube.includes(id)) !== ids.findIndex((tube) => tube.includes(id)); }
   private asideWith(id: number): NonNullable<Crate['aside']> | null { return this.upper.crates.find(({ aside }) => aside?.ids.includes(id))?.aside ?? null; }
-  /** Marbles changing places, or making way, are seen this large, 0 to 1. */
+  /** Marbles changing places, or waiting for their turn at the neck, are seen this large, 0 to 1. */
   size(id: number, time: number): number {
-    const { blink, runs } = this.upper, aside = this.asideWith(id), out = runs.find(({ hidden, ids }) => hidden !== undefined && ids.includes(id));
-    if (aside) return Math.max(0, Math.min(1, 1 - (time - aside.start) / BLINK.gone));
-    if (out) return time < out.hidden! ? Math.max(0, Math.min(1, (out.hidden! - time) / BLINK.gone)) : seenAt(out, out.ids.indexOf(id), time);
+    const { blink, runs } = this.upper, aside = this.asideWith(id), out = runs.find(({ hidden, ids }) => hidden && ids.includes(id));
+    if (aside) return sinking(time - aside.start);
+    if (out) return seenAt(out, out.ids.indexOf(id), time);
     if (!blink?.ids.includes(id)) return 1;
     const age = time - blink.start;
     return Math.max(0, Math.min(1, age < BLINK.gone ? 1 - age / BLINK.gone : (age - BLINK.gone) / BLINK.back));
@@ -190,7 +205,8 @@ export class RelayMachine implements Replayable {
     const run = this.runOf(id, time);
     if (run) return runPoint(run, run.ids.indexOf(id), time, into);
     const aside = this.asideWith(id);
-    if (aside) return Object.assign(into, seatPoint(this.upper.crates.find((crate) => crate.aside === aside)!.tube, aside.ids.indexOf(id)));
+    // All of it shrinks toward its gate, room between its marbles included: they meet neither one another nor the tube.
+    if (aside) return Object.assign(into, rackPoint(tubeX(this.upper.crates.find((crate) => crate.aside === aside)!.tube), (FIRST + aside.ids.indexOf(id) * STEP) * sinking(time - aside.start), 0));
     const { blink, at } = this.upper, place = blink && time < blink.start + BLINK.gone ? blink.ids.indexOf(id) : -1;
     if (place >= 0) { const { tube, slot } = blink!.from[place]!; return Object.assign(into, seatPoint(tube, slot)); }
     const tube = at.findIndex((ids) => ids.includes(id));
@@ -226,7 +242,7 @@ export class RelayMachine implements Replayable {
     return [...ids].flatMap((id) => {
       const mine = this.upper.runs.filter((run) => run.ids.includes(id)), roll = mine.find((run) => run.kind === 'down');
       const drops = roll ? arrives(roll, roll.ids.indexOf(id)) : Infinity;
-      const until = Math.max(...mine.map(runEnds)), plain = { until, at: (time: number, into: Point) => (time > drops || roll?.hidden !== undefined && !this.size(id, time) ? null : this.above(id, time, into)) };
+      const until = Math.max(...mine.map(runEnds)), plain = { until, at: (time: number, into: Point) => (time > drops || roll?.hidden && !this.size(id, time) ? null : this.above(id, time, into)) };
       const lifted = (time: number, into: Point): Point | null => { const run = this.runOf(id, time); return run?.kind === 'across' ? runPoint(run, run.ids.indexOf(id), time, into, LIFT) : null; };
       return mine.some((run) => leads(run).length > 1) ? [plain, { until, at: lifted }] : [plain];
     });
@@ -285,20 +301,18 @@ export class RelayMachine implements Replayable {
     }
   }
   private get late(): boolean { return this.upper.runs.some((run) => run.kind === 'across' && run.start >= this.clock && runEnds(run) > this.clock + PATIENCE); }
-  /** A tube belongs to the marbles the rack has there. A crate still standing in it leaves its place to them. */
-  private makeWay(): void {
-    const { upper, clock } = this;
-    for (const [index, crate] of upper.crates.entries()) {
-      const { tube, aside } = crate, next = upper.rack.tubes[tube]!.length > 0 || upper.crates.some((other, later) => later > index && other.tube === tube);
-      if (!aside && next && upper.crates.findIndex((other) => other.tube === tube && !other.aside) === index && this.whole(crate, upper.at) && this.landed(upper.at[tube]!) <= clock) crate.aside = { ids: upper.at[tube]!.splice(0), start: clock };
-    }
+  /** Crates that are together in their tube and cannot go at once are poured out of sight. True when there was one. */
+  private sink(): boolean {
+    const { upper, clock } = this, ready = upper.crates.filter((crate, index) => !crate.aside && upper.crates.findIndex((other) => other.tube === crate.tube && !other.aside) === index && this.whole(crate, upper.at) && this.landed(upper.at[crate.tube]!) <= clock);
+    for (const crate of ready) crate.aside = { ids: upper.at[crate.tube]!.splice(0), start: clock };
+    return ready.length > 0;
   }
   private dispatch(): void {
     const { upper } = this;
     if (!upper.crates.length && !upper.behind) return;
     if (upper.blink) { this.name(this.planned()); return; }
-    this.makeWay();
     let at = this.plan();
+    if (this.sink()) at = this.plan();
     if (this.late) { this.drop(false); at = this.plan(); }
     if (this.late) { this.drop(true); upper.hurry = true; at = this.plan(); }
     this.change(at);
@@ -338,22 +352,22 @@ export class RelayMachine implements Replayable {
     const loose = at.flatMap((ids, tube) => ids.slice(fits[tube]).map((id, index) => ({ id, tube, slot: fits[tube]! + index }))), next = at.map((ids, tube) => ids.slice(0, fits[tube]));
     next.forEach((ids, tube) => { for (const color of this.wanted(tube).slice(ids.length)) { const index = loose.findIndex(({ id }) => this.colorOf(id) === color); ids.push(loose[index]!.id); loose.splice(index, 1); } });
     // Whoever has no place yet, because a crate still stands there, waits on top of the others.
-    for (const { id, tube } of loose) (next[tube]!.length < CAPACITY ? next[tube]! : next.find((ids) => ids.length < CAPACITY)!).push(id);
+    for (const { id, tube } of loose) (next[tube]!.length < CAPACITY ? next[tube]! : next.find((ids, other) => ids.length < CAPACITY && !upper.gates[other]) ?? next.find((ids) => ids.length < CAPACITY)!).push(id);
     const moved = at.flatMap((ids, tube) => ids.flatMap((id, slot) => (next[tube]![slot] === id ? [] : [{ id, tube, slot }]))), tubes = at.flatMap((ids, tube) => (ids.join() === next[tube]!.join() ? [] : [tube]));
-    if (tubes.some((tube) => upper.lids[tube]! > 0 || upper.runs.some((run) => run.from === tube && run.hidden === undefined && gateShut(run) > clock) || upper.crates.some((crate) => crate.tube === tube && crate.aside && crate.aside.start + BLINK.gone > clock))) return;
+    if (tubes.some((tube) => upper.lids[tube]! > 0 || upper.runs.some((run) => run.from === tube && !run.hidden && gateShut(run) > clock) || upper.crates.some((crate) => crate.tube === tube && crate.aside && crate.aside.start + SINKS > clock))) return;
     upper.hurry = false;
     upper.blink = { ids: moved.map(({ id }) => id), from: moved, tubes, start: clock };
     upper.at = next;
     at.forEach((ids, tube) => { (ids as number[]).splice(0, Infinity, ...next[tube]!); });
   }
   private send(from: number, to: number, ids: readonly number[], fromSlot: number, toSlot: number): Run {
-    const { runs, lids, crates } = this.upper, lifted = (tube: number): number => this.clock + Math.ceil(lids[tube]! / LID.opens);
+    const { runs, lids, gates, crates } = this.upper, lifted = (tube: number): number => this.clock + Math.ceil(lids[tube]! / LID.opens);
     const make = (start: number): Run => acrossRun(from, to, ids, fromSlot, toSlot, start), probe = make(0);
     // Files that share a tube set off in the order they were planned.
-    const before = runs.filter((run) => run.hidden === undefined && [run.from, run.to].some((tube) => tube === from || tube === to)), leaving = before.filter((run) => run.kind === 'down' && run.from === to);
-    // A crate that made way is out of sight by the time they come.
-    const vanished = [...crates.flatMap(({ tube, aside }) => (tube === to && aside ? [aside.start + BLINK.gone] : [])), ...runs.flatMap((run) => (run.from === to && run.hidden !== undefined ? [run.hidden] : []))];
-    const soonest = Math.max(this.landed(ids), ...vanished.map((tick) => tick - nears(probe, IN_THE_MOUTH)), lifted(from), lifted(to) - nears(probe, IN_THE_MOUTH), ...before.map(({ start }) => start), ...leaving.map((run) => gateShut(run) - nears(probe, AT_THE_GATE)));
+    const before = runs.filter((run) => !run.hidden && [run.from, run.to].some((tube) => tube === from || tube === to)), leaving = before.filter((run) => run.kind === 'down' && run.from === to);
+    // The crate that was here is out of sight, and its gate shut, by the time they come.
+    const vanished = crates.flatMap(({ tube, aside }) => (tube === to && aside ? [aside.start + SINKS] : []));
+    const soonest = Math.max(this.landed(ids), ...vanished.map((tick) => tick - nears(probe, IN_THE_MOUTH)), this.clock + Math.ceil(gates[to]! / GATES.shuts - 1e-6) - nears(probe, AT_THE_GATE), lifted(from), lifted(to) - nears(probe, IN_THE_MOUTH), ...before.map(({ start }) => start), ...leaving.map((run) => gateShut(run) - nears(probe, AT_THE_GATE)));
     return clearStart(make, soonest, this.traffic(ids));
   }
   /**
@@ -361,11 +375,13 @@ export class RelayMachine implements Replayable {
    * slowly. A crate leaves once the ones before it are sure to be through by the time it gets there.
    */
   private pour({ tube, aside }: Crate, stack: readonly number[]): Run | null {
-    const { rules } = this.machine, { pending } = rules.state, ids = [...aside?.ids ?? stack], hidden = aside ? aside.start + BLINK.gone : undefined, earlier = Math.min(...ids.map((id) => pending.indexOf(id)));
-    if (earlier > rules.free || earlier > 6) return null;
-    const make = (start: number): Run => downRun(tube, ids, start, hidden), soonest = Math.max(this.landed(ids), hidden ?? 0) + GATE.opens;
+    const { rules } = this.machine, { pending } = rules.state, ids = [...aside?.ids ?? stack], earlier = Math.min(...ids.map((id) => pending.indexOf(id)));
+    if (earlier > rules.free || earlier > 6 || aside && this.clock <= aside.start + SINKS) return null;
+    const make = (start: number): Run => downRun(tube, ids, start, aside !== null), soonest = this.landed(ids) + GATE.opens;
     if (earlier && this.clock + earlier * TURN + SPARE > arrives(make(soonest), 0)) return null;
-    return clearStart(make, soonest, this.traffic(ids));
+    const run = clearStart(make, soonest, this.traffic(ids));
+    // It does not stand about in its tube.
+    return aside || run.start === soonest ? run : null;
   }
 
   move(from: number, to: number): TubeMoveResult {
@@ -448,6 +464,7 @@ export class RelayMachine implements Replayable {
         if (upper.lids[tube] === 1) events.push({ type: 'shut', tube, color: upper.rack.tubes[tube]![0]! });
       }
     });
+    upper.gates = upper.gates.map((gate, tube) => (this.gateGoal(tube) ? Math.min(1, gate + GATES.opens) : gate > GATES.shuts + 1e-6 ? gate - GATES.shuts : 0));
     return events;
   }
 

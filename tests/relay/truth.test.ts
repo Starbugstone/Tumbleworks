@@ -37,17 +37,37 @@ const colored = ({ game }: Opened, id: number): Color => game.machine.marbleColo
 function inside({ view }: Opened, tube: number): number[] {
   return view.crowd.drawn.filter((_, i) => { view.crowd.mesh.getMatrixAt(i, matrix); at.setFromMatrixPosition(matrix).applyMatrix4(inverse); return matrix.getMaxScaleOnAxis() > 0.99 && Math.abs(at.x - tubeX(tube)) < 0.05 && Math.abs(at.z) < 0.05 && at.y > FIRST - 0.1 && at.y < 4; });
 }
+/** A gate's own middle is over its tube when it is shut, and well behind it when it is open. */
+const gateOpen = ({ view }: Opened, tube: number): boolean => { view.gates.getMatrixAt(tube, matrix); return at.setFromMatrixPosition(matrix).applyMatrix4(inverse).z < -0.01; };
+/** Ticks in which six marbles of a colour may stand still in a tube that is empty by the rules: its gate opens. */
+const LEAVES = 4;
+interface Stands { tick: number; key: string; since: number }
+const standing = new WeakMap<object, Stands[]>();
 /** Reads the picture as a player would, and says what is not as the rules have it. */
 function lies(opened: Opened, finger: number | null, reduced: boolean): string[] {
-  const { game, view } = opened, told: string[] = [];
+  const { game, view } = opened, told: string[] = [], stands = standing.get(game) ?? TUBES.map((): Stands => ({ tick: -1, key: '', since: game.clock }));
+  standing.set(game, stands);
   for (const tube of TUBES) {
     const held = game.rack.tubes[tube]!, { lid, beside } = patterns(opened, tube), shown = beside.filter(Boolean) as Color[];
     if (game.closed(tube)) {
-      if ((lid ? lid !== held[0] : false) || shown.some((each) => each !== held[0]) || !lid && shown.length < CAPACITY) told.push(`crate ${tube} of ${held[0]} shows ${lid} and ${beside}`);
+      // The lid comes down out of the head: until it is all the way down the six beside the marbles stay.
+      if ((lid ? lid !== held[0] : false) || shown.some((each) => each !== held[0]) || !(reduced || game.lid(tube) === 1 && lid) && shown.length < CAPACITY) told.push(`crate ${tube} of ${held[0]} shows ${lid} and ${beside}`);
       if (reduced && inside(opened, tube).some((id) => colored(opened, id) !== held[0])) told.push(`crate ${tube} of ${held[0]} holds ${inside(opened, tube).map((id) => colored(opened, id))}`);
     } else if (held.length) {
       if (lid || beside.some((each, slot) => each !== (held[slot] ?? null))) told.push(`tube ${tube} of ${held} shows ${lid} and ${beside}`);
-    } else if (new Set([...shown, ...(lid ? [lid] : [])]).size > 1) told.push(`empty tube ${tube} shows ${lid} and ${beside}`);
+    } else {
+      if (lid || shown.length) told.push(`empty tube ${tube} shows ${lid} and ${beside}`);
+      if (reduced && inside(opened, tube).length) told.push(`empty tube ${tube} holds ${inside(opened, tube)}`);
+      if (game.pouring(tube) && game.gate(tube) === 1 && !gateOpen(opened, tube) || reduced && game.pouring(tube) !== gateOpen(opened, tube)) told.push(`the gate of tube ${tube} is shut on a crate that was tipped`);
+    }
+    // Six marbles of one colour at rest in a tube are a crate, and nothing else may look like one.
+    const stand = stands[tube]!;
+    if (stand.tick === game.clock) continue;
+    const six = inside(opened, tube), key = held.length || six.length < CAPACITY || new Set(six.map((id) => colored(opened, id))).size > 1 ? '' : six.map((id) => { view.crowd.mesh.getMatrixAt(view.crowd.drawn.indexOf(id), matrix); return matrix.elements[13]!.toFixed(4); }).join();
+    // Undo turns the clock back.
+    if (!key || key !== stand.key || game.clock < stand.tick) stand.since = game.clock;
+    Object.assign(stand, { tick: game.clock, key });
+    if (game.clock - stand.since > LEAVES) told.push(`empty tube ${tube} has stood full for ${game.clock - stand.since} ticks`);
   }
   const hand = view.marbles.inside.map((id) => colored(opened, id));
   if (hand.length) {
@@ -127,6 +147,20 @@ describe.each([false, true])('with reduced motion %s', (reduced) => {
     // The one that was there has made way, so its marbles are never taken for those of the new one.
     expect(mixed).toBe(0);
     expect(game.lid(4)).toBe(1);
+    for (const part of PARTS) if (part !== 'belt' && part !== 'crates' && part !== 'cabinet') expect(room[part].gap, `${part} ${room[part].where}`).toBeGreaterThanOrEqual(0);
+    runtime.dispose();
+  });
+
+  it.each([['relay-1', '04 20 12 15 21 25 12 15 10 21 35 31', 40, '!5 !1'], ['relay-2', '14 15 35 !5 05 41 04 20 25 24 02 32 30 35 13 40 43 !3 !2 45', 20, '!5 !0'], ['relay-3', '04 10 14 15 41 !1 01 04 03 05 21 24 23 24 32 31 43 41 34 23 52 35', 25, '!5 !1 !2 !4']] as const)('%s: a crate that waits for the neck has left its tube: no pattern, an open gate, no marbles at rest', (id, line, pace, tips) => {
+    const opened = openRelay(id, reduced), { runtime, view, game } = opened, room = rooms();
+    let waited = 0;
+    const run = (ticks: number): void => { for (let tick = 0; tick < ticks; tick++) { runtime.step(); if (TUBES.some((tube) => game.pouring(tube) && !inside(opened, tube).length)) waited++; look(); } };
+    const look = (): void => { for (const alpha of ALPHAS) { runtime.render(alpha, 0); expect(lies(opened, null, reduced), `tick ${game.steps} a${alpha}`).toEqual([]); if (newPicture(view)) measure(view, room, () => `tick ${game.steps} a${alpha}`); } };
+    for (const order of read(line)) { give(opened, order); look(); run(pace); }
+    run(20);
+    for (const order of read(tips)) { give(opened, order); look(); run(18); }
+    run(300);
+    expect(waited, 'one of them did have to wait').toBeGreaterThan(20);
     for (const part of PARTS) if (part !== 'belt' && part !== 'crates' && part !== 'cabinet') expect(room[part].gap, `${part} ${room[part].where}`).toBeGreaterThanOrEqual(0);
     runtime.dispose();
   });

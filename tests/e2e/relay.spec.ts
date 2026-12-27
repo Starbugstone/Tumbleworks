@@ -67,7 +67,8 @@ function watched(page: Page): () => void {
   return () => { const { host } = new URL(page.url()); expect(asked.filter((url) => !/^(data|blob):/.test(url) && new URL(url).host !== host), 'nothing is asked of another site').toEqual([]); };
 }
 
-test('opens from its address with an empty save, teaches with a hand, and leads on to the second', async ({ page }) => {
+/** One journey, from an empty save: about 25 seconds on GitHub. */
+test('opens from its address with an empty save, teaches with a hand, and leads through all three to the Workshop, where each can be played again', async ({ page }) => {
   const home = watched(page);
   await open(page, 'relay-1', true);
   const hand = page.locator('#guide-pointer'), over = async (tube: number) => {
@@ -92,14 +93,6 @@ test('opens from its address with an empty save, teaches with a hand, and leads 
   await page.locator('#win-next').tap();
   await ready(page, 'relay-2');
   expect((await progress(page)).completed).toEqual(['relay-1']);
-  home();
-});
-
-test('the second leads on to the third, and the third to the Workshop, where each can be played again', async ({ page }) => {
-  const home = watched(page);
-  // The first one won, as the test before this leaves it.
-  await page.addInitScript((key) => { if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ completed: ['relay-1'] })); }, PROGRESS);
-  await open(page, 'relay-2');
   await win(page, 'relay-2');
   await page.locator('#win-next').tap();
   await ready(page, 'relay-3');
@@ -197,6 +190,39 @@ test('dragging a group, dropping it nowhere, and a refused tube', async ({ page 
   await drag(1, await place(page, 4), false, 6);
   await drag(1, await place(page, 5));
   expect((await state(page)).rack.map((tube) => tube.length)).toEqual([6, 2, 6, 6, 5, 5]);
+});
+
+test('a hint asked for while a group is in the hand goes with the drop, with a tap, with Undo and with Restart', async ({ page }) => {
+  await open(page, 'relay-1');
+  // Drawing can outlast the hint's own six seconds, which would hide the ring whatever the drop did.
+  await page.evaluate(() => { window.setTimeout = (() => 0) as unknown as typeof window.setTimeout; });
+  const ring = page.locator('#focus-ring'), message = page.locator('#message'), client = await page.context().newCDPSession(page);
+  const finger = (type: 'touchStart' | 'touchMove' | 'touchEnd', at?: { x: number; y: number }) => client.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [at] : [] });
+  const ask = async () => { await page.keyboard.press('h'); await expect(ring).toBeVisible(); }, gone = async () => { await advance(page, 1, true); await expect(ring).toBeHidden(); await expect(message).toBeHidden(); };
+  for (const order of read('04 20 12 15 21 25 12 15 35 !5 25 21 35 !5 31')) await give(page, order, 40);
+  await advance(page, 450);
+  const start = await place(page, 0), end = await place(page, 1);
+  await finger('touchStart', start);
+  for (let i = 1; i <= 4; i++) await finger('touchMove', { x: start.x + (end.x - start.x) * i / 4, y: start.y + (end.y - start.y) * i / 4 });
+  await advance(page, 18);
+  await ask();
+  await finger('touchEnd');
+  // That group made tube 1 a crate no box wants: a ring left on it asked for the tap that jams.
+  expect((await state(page)).rack[1]).toEqual(Array(6).fill('yellow'));
+  await gone();
+  await page.locator('#undo').tap();
+  await advance(page, 60);
+  await ask();
+  const { selected } = await state(page);
+  if (selected !== null) await tap(page, selected);
+  await gone();
+  await ask();
+  await page.locator('#undo').tap();
+  await gone();
+  await ask();
+  await page.locator('#restart').tap();
+  await ready(page, 'relay-1');
+  await gone();
 });
 
 test('undo, restart, hint, reload and the same number everywhere', async ({ page }) => {

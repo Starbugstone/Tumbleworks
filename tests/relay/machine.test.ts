@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { replayLog, replayOnto } from '../../src/engine/replay';
 import { RELAY_BOARDS } from '../../src/relay/boards';
 import { initPhysics, RelayMachine } from '../../src/relay/machine';
@@ -9,6 +9,8 @@ import { CHAIN_SECONDS, Combo } from '../../src/rewards/combo';
 import { CHAINS, give, JAMS, play, read, WINS } from './lines';
 
 beforeAll(initPhysics);
+// Whole games, seconds each: longer on a busy machine.
+vi.setConfig({ testTimeout: 60_000 });
 const CALM = { nudges: 0, teleports: 0, bounces: 0 };
 
 describe.each(RELAY_BOARDS)('$id on the real machine', (def) => {

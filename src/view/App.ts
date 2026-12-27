@@ -150,7 +150,12 @@ export class App {
         return started;
       },
       move: (point, target) => { this.runtime.drag?.move(point, target); this.runtime.render(0, 0); },
-      end: (target) => { this.feedback(this.runtime.drag?.end(target) ?? []); this.runtime.render(0, 0); this.checkEnding(); this.refresh(); },
+      end: (target) => {
+        const { actions } = this.runtime.game, before = actions.length, events = this.runtime.drag?.end(target) ?? [];
+        // A hint asked for under the finger was for the board as it was.
+        if (actions.length !== before) this.dismissPrompts();
+        this.feedback(events); this.runtime.render(0, 0); this.checkEnding(); this.refresh();
+      },
       cancel: () => { this.runtime.drag?.cancel(); this.runtime.render(0, 0); this.refresh(); },
     });
     this.world = new WorldView(this.stage, {
@@ -624,20 +629,22 @@ export class App {
 
   /** Picking up a piece answers the hint and the instruction, whether by tap or by drag. */
   private dismissPrompts(): void {
+    this.dropHint();
+    element('instruction').hidden = true;
+  }
+  /** A hint belongs to the position it was asked in: its ring and its words go with the next accepted action, Undo or Restart. */
+  private dropHint(): void {
+    window.clearTimeout(this.hintTimer);
     this.ring.hidden = true;
     this.focusTarget = null;
     this.setMessage('');
-    element('instruction').hidden = true;
   }
 
   private hint(): void {
     if (this.screen !== 'game') return;
     if (this.runtime.status !== 'playing') return;
     sfx.unlock();
-    window.clearTimeout(this.hintTimer);
-    this.ring.hidden = true;
-    this.focusTarget = null;
-    this.setMessage('');
+    this.dropHint();
     this.helped = true;
     const events = this.runtime.hint();
     // "Wait for the belt" is not a hint: only a move shown to the player counts.
@@ -729,9 +736,7 @@ export class App {
     this.quietWin = false;
     this.card.hidden = true;
     this.win.close();
-    this.ring.hidden = true;
-    this.focusTarget = null;
-    this.setMessage('');
+    this.dropHint();
     this.runtime.render(0, 0);
     this.refresh();
   }
