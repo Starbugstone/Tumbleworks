@@ -41,6 +41,10 @@ describe('the drawn machine', () => {
     clean({ id: 'relay-3', line: JAMS['relay-3'], pace: 7, meddle: 'second', every: 40, phase: 30, alphas: [0], upTo: 325 });
   });
 
+  it('stays clear when a group that stood up goes down its gate with its crate', () => {
+    clean({ id: 'relay-1', line: WINS['relay-1'], pace: 7, meddle: 'choose', every: 40, phase: 0, alphas: [0.5, 0.99], upTo: 162 });
+  });
+
   it('stays clear when a tube is filled again before its crate has left it', () => {
     for (const reduced of [false, true]) clean({ id: 'relay-1', line: REFILL, pace: 7, reduced, alphas: [0, 0.5, 0.99] });
   });

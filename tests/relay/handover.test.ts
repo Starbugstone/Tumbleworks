@@ -110,7 +110,7 @@ it('stays clear when something else happens under the finger that still holds th
   const line = '14 15 14 15 21 24 25 24 21 02 01 02 35 34', acts = ['undo a move', 'undo a tip', 'hint', 'tip', 'move onto its tube', 'move past it', 'resize'] as const;
   let done = 0;
   acts.forEach((act, which) => { for (let when = 0; when < 26; when++) {
-    if (share ? (which * 26 + when) % shares !== share - 1 : (when + which * 3) % 13) continue;
+    if (share ? (which * 26 + when) % shares !== share - 1 : (when + which * 3) % 13 && !(act === 'move past it' && when === 3)) continue;
     const { runtime, view, game } = openRelay('relay-1', when % 13 === 12), room = rooms(), told = `${act} at ${when}`, orders = read(line), step = (count: number): void => { for (let tick = 0; tick < count; tick++) runtime.step(); };
     const move = (from: number, to: number): void => { const { selected } = runtime.inspect() as { selected: number | null }; if (selected !== null) runtime.activate(`tube${selected}`); runtime.activate(`tube${from}`); runtime.activate(`tube${to}`); };
     for (const order of orders) { if ('from' in order) move(order.from, order.to); step(30); }

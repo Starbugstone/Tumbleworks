@@ -301,16 +301,16 @@ export class RelayMachine implements Replayable {
     }
   }
   private get late(): boolean { return this.upper.runs.some((run) => run.kind === 'across' && run.start >= this.clock && runEnds(run) > this.clock + PATIENCE); }
-  /** Crates that are together in their tube and cannot go at once are poured out of sight. True when there was one. */
-  private sink(): boolean {
-    const { upper, clock } = this, ready = upper.crates.filter((crate, index) => !crate.aside && upper.crates.findIndex((other) => other.tube === crate.tube && !other.aside) === index && this.whole(crate, upper.at) && this.landed(upper.at[crate.tube]!) <= clock);
+  /** Crates that are together in their tube and cannot go at once are poured out of sight, unless marbles are changing places there. True when there was one. */
+  private sink(busy: readonly number[] = []): boolean {
+    const { upper, clock } = this, ready = upper.crates.filter((crate, index) => !crate.aside && !busy.includes(crate.tube) && upper.crates.findIndex((other) => other.tube === crate.tube && !other.aside) === index && this.whole(crate, upper.at) && this.landed(upper.at[crate.tube]!) <= clock);
     for (const crate of ready) crate.aside = { ids: upper.at[crate.tube]!.splice(0), start: clock };
     return ready.length > 0;
   }
   private dispatch(): void {
     const { upper } = this;
     if (!upper.crates.length && !upper.behind) return;
-    if (upper.blink) { this.name(this.planned()); return; }
+    if (upper.blink) { this.sink(upper.blink.tubes); this.name(this.planned()); return; }
     let at = this.plan();
     if (this.sink()) at = this.plan();
     if (this.late) { this.drop(false); at = this.plan(); }

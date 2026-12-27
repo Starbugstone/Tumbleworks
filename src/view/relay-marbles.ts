@@ -94,8 +94,10 @@ export class RelayMarbles {
     }
     const hop = this.hopOf(hand.tube), top = held.base[0]! + hop + HAND_SPEED;
     held.reachBefore = held.reach;
+    // Another order may send a file past while the group is half out: then it goes home, and is lifted again after that.
+    if (held.clear && !this.nobodyPasses(hand, Math.ceil((OUT_AT - held.base.at(-1)! - hop - held.reach) / HAND_SPEED) + 1)) { this.astray(hand, held.ids); hand.held = null; return; }
     // It leaves the mouth once nothing is about to fly past in front of it, and the group let go before it is out of the hand's reach.
-    held.clear ||= top + held.reach < IN_MOUTH ? false : this.nobodyPasses(hand) && this.lettingGo.length === 0;
+    held.clear ||= top + held.reach < IN_MOUTH ? false : this.nobodyPasses(hand, 16) && this.lettingGo.length === 0;
     if (held.clear || top + held.reach < IN_MOUTH) held.reach += HAND_SPEED;
     const last = held.base.at(-1)! + hop + held.reach;
     // The first marble out is now the lowest. They are all alike, so from here on the first is the one on top.
@@ -119,10 +121,11 @@ export class RelayMarbles {
   private astray({ tube, held }: Hand, ids: readonly number[]): void {
     for (const id of ids) { const place = held!.ids.indexOf(id); this.strays.set(id, { was: this.inHand(tube, held!, place, 0, origin()), from: this.inHand(tube, held!, place, 1, origin()), age: 0 }); }
   }
-  private nobodyPasses({ tube }: Hand): boolean {
+  /** No file comes near the way out of this tube in the next so many ticks. */
+  private nobodyPasses({ tube }: Hand, ticks: number): boolean {
     const { game } = this, out = rackPoint(tubeX(tube), PASS.along, 0), front = rackPoint(tubeX(tube), PASS.along, HAND_OUT), here = origin(), x = front.x - out.x, y = front.y - out.y, z = front.z - out.z, long = x * x + y * y + z * z;
     return game.runs.every((run) => run.kind === 'down' || run.ids.every((_, place) => {
-      for (let time = Math.max(run.start, game.clock); time < Math.min(game.clock + 16, run.start + run.ticks); time++) {
+      for (let time = Math.max(run.start, game.clock); time < Math.min(game.clock + ticks, run.start + run.ticks); time++) {
         runPoint(run, place, time, here);
         const t = Math.max(0, Math.min(1, ((here.x - out.x) * x + (here.y - out.y) * y + (here.z - out.z) * z) / long));
         if (Math.hypot(here.x - out.x - x * t, here.y - out.y - y * t, here.z - out.z - z * t) < NEAREST) return false;
@@ -240,7 +243,7 @@ export class RelayMarbles {
     else {
       if (run) runPoint(run, run.ids.indexOf(id), time, at, run.kind === 'across' ? lead + this.hopOf(run.from) : 0);
       else if (game.above(id, time, at)) {
-        const more = (lead + (seat ? this.hopOf(seat.tube) : 0)) * Math.SQRT1_2;
+        const more = (lead + (seat ? this.hopOf(seat.tube) : 0)) * size * Math.SQRT1_2;
         at.y += more; at.z -= more;
       }
     }

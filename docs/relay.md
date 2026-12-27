@@ -71,6 +71,7 @@ A tap is accepted at once and seen in about half a second, so the picture is oft
 - **The hand.** Every drag the rules allow is taken from the first moment. The group is seen in the hand once its marbles are at
   rest and the way out is free (`clear`); let go before that, it goes to its tube like a tapped one. It is always the group the rules would
   move now, so an order from the keyboard in the middle of a drag changes what the hand has.
+  When such an order sends a file past while the group is half out, the group goes home and is lifted again once the way is free.
 - **A hint** belongs to the position it was asked in. App takes its ring and its words away with the next accepted tap, drop, key, Undo
   or Restart, in every game.
 - **One moment.** Everything in a picture is drawn at the same time between two ticks, a group just let go included.

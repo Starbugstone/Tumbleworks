@@ -3,7 +3,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { tubeMoveRejection } from '../../src/puzzles/rules';
 import { RELAY_BOARDS } from '../../src/relay/boards';
 import { FIRST, STEP, tubeX } from '../../src/relay/layout';
-import { initPhysics } from '../../src/relay/machine';
+import { initPhysics, PATIENCE } from '../../src/relay/machine';
 import { CAPACITY, relayActions } from '../../src/relay/rules';
 import type { Color } from '../../src/sim/types';
 import { RACK, SLOT_MARK } from '../../src/view/relay-parts';
@@ -39,7 +39,7 @@ function inside({ view }: Opened, tube: number): number[] {
 }
 /** A gate's own middle is over its tube when it is shut, and well behind it when it is open. */
 const gateOpen = ({ view }: Opened, tube: number): boolean => { view.gates.getMatrixAt(tube, matrix); return at.setFromMatrixPosition(matrix).applyMatrix4(inverse).z < -0.01; };
-/** Ticks in which six marbles of a colour may stand still in a tube that is empty by the rules: its gate opens. */
+/** Ticks in which the six marbles of a crate may stand still once it was tipped: its gate opens. */
 const LEAVES = 4;
 interface Stands { tick: number; key: string; since: number }
 const standing = new WeakMap<object, Stands[]>();
@@ -67,7 +67,8 @@ function lies(opened: Opened, finger: number | null, reduced: boolean): string[]
     // Undo turns the clock back.
     if (!key || key !== stand.key || game.clock < stand.tick) stand.since = game.clock;
     Object.assign(stand, { tick: game.clock, key });
-    if (game.clock - stand.since > LEAVES) told.push(`empty tube ${tube} has stood full for ${game.clock - stand.since} ticks`);
+    // A crate that was tipped does not stand about. Marbles moved on by an accepted order go as soon as those before them have.
+    if (game.clock - stand.since > (game.pouring(tube) ? LEAVES : PATIENCE)) told.push(`empty tube ${tube} has stood full for ${game.clock - stand.since} ticks`);
   }
   const hand = view.marbles.inside.map((id) => colored(opened, id));
   if (hand.length) {
@@ -162,6 +163,15 @@ describe.each([false, true])('with reduced motion %s', (reduced) => {
     run(300);
     expect(waited, 'one of them did have to wait').toBeGreaterThan(20);
     for (const part of PARTS) if (part !== 'belt' && part !== 'crates' && part !== 'cabinet') expect(room[part].gap, `${part} ${room[part].where}`).toBeGreaterThanOrEqual(0);
+    runtime.dispose();
+  });
+
+  it('a crate that Undo opens again has its patterns beside it in the very first picture', () => {
+    const opened = openRelay('relay-1', reduced), { runtime, game } = opened;
+    for (const order of read('14 15 14 15 21 24 25 24 21 02 01 02 35 34')) { give(opened, order); for (let tick = 0; tick < 60; tick++) runtime.step(); }
+    expect(game.lid(4)).toBe(1);
+    expect(runtime.undo()).toBe(true);
+    for (let tick = 0; tick < 40; tick++) { for (const alpha of ALPHAS) { runtime.render(alpha, 0); expect(lies(opened, null, reduced), `tick ${tick} a${alpha}`).toEqual([]); } runtime.step(); }
     runtime.dispose();
   });
 

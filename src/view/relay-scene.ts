@@ -326,7 +326,7 @@ export class RelayScene {
     for (const { color, mesh } of this.slots) {
       mesh.count = 0;
       game.rack.tubes.forEach((held, tube) => {
-        if (this.shut(tube, alpha) < 1) held.forEach((each, slot) => { if (each === color) mesh.setMatrixAt(mesh.count++, matrix.makeTranslation(tubeX(tube) + SLOT_MARK.x, FIRST + slot * STEP, SLOT_MARK.out).premultiply(RACK)); });
+        if (!game.closed(tube) || this.shut(tube, alpha) < 1) held.forEach((each, slot) => { if (each === color) mesh.setMatrixAt(mesh.count++, matrix.makeTranslation(tubeX(tube) + SLOT_MARK.x, FIRST + slot * STEP, SLOT_MARK.out).premultiply(RACK)); });
       });
       mesh.instanceMatrix.needsUpdate = true;
     }
