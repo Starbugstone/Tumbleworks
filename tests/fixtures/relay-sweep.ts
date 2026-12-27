@@ -6,7 +6,7 @@ import { type Order, read } from '../relay/lines';
 import { measure, measureBoxes, newPicture, openRelay, restingBoxesToo, type Rooms } from './relay-stage';
 
 /** What a player may do in the middle of anything. */
-export const MEDDLES = ['none', 'undo', 'tip', 'move', 'hint', 'refuse', 'drag', 'astray', 'choose', 'up', 'down', 'sideways', 'back'] as const;
+export const MEDDLES = ['none', 'undo', 'tip', 'move', 'hint', 'refuse', 'drag', 'astray', 'choose', 'up', 'down', 'sideways', 'back', 'ten', 'late'] as const;
 export type Meddle = (typeof MEDDLES)[number];
 export interface Sweep { readonly id: RelayId; readonly line: string; readonly pace: number; readonly reduced?: boolean; readonly meddle?: Meddle; readonly every?: number; readonly phase?: number; readonly alphas?: readonly number[]; readonly upTo?: number }
 
@@ -58,6 +58,8 @@ export function sweep({ id, line, pace, reduced = false, meddle = 'none', every 
     switch (kind) {
       case 'undo': { const order = done.at(-1); if (!order || !game.canUndo || undone === done.length) return false; undone = done.length; back(); wait(held); if (!give(order)) throw new Error(`refused ${JSON.stringify(order)} after undo`); return true; }
       case 'tip': { const crate = crates[turn % Math.max(1, crates.length)]; if (!crate) return false; give({ tube: crate.tube }); wait(held + 14 * (turn % 3)); back(); return true; }
+      // A tip taken back long after: boxes it has filled have left by then, and others have come up.
+      case 'late': { const crate = crates[turn % Math.max(1, crates.length)]; if (!crate || game.rack.tubes.flat().length <= 6) return false; give({ tube: crate.tube }); for (let ticks = 90 + turn * 67 % 420; ticks > 0 && game.status === 'playing'; ticks--) tick(); back(); wait(held); return true; }
       case 'move': { const move = moves[turn * 7 % Math.max(1, moves.length)]; if (!move || !give(move)) return false; wait(held); back(); return true; }
       case 'hint': runtime.hint(); look(); return true;
       case 'refuse': { const from = game.rack.tubes.findIndex((tube, at) => tube.length > 0 && !game.closed(at)); if (from < 0) return false; const to = [0, 1, 2, 3, 4, 5].find((at) => at !== from && !game.closed(at) && !moves.some((move) => move.from === from && move.to === at)); if (to === undefined) return false; runtime.activate(`tube${from}`); wait(held); runtime.activate(`tube${to}`); look(); return true; }
@@ -77,6 +79,17 @@ export function sweep({ id, line, pace, reduced = false, meddle = 'none', every 
         if (kind === 'back') { for (let i = 1; i <= steps; i++) { runtime.drag.move(to(1 - i / steps), from); tick(); } wait(turn % 4); runtime.drag.end(from); }
         else runtime.drag.end(null);
         look();
+        return true;
+      }
+      // Straight across to a tube that takes it, let go in one of the ticks in which the last marble comes out of its tube.
+      case 'ten': {
+        const free = moves.filter((each) => !game.busy(each.from)), move = free[turn * 5 % Math.max(1, free.length)];
+        if (!move) return false;
+        const at = runtime.targets(), a = at[`tube${move.from}`]!, b = at[`tube${move.to}`]!;
+        if (!runtime.drag.start(`tube${move.from}`, a)) return false;
+        for (let i = 1; i <= 8 + turn % 9; i++) { const t = Math.min(1, i / 10); runtime.drag.move({ x: a.x + (b.x - a.x) * t, y: a.y }, null); tick(); }
+        runtime.drag.end(`tube${move.to}`); look(); wait(held + 5 * (turn % 5));
+        back();
         return true;
       }
       default: {

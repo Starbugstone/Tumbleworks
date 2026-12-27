@@ -5,7 +5,7 @@ import { settle } from '../sim/solver';
 import type { Color } from '../sim/types';
 import type { RelayDef } from './boards';
 import { CHUTE_RUN, DISH, dockPlace, FIRST, LIFT, queuePlace, rackPoint, STEP, TRACK, tubeX, type Point } from './layout';
-import { closed, copyRules, machineBoard, moveRack, openCrate, rackBoard, relayActions, relayColors, solveRelay, startRack, type RelayAction } from './rules';
+import { CAPACITY, closed, copyRules, machineBoard, moveRack, openCrate, rackBoard, relayActions, relayColors, solveRelay, startRack, type RelayAction } from './rules';
 import { acrossRun, arrives, clearStart, downRun, GATE, gateOpen, gateShut, leads, nears, runEnds, runPoint, type Run } from './runs';
 
 export { initPhysics };
@@ -30,25 +30,43 @@ const CONTACT = { skin: 0.05, steps: 3, solver: { normalizedPredictionDistance: 
 const RUN_DOWN = 45;
 
 /**
- * Accepted by the rules, not yet on its way. A crate waits for its turn at the neck, and a file for a tube whose crate still
- * waits, so that nobody has to know when that turn comes. Orders for the same tubes or marbles leave in the order they were given.
+ * The last file must land within this many ticks of any order. Moves may come faster than marbles; when they do, what has not
+ * set off is planned again without the detours, and if that is no quicker the marbles change places all at once.
  */
-type Order = { readonly type: 'send'; readonly from: number; readonly to: number; readonly ids: readonly number[]; readonly fromSlot: number; readonly toSlot: number }
-  | { readonly type: 'tip'; readonly from: number; readonly to: number; readonly ids: readonly number[] };
+export const PATIENCE = 120;
+/** Ticks marbles take that change places all at once: to vanish, and to be seen again where they belong. */
+export const BLINK = { gone: 5, back: 6 } as const;
+interface Seat { readonly tube: number; readonly slot: number }
 
 /** The rack, and everything between the rack and the dish. A tip keeps a copy of all of it. */
 interface Upper {
   rack: TubeState;
   /** Which marble is at each place of the rack, by the numbers the machine knows them by. */
   ids: number[][];
+  /** Which marble is really there, counting every file that has set off as landed. The rack may be ahead of it. */
+  at: number[][];
+  /** In the order they were planned. */
   runs: Run[];
-  waiting: Order[];
+  /** Tipped, and still in their tubes until it is their turn at the neck. */
+  crates: { readonly tube: number; readonly color: Color }[];
+  /** Some marbles have not even been given a run: a crate, or one another, is in their way. */
+  behind: boolean;
+  /** No file sets off any more until all of these marbles have changed places. */
+  hurry: boolean;
+  /** Marbles that were in one another's way change places at once. */
+  blink: { readonly ids: readonly number[]; readonly from: readonly Seat[]; readonly tubes: readonly number[]; readonly start: number } | null;
   /** 0 up in the head of the rack, 1 plugging the mouth. */
   lids: number[];
   clock: number;
   jammedFor: number;
 }
-type Before = { readonly type: 'move'; readonly rack: TubeState; readonly ids: number[][] } | { readonly type: 'tip'; readonly upper: Upper };
+
+const seatPoint = (tube: number, slot: number): Point => rackPoint(tubeX(tube), FIRST + slot * STEP, 0);
+/** What files do to the tubes, in the order they were planned. */
+function carry(at: number[][], runs: readonly Run[]): void {
+  for (const { kind, from, to, ids } of runs) { const left = at[from]!.splice(-ids.length); if (kind === 'across') at[to]!.push(...left.reverse()); }
+}
+type Before = { readonly type: 'move'; readonly rack: TubeState } | { readonly type: 'tip'; readonly upper: Upper };
 
 /**
  * The whole toy on one clock. Sorting changes the rack at once and sends the marbles after it; a tip takes a crate out of the
@@ -69,7 +87,7 @@ export class RelayMachine implements Replayable {
     this.colors = relayColors(def);
     const next = this.colors.map(() => 0);
     const ids = def.tubes.map((tube) => tube.map((color) => { const column = this.colors.indexOf(color); return column * 6 + next[column]!++; }));
-    this.upper = { rack: startRack(def), ids, runs: [], waiting: [], lids: def.tubes.map(() => 0), clock: 0, jammedFor: 0 };
+    this.upper = { rack: startRack(def), ids, at: structuredClone(ids), runs: [], crates: [], behind: false, hurry: false, blink: null, lids: def.tubes.map(() => 0), clock: 0, jammedFor: 0 };
     this.machine = new Machine(machineBoard(def), undefined, { dish: DISH, track: TRACK, contact: CONTACT, drag: 3.5, rise: 1, chute: CHUTE_RUN, dock: dockPlace, queued: queuePlace, feed: (id) => this.feed(id) });
   }
 
@@ -94,9 +112,8 @@ export class RelayMachine implements Replayable {
   get canUndo(): boolean { return this.before.length > 0 && this.status !== 'won'; }
   /** Something is on its way to a place it has been given. Once the belt has jammed, what still waits for the neck waits for good. */
   get moving(): boolean {
-    const { runs, waiting, lids } = this.upper, jammed = this.machine.rules.status === 'jammed';
-    return runs.length > 0 || (jammed ? this.machine.landing : waiting.length > 0 || this.machine.transferring)
-      || lids.some((lid, tube) => lid !== (this.closed(tube) ? 1 : 0) && !(jammed && waiting.some(({ to }) => to === tube)));
+    const { runs, blink, crates, behind, hurry, lids } = this.upper, jammed = this.machine.rules.status === 'jammed';
+    return runs.length > 0 || blink !== null || (jammed ? this.machine.landing || hurry || behind && !this.queued : crates.length > 0 || behind || this.machine.transferring) || lids.some((lid, tube) => lid !== this.lidGoal(tube));
   }
   /** The belt has something to carry, or is about to. */
   get carrying(): boolean {
@@ -113,11 +130,30 @@ export class RelayMachine implements Replayable {
   }
 
   /** Marbles are on their way into or out of this tube, or about to be. */
-  busy(tube: number): boolean { return this.upper.runs.some(({ from, to }) => from === tube || to === tube) || this.upper.waiting.some(({ from, to }) => from === tube || to === tube); }
-  /** The crate that was tipped here and still stands in its tube, waiting for its turn at the neck. */
-  tipped(tube: number): readonly number[] | null { return this.upper.waiting.find(({ type, from }) => type === 'tip' && from === tube)?.ids ?? null; }
+  busy(tube: number): boolean {
+    const { runs, crates, blink, at, ids } = this.upper;
+    return runs.some(({ from, to }) => from === tube || to === tube) || crates.some((crate) => crate.tube === tube) || !!blink?.tubes.includes(tube) || at[tube]!.join() !== ids[tube]!.join();
+  }
+  private lidGoal(tube: number): number { return this.closed(tube) && !this.busy(tube) ? 1 : 0; }
+  /** The first crate waits for nothing but its turn at the neck. */
+  private get queued(): boolean { const crate = this.upper.crates[0]; return !!crate && this.fits(this.upper.at, crate.tube) === CAPACITY; }
+  private colorOf(id: number): Color { return this.colors[Math.floor(id / CAPACITY)]!; }
+  /** The colour of the crate that was tipped here and still stands in its tube, waiting for its turn at the neck. */
+  tipped(tube: number): Color | null { return this.upper.crates.find((crate) => crate.tube === tube)?.color ?? null; }
+  /** The colour of the lid over this tube, also while it goes up again: the crate's below it, or the one that has just left. */
+  lidColor(tube: number): Color | null {
+    const left = this.upper.runs.filter((run) => run.kind === 'down' && run.from === tube).at(-1);
+    return this.tipped(tube) ?? (left ? this.colorOf(left.ids[0]!) : this.upper.rack.tubes[tube]!.at(-1) ?? null);
+  }
   /** An accepted move or tip whose marbles have not set off. */
-  waits(id: number): 'send' | 'tip' | null { return this.upper.waiting.find(({ ids }) => ids.includes(id))?.type ?? null; }
+  waits(id: number): boolean { const { at, ids, crates } = this.upper; return crates.some(({ color }) => color === this.colorOf(id)) || at.findIndex((tube) => tube.includes(id)) !== ids.findIndex((tube) => tube.includes(id)); }
+  /** Marbles changing places are seen this large, 0 to 1. */
+  size(id: number, time: number): number {
+    const { blink } = this.upper;
+    if (!blink?.ids.includes(id)) return 1;
+    const age = time - blink.start;
+    return Math.max(0, Math.min(1, age < BLINK.gone ? 1 - age / BLINK.gone : (age - BLINK.gone) / BLINK.back));
+  }
 
   /** The file a marble is in at this time. */
   runOf(id: number, time: number): Run | null {
@@ -129,15 +165,15 @@ export class RelayMachine implements Replayable {
   above(id: number, time: number, into: Point): Point | null {
     const run = this.runOf(id, time);
     if (run) return runPoint(run, run.ids.indexOf(id), time, into);
-    const order = this.upper.waiting.find(({ ids }) => ids.includes(id));
-    if (order) return Object.assign(into, rackPoint(tubeX(order.from), FIRST + (order.type === 'tip' ? order.ids.indexOf(id) : order.fromSlot - order.ids.indexOf(id)) * STEP, 0));
-    const tube = this.upper.ids.findIndex((ids) => ids.includes(id));
-    return tube < 0 ? null : Object.assign(into, rackPoint(tubeX(tube), FIRST + this.upper.ids[tube]!.indexOf(id) * STEP, 0));
+    const { blink, at } = this.upper, place = blink && time < blink.start + BLINK.gone ? blink.ids.indexOf(id) : -1;
+    if (place >= 0) { const { tube, slot } = blink!.from[place]!; return Object.assign(into, seatPoint(tube, slot)); }
+    const tube = at.findIndex((ids) => ids.includes(id));
+    return tube < 0 ? null : Object.assign(into, seatPoint(tube, at[tube]!.indexOf(id)));
   }
   /** The machine has this marble: it has dropped into the dish, or gone on from there. */
   dropped(id: number): boolean {
     const run = this.upper.runs.find((each) => each.kind === 'down' && each.ids.includes(id));
-    return run ? arrives(run, run.ids.indexOf(id)) <= this.clock : !this.upper.ids.some((ids) => ids.includes(id)) && !this.upper.waiting.some(({ ids }) => ids.includes(id));
+    return run ? arrives(run, run.ids.indexOf(id)) <= this.clock : !this.upper.at.some((ids) => ids.includes(id));
   }
   read(id: number, into: Pose): void {
     if (this.dropped(id)) this.machine.readMarble(id, into);
@@ -173,32 +209,116 @@ export class RelayMachine implements Replayable {
   private landed(ids: readonly number[]): number {
     return Math.max(this.clock, ...this.upper.runs.filter((run) => run.kind === 'across' && run.ids.some((id) => ids.includes(id))).map(runEnds));
   }
-  /** Sends off every order whose turn has come. */
-  private dispatch(): void {
-    const { upper } = this, tubes = new Set<number>(), left: Order[] = [];
-    for (const order of upper.waiting) {
-      if (!tubes.has(order.from) && !tubes.has(order.to)) {
-        const run = order.type === 'send' ? this.send(order) : this.pour(order);
-        if (run) { upper.runs.push(run); continue; }
-      }
-      tubes.add(order.from).add(order.to);
-      left.push(order);
-    }
-    upper.waiting = left;
+
+  /** What the marbles really have to make of this tube: the crate that was tipped here first, and then what the rack has. */
+  private wanted(tube: number): readonly Color[] { const color = this.tipped(tube); return color ? new Array<Color>(CAPACITY).fill(color) : this.upper.rack.tubes[tube]!; }
+  /** How many marbles from the gate up are where they belong. */
+  private fits(at: readonly (readonly number[])[], tube: number): number {
+    const wanted = this.wanted(tube);
+    let count = 0;
+    while (count < wanted.length && count < at[tube]!.length && this.colorOf(at[tube]![count]!) === wanted[count]) count++;
+    return count;
   }
-  private send({ from, to, ids, fromSlot, toSlot }: Extract<Order, { type: 'send' }>): Run {
-    const lifted = (tube: number): number => this.clock + Math.ceil(this.upper.lids[tube]! / LID.opens);
-    const leaving = this.upper.runs.filter((run) => run.kind === 'down' && run.from === to);
+  /** The tubes once every file has landed, planned ones too. */
+  private planned(runs: readonly Run[] = this.upper.runs): number[][] {
+    const at = structuredClone(this.upper.at);
+    carry(at, runs.filter(({ start }) => start >= this.clock));
+    return at;
+  }
+  /** The rack has changed. A move that takes back or carries on the one before it, whose marbles have not set off, replaces it. */
+  private ordered(): void {
+    const { upper } = this, last = upper.runs.at(-1);
+    if (last?.kind === 'across' && last.start >= this.clock) {
+      const at = this.planned(upper.runs.slice(0, -1)), run = this.next(at);
+      if (run) carry(at, [run]);
+      if (at.every((ids, tube) => ids.length === this.wanted(tube).length && this.fits(at, tube) === ids.length)) upper.runs.pop();
+    }
+    upper.behind = true;
+    this.dispatch();
+  }
+  /** Drops files that have not set off, or only those that go where the rack does not want them. What a crate needs before it leaves is settled. */
+  private drop(all: boolean): void {
+    const { upper, clock } = this, at = structuredClone(upper.at), ahead = upper.runs.filter(({ start }) => start >= clock), settled = ahead.map(({ kind }) => kind).lastIndexOf('down');
+    const dropped = ahead.filter((run, index) => { const stands = index <= settled || !all && this.stands(at, run); if (stands) carry(at, [run]); return !stands; });
+    upper.runs = upper.runs.filter((run) => !dropped.includes(run));
+  }
+  private stands(at: readonly (readonly number[])[], { from, to, ids, head, span, start }: Run): boolean {
+    const low = at[from]!.length - ids.length, fits = this.fits(at, to), same = acrossRun(from, to, ids, at[from]!.length - 1, at[to]!.length, start);
+    return low >= this.fits(at, from) && at[from]!.slice(low).reverse().join() === ids.join() && fits === at[to]!.length && same.head === head && same.span === span
+      && ids.every((id, place) => this.wanted(to)[fits + place] === this.colorOf(id));
+  }
+  /** Gives every marble a run to where it belongs, and every crate whose turn has come one to the dish. */
+  private plan(): number[][] {
+    const { upper } = this, at = this.planned();
+    for (;;) {
+      const crate = upper.crates[0], run = (crate && this.fits(at, crate.tube) === CAPACITY ? this.pour(crate.tube, at[crate.tube]!) : null) ?? (upper.hurry ? null : this.next(at));
+      if (!run) return at;
+      if (run.kind === 'down') upper.crates.shift();
+      upper.runs.push(run);
+      carry(at, [run]);
+    }
+  }
+  private get late(): boolean { return this.upper.runs.some((run) => run.kind === 'across' && run.start >= this.clock && runEnds(run) > this.clock + PATIENCE); }
+  private dispatch(): void {
+    const { upper } = this;
+    if (upper.blink || !upper.crates.length && !upper.behind) return;
+    let at = this.plan();
+    if (this.late) { this.drop(false); at = this.plan(); }
+    if (this.late) { this.drop(true); upper.hurry = true; at = this.plan(); }
+    this.change(at);
+    // Marbles of one colour are alike: any of those still on their way will do for the places not yet filled.
+    const spare: number[] = [], filled = upper.rack.tubes.map((colors, tube) => { const fits = this.tipped(tube) ? 0 : this.fits(at, tube); spare.push(...at[tube]!.slice(fits)); return colors.map((_, slot) => (slot < fits ? at[tube]![slot]! : -1)); });
+    upper.behind = filled.some((ids) => ids.includes(-1));
+    upper.ids = filled.map((ids, tube) => ids.map((id, slot) => (id >= 0 ? id : spare.splice(spare.findIndex((each) => this.colorOf(each) === upper.rack.tubes[tube]![slot]), 1)[0]!)));
+  }
+  /** The next group that can go to where it belongs: on top where it is, and nothing wrong below its new place. */
+  private next(at: readonly (readonly number[])[]): Run | null {
+    for (let from = 0; from < at.length; from++) {
+      const stack = at[from]!, low = this.fits(at, from), color = stack.length > low ? this.colorOf(stack.at(-1)!) : null;
+      if (!color) continue;
+      for (let to = 0; to < at.length; to++) {
+        const slot = at[to]!.length, wanted = this.wanted(to);
+        if (to === from || wanted[slot] !== color || this.fits(at, to) < slot) continue;
+        let count = 1;
+        while (stack.length - count > low && this.colorOf(stack[stack.length - count - 1]!) === color && wanted[slot + count] === color) count++;
+        return this.send(from, to, stack.slice(-count).reverse(), stack.length - 1, slot);
+      }
+    }
+    return null;
+  }
+  /**
+   * Nobody can go, because each lies in another's way or there are too many to wait for. Once the last file has landed the
+   * marbles vanish and are seen again where they belong. What only waits for a crate is left alone: that leaves by itself.
+   */
+  private change(at: readonly (readonly number[])[]): void {
+    const { upper, clock } = this, first = upper.crates[0], fits = at.map((_, tube) => this.fits(at, tube));
+    if (fits.every((count, tube) => count === this.wanted(tube).length)) { upper.hurry = false; return; }
+    if (!upper.hurry && first && fits[first.tube] === CAPACITY || upper.runs.some((run) => run.kind === 'across')) return;
+    const loose = at.flatMap((ids, tube) => ids.slice(fits[tube]).map((id, index) => ({ id, tube, slot: fits[tube]! + index }))), next = at.map((ids, tube) => ids.slice(0, fits[tube]));
+    next.forEach((ids, tube) => { for (const color of this.wanted(tube).slice(ids.length)) { const index = loose.findIndex(({ id }) => this.colorOf(id) === color); ids.push(loose[index]!.id); loose.splice(index, 1); } });
+    // Whoever has no place yet, because a crate still stands there, waits on top of the others.
+    for (const { id, tube } of loose) (next[tube]!.length < CAPACITY ? next[tube]! : next.find((ids) => ids.length < CAPACITY)!).push(id);
+    const moved = at.flatMap((ids, tube) => ids.flatMap((id, slot) => (next[tube]![slot] === id ? [] : [{ id, tube, slot }]))), tubes = at.flatMap((ids, tube) => (ids.join() === next[tube]!.join() ? [] : [tube]));
+    if (tubes.some((tube) => upper.lids[tube]! > 0 || upper.runs.some((run) => run.from === tube && gateShut(run) > clock))) return;
+    upper.hurry = false;
+    upper.blink = { ids: moved.map(({ id }) => id), from: moved, tubes, start: clock };
+    upper.at = next;
+    at.forEach((ids, tube) => { (ids as number[]).splice(0, Infinity, ...next[tube]!); });
+  }
+  private send(from: number, to: number, ids: readonly number[], fromSlot: number, toSlot: number): Run {
+    const { runs, lids } = this.upper, lifted = (tube: number): number => this.clock + Math.ceil(lids[tube]! / LID.opens);
     const make = (start: number): Run => acrossRun(from, to, ids, fromSlot, toSlot, start), probe = make(0);
-    const soonest = Math.max(this.landed(ids), lifted(from), lifted(to) - nears(probe, IN_THE_MOUTH), ...leaving.map((run) => gateShut(run) - nears(probe, AT_THE_GATE)));
+    // Files that share a tube set off in the order they were planned.
+    const before = runs.filter((run) => [run.from, run.to].some((tube) => tube === from || tube === to)), leaving = before.filter((run) => run.kind === 'down' && run.from === to);
+    const soonest = Math.max(this.landed(ids), lifted(from), lifted(to) - nears(probe, IN_THE_MOUTH), ...before.map(({ start }) => start), ...leaving.map((run) => gateShut(run) - nears(probe, AT_THE_GATE)));
     return clearStart(make, soonest, this.traffic(ids));
   }
   /**
    * Crates go through the neck one after another, whatever the pile does: tapping fast then comes to the same end as tapping
    * slowly. A crate leaves once the ones before it are sure to be through by the time it gets there.
    */
-  private pour({ from, ids }: Extract<Order, { type: 'tip' }>): Run | null {
-    const { rules } = this.machine, { pending } = rules.state, earlier = Math.min(...ids.map((id) => pending.indexOf(id)));
+  private pour(from: number, stack: readonly number[]): Run | null {
+    const { rules } = this.machine, { pending } = rules.state, ids = [...stack], earlier = Math.min(...ids.map((id) => pending.indexOf(id)));
     if (earlier > rules.free || earlier > 6) return null;
     const make = (start: number): Run => downRun(from, ids, start), soonest = this.landed(ids) + GATE.opens;
     if (earlier && this.clock + earlier * TURN + SPARE > arrives(make(soonest), 0)) return null;
@@ -207,14 +327,10 @@ export class RelayMachine implements Replayable {
 
   move(from: number, to: number): TubeMoveResult {
     if (this.status !== 'playing') return { ok: false, reason: 'finished' };
-    const before = { rack: structuredClone(this.upper.rack), ids: this.upper.ids.map((ids) => [...ids]) };
-    const result = moveRack(this.rackDef, this.upper.rack, from, to);
+    const before = structuredClone(this.upper.rack), result = moveRack(this.rackDef, this.upper.rack, from, to);
     if (!result.ok) return result;
-    this.before.push({ type: 'move', ...before });
-    const ids = this.upper.ids[from]!.splice(result.fromSlot).reverse();
-    this.upper.ids[to]!.push(...ids);
-    this.upper.waiting.push({ type: 'send', from, to, ids, fromSlot: result.fromSlot + ids.length - 1, toSlot: result.toSlot });
-    this.dispatch();
+    this.before.push({ type: 'move', rack: before });
+    this.ordered();
     this.actions.push({ step: this.steps, type: 'move', from, to });
     return result;
   }
@@ -223,16 +339,16 @@ export class RelayMachine implements Replayable {
     if (this.status !== 'playing') return 'finished';
     if (!this.closed(tube)) return 'open';
     this.before.push({ type: 'tip', upper: this.keep() });
-    this.machine.tap(this.colors.indexOf(openCrate(this.upper.rack, tube)));
-    const ids = this.upper.ids[tube]!.splice(0);
-    this.upper.waiting.push({ type: 'tip', from: tube, to: tube, ids });
+    const color = openCrate(this.upper.rack, tube);
+    this.machine.tap(this.colors.indexOf(color));
+    this.upper.crates.push({ tube, color });
     this.dispatch();
     this.actions.push({ step: this.steps, type: 'tap', at: tube });
     return 'tipped';
   }
 
   /**
-   * Takes the last action back. A move sends its marbles home and leaves the machine running; a tip winds everything back to
+   * Takes the last action back. A move sends its marbles home, unless they have not left yet, and leaves the machine running; a tip winds everything back to
    * its moment. When a jam is certain it takes back everything since the tip that made it so, and that tip: one Undo always
    * leaves a position that can be won.
    */
@@ -242,7 +358,7 @@ export class RelayMachine implements Replayable {
     // Only a tip can bring a jam about, and going back to it restores what was moved since.
     if (this.doomed) while (before.type === 'move' || this.rewind(before).doomed) before = this.before.pop()!;
     else if (before.type === 'tip') this.rewind(before);
-    else this.sendHome(before);
+    else { this.upper.rack = before.rack; this.ordered(); }
     this.actions.push({ step: this.steps, type: 'undo' });
     return before.type;
   }
@@ -251,22 +367,6 @@ export class RelayMachine implements Replayable {
     this.machine.undo();
     this.upper = before.upper;
     return this;
-  }
-  private sendHome({ rack, ids: home }: Extract<Before, { type: 'move' }>): void {
-    const from = this.upper.ids.findIndex((ids, tube) => ids.length > home[tube]!.length), to = this.upper.ids.findIndex((ids, tube) => ids.length < home[tube]!.length);
-    const slot = this.upper.ids[to]!.length, ids = this.upper.ids[from]!.slice(home[from]!.length).reverse();
-    // The last to arrive leaves first, so every marble comes home to its own place.
-    this.upper.rack = rack;
-    this.upper.ids = home;
-    // Still waiting to leave, it never left.
-    if (!this.recall(ids)) this.upper.waiting.push({ type: 'send', from, to, ids, fromSlot: home[from]!.length + ids.length - 1, toSlot: slot });
-    this.dispatch();
-  }
-  private recall(ids: readonly number[]): boolean {
-    const last = this.upper.waiting.at(-1);
-    if (last?.type !== 'send' || last.ids.length !== ids.length || !last.ids.every((id) => ids.includes(id))) return false;
-    this.upper.waiting.pop();
-    return true;
   }
 
   perform(action: ReplayAction): boolean {
@@ -291,14 +391,16 @@ export class RelayMachine implements Replayable {
     const { upper } = this, events: RelayEvent[] = [];
     if (this.halted) return events;
     upper.clock++;
+    carry(upper.at, upper.runs.filter(({ start }) => start === upper.clock - 1));
+    if (upper.blink && upper.clock >= upper.blink.start + BLINK.gone + BLINK.back) upper.blink = null;
     this.dispatch();
     for (const run of upper.runs) if (run.kind === 'across' && run.start + run.ticks === upper.clock) events.push({ type: 'arrived', tube: run.to, count: run.ids.length });
     if (this.machine.rules.status === 'jammed') upper.jammedFor = upper.runs.some(({ kind }) => kind === 'down') ? 0 : upper.jammedFor + 1;
     events.push(...this.machine.step());
     upper.runs = upper.runs.filter((run) => runEnds(run) > upper.clock);
     upper.lids.forEach((lid, tube) => {
-      if (!this.closed(tube)) upper.lids[tube] = Math.max(0, lid - LID.opens);
-      else if (lid < 1 && !upper.runs.some((run) => run.to === tube) && !upper.waiting.some((order) => order.to === tube)) {
+      if (!this.lidGoal(tube)) upper.lids[tube] = Math.max(0, lid - LID.opens);
+      else if (lid < 1) {
         upper.lids[tube] = Math.min(1, lid + LID.shuts);
         if (upper.lids[tube] === 1) events.push({ type: 'shut', tube, color: upper.rack.tubes[tube]![0]! });
       }

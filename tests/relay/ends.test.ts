@@ -16,7 +16,7 @@ afterEach(() => vi.unstubAllGlobals());
 /** One tick in five, or with `ENDS=1/6` every one, in six shares. */
 const [share, EVERY] = (process.env['ENDS'] ?? '1/5').split('/').map(Number) as [number, number];
 /** The longest a jam may take from the tip that makes it certain to the card. */
-const TO_THE_CARD = 900;
+const TO_THE_CARD = 700;
 const winnable = (game: RelayMachine): boolean => solveRelay(game.rackDef, game.rack, game.machine.rules).line !== null;
 const act = (game: RelayMachine, action: RelayAction): void => { expect(action.type === 'move' ? game.move(action.from, action.to).ok : game.tip(action.tube)).toBe(action.type === 'move' ? true : 'tipped'); };
 const rested = (game: RelayMachine): number => { let ticks = 0; while (!game.halted && ticks < 2 * TO_THE_CARD) { game.step(); ticks++; } return ticks; };

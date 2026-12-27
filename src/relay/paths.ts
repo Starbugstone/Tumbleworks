@@ -81,17 +81,26 @@ export function acrossWay(from: number, to: number): Way {
 
 /** The hand is held this far out of the rack: in front of every flight. */
 export const HAND_OUT = 2.2;
+/** Room for a whole tube of marbles hanging from the hand. */
+const HANG_LENGTH = CAPACITY * STEP * ACROSS.drawnOut, HANG_END = PASS.along - HANG_LENGTH;
 /**
  * From the lowest place of a tube into the player's hand: out of the mouth, straight on until it is in front of everything,
  * and down past its own tube, where a group hangs as it will from the finger.
  */
-export const outWay = (tube: number): Way => out[tube] ??= new Way([seat(tube, 0), rackPoint(tubeX(tube), PASS.along, 0), rackPoint(tubeX(tube), PASS.along, HAND_OUT), rackPoint(tubeX(tube), PASS.along - CAPACITY * STEP * ACROSS.drawnOut, HAND_OUT)], ACROSS);
+export const outWay = (tube: number): Way => out[tube] ??= new Way([seat(tube, 0), ...[[PASS.along, 0], [PASS.along, HAND_OUT], [HANG_END, HAND_OUT], [HANG_END - 0.1, HAND_OUT]].map(([along, reach]) => rackPoint(tubeX(tube), along!, reach!))], ACROSS);
 /** File length along that way from which a marble is round the last bend, and the drawn room between two there. */
 export const OUT_AT = PASS.along - FIRST + (HAND_OUT + ACROSS.bend) / ACROSS.drawnOut + 0.1, HANGING = STEP * ACROSS.drawnOut;
 
-/** From the player's hand into a tube. Its last stretch, from in front of the mouth, is that of every way there. */
-export const handWay = (chain: readonly Point[], to: number): Way =>
-  new Way([...chain, rackPoint(tubeX(to), PASS.along, PASS.out), rackPoint(tubeX(to), PASS.along, 0), seat(to, 0)], ACROSS);
+/**
+ * From the player's hand into a tube. A group hangs down from `top`, and goes on straight up until all of the bend lies ahead
+ * of it. In front of the mouth it turns in: from there on this is the way every file takes.
+ */
+export function handWay(top: Point, to: number): Way {
+  const x = tubeX(to), hung = (up: number): Point => ({ x: top.x, y: top.y + up * Math.SQRT1_2, z: top.z - up * Math.SQRT1_2 });
+  return new Way([hung(-HANG_LENGTH - 0.1), hung(-HANG_LENGTH), hung(ACROSS.bend), rackPoint(x, PASS.along, Math.abs(top.x - x) < 0.6 ? 1.6 : HAND_OUT), rackPoint(x, PASS.along, 0), seat(to, 0)], ACROSS);
+}
+/** File length along that way at which the marble in the hand hangs. */
+export const HUNG = (HANG_LENGTH + 0.1) / ACROSS.drawnOut;
 /** File length from this far in front of a mouth, clear of every flight, down to the tube's lowest place. */
 export const FRONT_OF_MOUTH = PASS.along - FIRST + (PASS.out + 1.15) / ACROSS.drawnOut;
 

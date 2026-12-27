@@ -20,6 +20,8 @@ const LABELLED = 0.4;
 const WALL = 0.47;
 /** Ticks a waiting box takes to step up to the place in front of it. */
 const STEP_UP = 11;
+/** The box in front has cleared the queue at this part of its way. */
+const CLEAR = 0.6;
 const SHAKE = 0.24;
 /** A finished box jumps out over the front, not over its queue: the next box and its first marbles come from there while it is still in the air. */
 const FORWARD = 1.75, ASIDE = [0.5, 1] as const;
@@ -70,22 +72,27 @@ export class RelayBoxes {
 
   private find(dock: number, index: number): Box { return this.boxes.find((box) => box.dock === dock && box.index === index)!; }
 
-  /** Reads the machine after a tick. `jump` puts every box where it belongs at once. */
+  /** Reads the machine after a tick. `jump` puts every box where it belongs at once, whatever it was in the middle of. */
   step(jump = false): void {
     const read = this.machine.readBoxes();
+    if (jump) this.boxes.forEach((box, i) => { const { departure } = read[i]!; box.leap = this.still || departure === null ? -1 : departure * BOX.leaveSeconds; box.gain = 0; box.press.reset(); box.shaken = SHAKE; });
+    // The machine is done with a finished box while it is still in the air: it keeps its label face to the end.
     read.forEach((state, i) => {
-      const box = this.boxes[i]!;
-      const ahead = read.filter((other) => other.dock === state.dock && other.index < state.index && !other.docked && other.departure === null && other.visible && this.waits(other.scale)).length;
-      // The machine is done with a finished box while it is still in the air: it keeps its label face to the end.
-      const along = state.retained || box.leap >= 0 || state.docked && state.scale === 1 || state.departure !== null ? 1 : (state.scale - QUEUE.scale) / (1 - QUEUE.scale);
+      const box = this.boxes[i]!, along = state.retained || box.leap >= 0 || state.docked && state.scale === 1 || state.departure !== null ? 1 : (state.scale - QUEUE.scale) / (1 - QUEUE.scale);
       box.alongBefore = jump ? along : box.along; box.along = along;
-      const coming = this.boxes.find((other, k) => other.dock === box.dock && read[k]!.docked && other.along < 0.6);
-      box.rankBefore = jump ? ahead : box.rank;
-      box.rank = jump ? ahead : coming ? box.rank : this.still ? ahead : Math.max(ahead, box.rank - 1 / STEP_UP);
-      if (state.departure !== null && box.leap < 0 && !this.still) box.leap = 0;
-      else if (box.leap >= 0) box.leap += FIXED_SECONDS;
-      if (jump) { box.leap = this.still || state.departure === null ? -1 : state.departure * BOX.leaveSeconds; box.press.reset(); box.shaken = SHAKE; }
+    });
+    read.forEach((state, i) => {
+      const box = this.boxes[i]!, coming = this.boxes.find((other, k) => other.dock === box.dock && read[k]!.docked && other.along < 1);
+      const ahead = read.filter((other) => other.dock === state.dock && other.index < state.index && !other.docked && other.departure === null && other.visible && this.waits(other.scale)).length;
+      // Nobody steps up before the box in front is well on its way to the dock.
+      const held = coming && coming.along < CLEAR;
+      box.rankBefore = box.rank;
+      if (jump) box.rankBefore = box.rank = ahead + (coming === box ? 0 : held ? 1 : coming && !this.still ? (1 - coming.along) / (1 - CLEAR) : 0);
+      else if (!held) box.rank = this.still ? ahead : Math.max(ahead, box.rank - 1 / STEP_UP);
+      if (!jump && state.departure !== null && box.leap < 0 && !this.still) box.leap = 0;
+      else if (!jump && box.leap >= 0) box.leap += FIXED_SECONDS;
       box.shown = box.leap >= 0 ? box.leap < LEAP_SECONDS : state.visible && (state.departure === null || !this.still);
+      if (jump) return;
       box.press.step(FIXED_SECONDS);
       box.shaken = Math.min(SHAKE, box.shaken + FIXED_SECONDS);
     });

@@ -2,10 +2,13 @@ import * as THREE from 'three';
 import { OBB } from 'three/examples/jsm/math/OBB.js';
 import { vi } from 'vitest';
 import type { GameServices } from '../../src/engine/contracts';
+import type { Stage } from '../../src/engine/stage';
 import { RelayRuntime } from '../../src/gameplays/relay';
 import { RELAY_BOARDS, type RelayDef } from '../../src/relay/boards';
 import { RADIUS } from '../../src/relay/layout';
 import type { RelayMarbles } from '../../src/view/relay-marbles';
+import { RelayScene } from '../../src/view/relay-scene';
+import type { RelayEvent, RelayMachine } from '../../src/relay/machine';
 import { browser } from './tube-stage';
 
 interface Seen { readonly dropped: boolean; readonly flown: number; readonly flownBefore: number; readonly dock: number; readonly box: number; readonly slot: number }
@@ -22,7 +25,28 @@ export interface RelayProbe {
   readonly marbles: RelayMarbles;
   readonly boxes: { readonly shells: THREE.InstancedMesh; readonly aprons: THREE.InstancedMesh; readonly floors: THREE.InstancedMesh; readonly boxes: readonly { readonly dock: number; readonly index: number; readonly group: THREE.Group; readonly leap: number; readonly along: number; readonly alongBefore: number }[] };
   readonly resting: boolean;
-  step(events: readonly never[]): void; jumped(): void; aboutToStep(): void;
+  readonly slots: readonly { readonly mesh: THREE.InstancedMesh }[];
+  readonly prints: ReadonlyMap<string, THREE.Material>;
+  readonly rim: THREE.MeshStandardMaterial; readonly camera: THREE.Camera;
+  readonly sparks: { readonly mesh: THREE.Mesh<THREE.InstancedBufferGeometry>; readonly heat: number };
+  readonly travel: number; readonly travelBefore: number;
+  step(events: readonly RelayEvent[]): void; aboutToStep(): void; render(alpha: number, seconds: number): void;
+}
+
+/** Everything a frame shows, part by part, in numbers that can be compared. */
+export function picture(view: RelayProbe, alpha: number): Record<string, unknown> {
+  const round = (all: ArrayLike<number>, count = all.length): string => Array.from({ length: count }, (_, i) => Math.round(all[i]! * 1e4) / 1e4 + 0).join(), many = (mesh: THREE.InstancedMesh, colors = true): string => `${mesh.count}: ${round(mesh.instanceMatrix.array, mesh.count * 16)}${colors && mesh.instanceColor ? ` in ${round(mesh.instanceColor.array, mesh.count * 3)}` : ''}`;
+  view.render(alpha, 0);
+  const at = new THREE.Matrix4(), { crowd, boxes } = view;
+  return {
+    marbles: crowd.drawn.map((id, i) => { crowd.mesh.getMatrixAt(i, at); return `${id}: ${round(at.elements)}`; }),
+    lids: many(view.lids), rails: many(view.rails), gates: many(view.gates),
+    marks: view.marks.map((mark) => { if (!mark.visible) return null; mark.updateMatrix(); return `${[...view.prints].find(([, print]) => print === mark.material)?.[0]} ${round(mark.matrix.elements)}`; }),
+    slots: view.slots.map(({ mesh }) => many(mesh)),
+    boxes: boxes.boxes.map(({ group, dock, index }) => { const badge = group.children[0]!; badge.updateMatrix(); return group.visible ? `${dock}:${index} ${round(group.matrix.elements)} ${round(badge.matrix.elements)}` : null; }),
+    shells: many(boxes.shells), labels: many(boxes.aprons), floors: many(boxes.floors),
+    ring: view.jam.visible, belt: round([view.travelBefore + (view.travel - view.travelBefore) * alpha]), rim: round(view.rim.color.toArray()), sparks: view.sparks.mesh.visible ? view.sparks.mesh.geometry.instanceCount : 0, heat: round([view.sparks.heat]), camera: round(view.camera.position.toArray()),
+  };
 }
 
 /** The real runtime and view on a stage that draws nothing. Every marble drawn notes whose it is. */
@@ -34,12 +58,17 @@ export function openRelay(board: string | RelayDef, reduced = false) {
   const renderer = new Proxy({}, { get: (_, key) => key === 'getClearColor' ? (into: THREE.Color) => into : key === 'domElement' ? canvas : () => 0 });
   const stage = { canvas, renderer, rect: { left: 0, top: 0, width: 375, height: 690 }, createScene: () => new THREE.Scene(), disposeScene: () => undefined, lightFrom: () => undefined, fitShadows: () => undefined, draw: () => undefined };
   const runtime = new RelayRuntime(typeof board === 'string' ? RELAY_BOARDS.find(({ id }) => id === board)! : board, { stage } as unknown as GameServices);
-  const view = (runtime as unknown as { view: RelayProbe }).view, crowd = view.crowd as unknown as { drawn: number[]; set(id: number, ...rest: number[]): void; commit(): void }, set = crowd.set.bind(crowd), commit = crowd.commit.bind(crowd);
+  return { runtime, view: noted((runtime as unknown as { view: RelayProbe }).view), game: runtime.machine, stage: stage as unknown as Stage };
+}
+/** A second view of a game in progress, which has seen nothing of what came before. */
+export const freshView = (stage: Stage, game: RelayMachine): RelayProbe => noted(new RelayScene(stage, game) as unknown as RelayProbe);
+function noted(view: RelayProbe): RelayProbe {
+  const crowd = view.crowd as unknown as { drawn: number[]; set(id: number, ...rest: number[]): void; commit(): void }, set = crowd.set.bind(crowd), commit = crowd.commit.bind(crowd);
   crowd.drawn = [];
   let fresh = true;
   crowd.set = (marble, ...rest) => { if (fresh) { crowd.drawn.length = 0; fresh = false; } if ((rest[7] ?? 1) > 0.001) crowd.drawn.push(marble); set(marble, ...rest); };
   crowd.commit = () => { if (fresh) crowd.drawn.length = 0; fresh = true; commit(); };
-  return { runtime, view, game: runtime.machine };
+  return view;
 }
 
 /** No marble and margin asks further than this. */

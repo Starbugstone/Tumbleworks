@@ -80,8 +80,6 @@ export class RelayScene {
   private readonly shake = new Shake();
   private readonly seen: Seen[];
   private readonly lidBefore: number[];
-  /** The colour a lid keeps while it slides back up over an emptied tube. */
-  private readonly lidColor: (Color | null)[];
   private readonly reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   private readonly framing: Point3[];
   private travel = 0;
@@ -138,7 +136,6 @@ export class RelayScene {
     this.rails = instanced(railGeometry(), plastic);
     this.gates = instanced(gateGeometry(), plastic);
     this.lidBefore = game.def.tubes.map(() => 0);
-    this.lidColor = game.def.tubes.map(() => null);
     // Every pattern is built and compiled before the first frame, though no tube is closed yet.
     for (const color of game.colors) decal(color, 1, this.prints);
     this.marks = game.def.tubes.map((_, tube) => {
@@ -173,7 +170,7 @@ export class RelayScene {
   /** A crate's tap is seen on its own frame: its lid is on its way up and flecks fly off it. */
   tipped(tube: number): void { this.pictured = false; this.sparks.tap(rackPoint(tubeX(tube), LID.bottom + 0.35, 0.7)); }
   refuse(tube: number): void { this.pictured = false; this.marbles.hop(tube, 3.4); }
-  /** The clock went back: nothing may be blended across the jump. */
+  /** The clock went back. Everything the eye was following is gone: the picture comes from the machine as it now is, and from nothing else. */
   jumped(): void {
     const { game } = this;
     this.pictured = this.restingWin = false;
@@ -185,7 +182,8 @@ export class RelayScene {
     this.read();
     for (const seen of this.seen) { Object.assign(seen.before, seen.now); seen.flownBefore = seen.flown; seen.age = 9; }
     game.def.tubes.forEach((_, tube) => { this.lidBefore[tube] = game.lid(tube); });
-    this.travelBefore = this.travel;
+    this.travelBefore = this.travel = game.machine.beltDistance;
+    this.pace = this.turning;
     this.warmth = beltWarmth(game.machine.rules.occupancy / game.machine.board.beltCapacity);
   }
   setPace(speed: number): void { this.weight = landingWeight(speed); }
@@ -209,7 +207,6 @@ export class RelayScene {
   step(events: readonly RelayEvent[]): void {
     const { game } = this;
     if (!this.resting) this.pictured = false;
-    game.def.tubes.forEach((_, tube) => { if (game.closed(tube)) this.lidColor[tube] = game.rack.tubes[tube]![0]!; });
     this.marbles.step();
     this.read();
     this.boxes.step();
@@ -232,13 +229,13 @@ export class RelayScene {
     if (this.weight === 1) this.trail();
     if (game.status !== 'won') this.sparks.step(FIXED_SECONDS);
     // The belt starts with the tap and rolls to a stop when it has nothing left to carry.
-    const { carrying, halted } = game, target = carrying && !halted ? 1 : 0;
-    this.pace = target ? Math.min(1, this.pace + 0.125) : Math.max(0, this.pace - 0.05);
+    this.pace = this.turning ? Math.min(1, this.pace + 0.125) : Math.max(0, this.pace - 0.05);
     this.travelBefore = this.travel;
     this.travel += RACEWAY.speed * FIXED_SECONDS * this.pace;
     const warm = beltWarmth(game.machine.rules.occupancy / game.machine.board.beltCapacity);
     this.warmth = Math.abs(warm - this.warmth) < 0.004 ? warm : this.warmth + (warm - this.warmth) * 0.12;
   }
+  private get turning(): number { return this.game.carrying && !this.game.halted ? 1 : 0; }
   private trail(): void {
     this.seen.forEach(({ before, now, dropped, flown }, id) => {
       const x = now.x - before.x, y = now.y - before.y, z = now.z - before.z, far = x * x + y * y + z * z;
@@ -303,7 +300,7 @@ export class RelayScene {
       const x = tubeX(tube), shut = this.reducedMotion ? Number(game.closed(tube)) : mix(this.lidBefore[tube]!, game.lid(tube), alpha);
       const open = this.reducedMotion ? 0 : Math.max(0, ...game.runs.map((run) => (run.kind === 'down' && run.from === tube ? gateOpen(run, time) : 0)));
       gates.setMatrixAt(tube, matrix.makeTranslation(x, 0, -GATE_TRAVEL * open).premultiply(RACK));
-      const mark = this.marks[tube]!, color = this.lidColor[tube];
+      const mark = this.marks[tube]!, color = shut ? game.lidColor(tube) : null;
       gates.setColorAt(tube, shut && color ? tint.setHex(containerHex(color)).lerp(GOLD, 1 - shut) : GOLD);
       mark.visible = shut > 0;
       if (!shut || !color) continue;
@@ -327,7 +324,8 @@ export class RelayScene {
       game.rack.tubes.forEach((held, tube) => {
         if (game.closed(tube)) return;
         // A crate that was tipped behind another one keeps its patterns until its marbles go.
-        (game.tipped(tube)?.map((id) => game.machine.marbleColor(id)) ?? held).forEach((each, slot) => { if (each === color) mesh.setMatrixAt(mesh.count++, matrix.makeTranslation(tubeX(tube) + SLOT_MARK.x, FIRST + slot * STEP, SLOT_MARK.out).premultiply(RACK)); });
+        const tipped = game.tipped(tube);
+        (tipped ? new Array<Color>(CAPACITY).fill(tipped) : held).forEach((each, slot) => { if (each === color) mesh.setMatrixAt(mesh.count++, matrix.makeTranslation(tubeX(tube) + SLOT_MARK.x, FIRST + slot * STEP, SLOT_MARK.out).premultiply(RACK)); });
       });
       mesh.instanceMatrix.needsUpdate = true;
     }

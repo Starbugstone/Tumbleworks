@@ -15,6 +15,9 @@ export const CHAINS: Readonly<Record<RelayId, string>> = {
   'relay-3': '04 10 14 15 41 !1 21 24 01 04 23 24 03 32 31 50 52 43 41 34 23 20 !4 !3 !0 !1',
 };
 
+/** Two boxes leave after its third last tip, and two more after the next: what an Undo there has to put back. */
+export const DEPARTURES = '14 15 14 15 21 24 25 24 21 02 01 02 35 34 31 23 !3 !5 !4 !1';
+
 export type Order = { readonly from: number; readonly to: number } | { readonly tube: number };
 export const read = (line: string): Order[] => line.split(' ').map((word) => (word[0] === '!' ? { tube: Number(word[1]) } : { from: Number(word[0]), to: Number(word[1]) }));
 export function give(game: RelayMachine, order: Order): void {

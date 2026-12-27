@@ -123,6 +123,7 @@ export class RelayRuntime implements GameRuntime {
       return [{ type: 'blocked' }];
     }
     this.select(null);
+    this.view.marbles.revised();
     this.view.marbles.drop(true);
     return [{ type: 'move' }];
   }
@@ -162,7 +163,7 @@ export class RelayRuntime implements GameRuntime {
     this.deadEnd = false;
     this.drag.cancel();
     this.select(null);
-    if (back === 'tip') this.view.jumped();
+    if (back === 'tip') this.view.jumped(); else this.view.marbles.revised();
     return true;
   }
 
