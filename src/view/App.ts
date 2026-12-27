@@ -617,10 +617,7 @@ export class App {
     if (this.screen !== 'game') return;
     this.redraw = true;
     this.dismissPrompts();
-    if (keepFocus) {
-      this.focusTarget = target;
-      this.ring.hidden = false;
-    }
+    if (keepFocus) this.pointAt(target, 'keys');
     this.feedback(this.runtime.activate(target));
     this.checkEnding();
     this.refresh();
@@ -637,6 +634,15 @@ export class App {
     this.ring.hidden = true;
     this.focusTarget = null;
     this.setMessage('');
+  }
+
+  /** One ring, two meanings: a hint pulses and leaves by itself; the place the keys have reached is dashed, still, and stays. */
+  private pointAt(target: string, by: 'hint' | 'keys'): void {
+    window.clearTimeout(this.hintTimer);
+    this.focusTarget = target;
+    this.ring.hidden = false;
+    this.ring.classList.toggle('keys', by === 'keys');
+    if (by === 'hint') this.hintTimer = window.setTimeout(() => { this.ring.hidden = true; this.focusTarget = null; }, 6000);
   }
 
   private hint(): void {
@@ -710,10 +716,7 @@ export class App {
       }
       if (event.text) this.setMessage(event.text, 5500, event.type === 'blocked');
       if (event.target) {
-        this.focusTarget = event.target;
-        this.ring.hidden = false;
-        window.clearTimeout(this.hintTimer);
-        this.hintTimer = window.setTimeout(() => { this.ring.hidden = true; this.focusTarget = null; }, 6000);
+        this.pointAt(event.target, 'hint');
       }
     }
   }
@@ -843,7 +846,7 @@ export class App {
         const control = document.createElement('button');
         control.textContent = point.label ?? id;
         control.addEventListener('click', () => { sfx.unlock(); this.activate(id); });
-        control.addEventListener('focus', () => { this.focusTarget = id; this.ring.hidden = false; });
+        control.addEventListener('focus', () => this.pointAt(id, 'keys'));
         return control;
       }));
     }
@@ -1119,8 +1122,8 @@ export class App {
       const keys = Object.keys(this.runtime.targets());
       const index = this.focusTarget ? keys.indexOf(this.focusTarget) : -1;
       const delta = event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 1;
-      this.focusTarget = keys[(index + delta + keys.length) % keys.length] ?? null;
-      this.ring.hidden = false;
+      const next = keys[(index + delta + keys.length) % keys.length];
+      if (next) this.pointAt(next, 'keys');
     } else if ((event.key === 'Enter' || event.key === ' ') && this.focusTarget) {
       event.preventDefault(); sfx.unlock(); this.activate(this.focusTarget, true);
     }

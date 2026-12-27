@@ -245,6 +245,34 @@ test('a hint asked for under the finger goes when a wobble only chooses another 
   await expect(ring).toBeHidden();
 });
 
+test('the keys take a hint over: its ring becomes their own cursor, which stays', async ({ page }) => {
+  await open(page, 'relay-3');
+  // Every timer the page asks for from now on, to be run by hand.
+  await page.evaluate(() => {
+    const timers = new Map<number, () => void>(); let last = 1e6;
+    Object.assign(window, {
+      setTimeout: (run: () => void) => { timers.set(++last, run); return last; }, clearTimeout: (id: number) => { timers.delete(id); },
+      late: () => { for (const [id, run] of [...timers]) { timers.delete(id); run(); } },
+    });
+  });
+  const ring = page.locator('#focus-ring'), late = () => page.evaluate(() => (window as unknown as { late: () => void }).late());
+  for (const order of read('04')) await give(page, order, 40);
+  await page.keyboard.press('h');
+  await expect(ring).not.toHaveClass(/keys/);
+  await late();
+  await expect(ring, 'a hint leaves by itself').toBeHidden();
+  await page.keyboard.press('h');
+  for (const key of ['ArrowRight', 'ArrowLeft']) await page.keyboard.press(key);
+  await late();
+  await expect(ring).toBeVisible();
+  await expect(ring).toHaveClass(/keys/);
+  const before = (await state(page)).rack.map((tube) => tube.length);
+  await page.keyboard.press('h');
+  await page.keyboard.press('Enter');
+  expect((await state(page)).rack.map((tube) => tube.length), 'Enter plays the hint').not.toEqual(before);
+  await expect(ring, 'and what stays is no hint').toHaveClass(/keys/);
+});
+
 test('undo, restart, hint, reload and the same number everywhere', async ({ page }) => {
   await open(page, 'relay-3');
   await expect(page.locator('#level-name')).toHaveText('3 · Relay');
