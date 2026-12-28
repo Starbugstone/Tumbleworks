@@ -16,7 +16,7 @@ const OURS = 'tumbleworks.breaks.preview.';
 const SHOTS = 'output/current/breaks';
 const SOLUTIONS = Object.fromEntries(TUBE_BOARDS.map(board => [board.id, board.solution]));
 /** Every board that ends a stop here, and the levels won before it. Each is sorted once by finger, below; only then may the tests about ads be quick with it. */
-const BOARDS: Record<string, number> = { 'tube-32': 8, 'tube-38': 11, 'tube-39': 14, 'tube-44': 29 };
+const BOARDS: Record<string, number> = { 'tube-32': 8, 'tube-38': 11, 'tube-39': 14, 'tube-40': 17, 'tube-41': 20, 'tube-44': 29 };
 
 const panel = (page: Page) => page.locator('.stop-break');
 const consent = (page: Page) => page.locator('#pretend-consent');
