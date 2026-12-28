@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { relative } from 'node:path';
 import { defineConfig } from 'vitest/config';
 import { BaseSequencer, type TestSpecification } from 'vitest/node';
@@ -20,6 +21,9 @@ const shippingWorldTests = [
   'village-cinematic', 'village-cinematic-camera', 'village-cinematic-hardware',
   'village-cinematic-scene', 'village-cinematic-visibility', 'windward-ridge', 'starwatch-terrace',
 ].map(name => `tests/world/${name}.test.ts`);
+// Vitest takes a listed file that is gone for a pattern without a match, and would leave a renamed one out without a word.
+const goneTests = process.env.VITEST ? shippingWorldTests.filter(path => !existsSync(path)) : [];
+if (goneTests.length) throw new Error(`Listed in vite.config.ts, but not a test any more: ${goneTests.join(', ')}`);
 const research = process.env.TW_VILLAGE_RESEARCH === '1';
 
 // `npm run test:quick` leaves out the few files that take most of the time; `npm run test:heavy` runs only those. CI runs both.

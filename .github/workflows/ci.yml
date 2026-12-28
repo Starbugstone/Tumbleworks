@@ -64,7 +64,7 @@ jobs:
   # except the viewport sweep and the frame timings, which stay local.
   browser:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -94,7 +94,7 @@ jobs:
           name: timings-browser-${{ matrix.part }}
           path: output/current/browser-tests/seconds.json
           retention-days: 7
-      - name: Keep the pictures
+      - name: Keep the pictures, and the trace of what failed
         if: always() && (github.event_name == 'workflow_dispatch' || failure())
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -102,6 +102,7 @@ jobs:
           path: |
             output/current/**/*.png
             output/current/**/error-context.md
+            output/current/playwright/**/trace.zip
           retention-days: 7
 
   hosting:

@@ -108,10 +108,15 @@ gh run download <run id> --pattern 'timings-*' --dir output/timings && npm run t
 GitHub’s machines vary by about 15% from run to run, and a slow run moves quick files out of the everyday run. Refresh the times
 when the parts have drifted apart or tests were added, not after every run, and undo it if files that nobody touched change lanes.
 
+**A new browser spec joins the full run by itself, and the gate only by hand.** Pull requests and deployments play the specs
+named in `GATE` in [scripts/browser-tests.ts](../scripts/browser-tests.ts). Add a spec there when a deployment must not go out
+without it. A listed test that is skipped fails the run, except the six that need the hosting build.
+
 **Browser tests draw only what somebody looks at.** There is no graphics card behind them, so filling the canvas used to
 take most of their time, and slowed the game itself to a few frames a second. A spec imports `test` from
-[tests/fixtures/undrawn.ts](../tests/fixtures/undrawn.ts): scenes, poses, shaders and draw calls run on every frame, the
-pixels of the visible canvas only for `page.screenshot`. Import Playwright's own `test` where the pixels or their cost
+[tests/fixtures/undrawn.ts](../tests/fixtures/undrawn.ts): scenes, poses, shaders and draw calls run on every frame, and
+only the pixels of the visible canvas are left out. `page.screenshot` replays the last frame the game drew by itself and never
+asks it for one, so a redraw the game forgot is missing from the picture too. Import Playwright's own `test` where the pixels or their cost
 are the subject, as [clear-glass](../tests/e2e/clear-glass.spec.ts), [smoke](../tests/e2e/smoke.spec.ts) and the
 performance specs do. Reach the state under test directly, through the rules and `app.advance`, and spend real touches on
 the step the test is about.
