@@ -286,7 +286,6 @@
   "picker.spec.ts › the menu shows only the three named levels of the current round without scrolling": 7.7,
   "picker.spec.ts › the next map stop resumes its first unfinished game": 18.3,
   "polish.spec.ts › Funnel Sort controls follow exposed trays, disappear when empty and return on undo": 12.3,
-  "polish.spec.ts › a second finger can pour while the first holds fast forward": 13.9,
   "polish.spec.ts › fast forward runs the machine three times faster only while held, and never after the level ends": 15.9,
   "polish.spec.ts › lorry final-colour markers survive a pour and undo while the exposed colour changes": 8.8,
   "polish.spec.ts › retired matching levels fall back safely without losing sorting progress or sound preference": 8.6,

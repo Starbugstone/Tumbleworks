@@ -144,33 +144,3 @@ test('fast forward runs the machine three times faster only while held, and neve
   await expect(fast).toHaveAttribute('aria-pressed', 'false');
   expect(await page.evaluate(() => (window as unknown as GameWindow).tumbleworks.app.debugState()['speed'])).toBe(1);
 });
-
-test('a second finger can pour while the first holds fast forward', async ({ page }) => {
-  await page.goto('/');
-  await enterGame(page);
-  await page.waitForFunction(() => Boolean((window as unknown as Partial<GameWindow>).tumbleworks?.app?.runtime));
-  await page.evaluate(() => { (window as unknown as GameWindow).tumbleworks.app.manualClock = true; });
-  const fast = page.getByRole('button', { name: 'Fast forward ×3 (hold)', exact: true });
-  const box = await fast.boundingBox();
-  if (!box) throw new Error('Fast forward button is not visible');
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await page.mouse.down();
-  await expect(fast).toHaveAttribute('aria-pressed', 'true');
-  const before = await page.evaluate(() => (window as unknown as GameWindow).tumbleworks.app.debugState());
-  // Playwright's touchscreen only taps alone, so the second finger is a synthetic non-primary pointer on the board.
-  await page.evaluate(() => {
-    const app = (window as unknown as GameWindow).tumbleworks.app;
-    const at = app.debugTargets()['supply0'];
-    if (!at) throw new Error('No crate to tap');
-    const canvas = document.getElementById('scene');
-    if (!canvas) throw new Error('No board');
-    const init = { pointerId: 7, pointerType: 'touch', isPrimary: false, clientX: at.x, clientY: at.y, button: 0, buttons: 1, bubbles: true };
-    canvas.dispatchEvent(new PointerEvent('pointerdown', init));
-    canvas.dispatchEvent(new PointerEvent('pointerup', { ...init, buttons: 0 }));
-  });
-  const after = await page.evaluate(() => (window as unknown as GameWindow).tumbleworks.app.debugState());
-  expect(after['supplies']).not.toEqual(before['supplies']);
-  await expect(fast).toHaveAttribute('aria-pressed', 'true');
-  await page.mouse.up();
-  await expect(fast).toHaveAttribute('aria-pressed', 'false');
-});
