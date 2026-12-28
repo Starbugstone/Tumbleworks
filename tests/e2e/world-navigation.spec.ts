@@ -1,5 +1,6 @@
 import { openMenuSettings } from '../fixtures/picker';
 import type { Page } from '@playwright/test';
+import type { CanvasTexture } from 'three';
 import { CAMPAIGN } from '../../src/campaign';
 import type { App } from '../../src/view/App';
 import type { ValleyOverview } from '../../src/view/valley-overview';
@@ -135,6 +136,35 @@ test('visiting the wider valley preserves an unfinished puzzle and its Undo stat
   expect(await page.evaluate(() => (window as unknown as GameWindow).tumbleworks.app.replay().fingerprint)).toBe(accepted);
   await page.getByRole('button', { name: 'Undo', exact: true }).tap();
   expect(await page.evaluate(() => (window as unknown as GameWindow).tumbleworks.app.replay().fingerprint)).toBe(initial);
+});
+
+test('the sea of the overview is painted for the screen as it is now, also after the browser’s bars come or go', async ({ page }) => {
+  await page.setViewportSize(PHONE);
+  await page.goto('/'); await ready(page); await overview(page);
+  for (const height of [PHONE.height - 70, PHONE.height + 60, PHONE.height]) {
+    await resizeHeld(page, { width: PHONE.width, height });
+    const sea = await page.evaluate(() => {
+      const { app } = (window as unknown as GameWindow).tumbleworks, { renderer } = app.stage, gl = renderer.getContext() as WebGL2RenderingContext;
+      while (gl.getError() !== gl.NO_ERROR) { /* only what this frame raises counts */ }
+      app.advance(1 / 60);
+      const error = gl.getError(), chart = app.world.valley!.scene.background as CanvasTexture<HTMLCanvasElement>, { width, height } = chart.image;
+      // What the card holds, against what was painted: its first row is the bottom of the chart.
+      const kept = gl.createFramebuffer(), held = new Uint8Array(4), painted = chart.image.getContext('2d')!, bound = gl.getParameter(gl.FRAMEBUFFER_BINDING) as WebGLFramebuffer | null;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, kept);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, (renderer.properties.get(chart) as { __webglTexture: WebGLTexture }).__webglTexture, 0);
+      let off = 0;
+      for (let row = 1; row < 24; row++) for (let column = 1; column < 12; column++) {
+        const x = Math.floor(column * width / 12), y = Math.floor(row * height / 24), [r, g, b] = painted.getImageData(x, y, 1, 1).data;
+        gl.readPixels(x, height - 1 - y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, held);
+        off = Math.max(off, Math.abs(held[0]! - r!), Math.abs(held[1]! - g!), Math.abs(held[2]! - b!));
+      }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, bound); gl.deleteFramebuffer(kept);
+      return { error, height, off };
+    });
+    expect(sea.height).toBe(height);
+    expect(sea.error).toBe(0);
+    expect(sea.off, `at ${height} px`).toBeLessThanOrEqual(3);
+  }
 });
 
 test('French overview labels wrap without clipping on the phone and existing desktop layout', async ({ page }) => {
