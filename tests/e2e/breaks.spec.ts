@@ -102,11 +102,7 @@ test('the first stops say nothing; then one question, off unless allowed', async
   await expect(panel(page), 'nothing after the third stop').toHaveCount(0);
 
   const footer = await play(page).boundingBox();
-  await page.evaluate(([key, ids]) => localStorage.setItem(key, JSON.stringify({ completed: ids, muted: false, current: null })),
-    [PROGRESS, CAMPAIGN.slice(0, 11).map(level => level.id)] as const);
-  await page.reload();
-  await settled(page);
-  await finishStop(page);
+  await playOn(page, 11);
   await expect(panel(page)).toBeVisible({ timeout: 60_000 });
   await expect(panel(page)).toContainText('Allow ads between stops?');
   expect(await play(page).boundingBox(), 'the footer has not moved').toEqual(footer);
@@ -154,7 +150,7 @@ test('allow, offer, ad and close, then withdraw in Settings', async ({ page }) =
   expect(await view(page), 'keys pressed in the window never reached the map').toEqual(before);
   await expect(ad(page), 'allowing shows no ad').toHaveCount(0);
 
-  await nextStop(page, 14);
+  await comeBack(page, 14);
   await expect(panel(page)).toContainText('Ad break', { timeout: 60_000 });
   await clear(page);
   await page.screenshot({ path: `${SHOTS}/offer-en.png` });
@@ -184,7 +180,7 @@ test('allow, offer, ad and close, then withdraw in Settings', async ({ page }) =
   await expect(row.locator('button', { hasText: 'Off' })).toHaveAttribute('aria-pressed', 'true');
   expect((await saved(page)).ours).toEqual(['choice', 'last']);
   await closeMenu(page);
-  await nextStop(page, 17);
+  await comeBack(page, 17);
   await rested(page);
   await expect(panel(page), 'off means nothing more').toHaveCount(0);
 });
@@ -203,14 +199,22 @@ const sound = (page: Page) => page.evaluate(async () => {
   return { hushed: sfx.hushed, gain: sfx.master?.gain.value };
 });
 
-/** Skips the next stop's first two puzzles, reloads as a returning player would, and wins the third. */
-async function nextStop(page: Page, completed: number): Promise<void> {
+/** Solves the next stop's first two puzzles in the save, which the game reads each time it needs it. */
+const skipTo = (page: Page, completed: number) => page.evaluate(([key, ids]) =>
+  localStorage.setItem(key, JSON.stringify({ completed: ids, muted: false, current: null })),
+  [PROGRESS, CAMPAIGN.slice(0, completed).map(level => level.id)] as const);
+/** Goes on to win the next stop's last puzzle without leaving the page. */
+async function playOn(page: Page, completed: number): Promise<void> {
+  await skipTo(page, completed);
+  await finishStop(page);
+}
+/** The same for a returning player, whose answers have to survive a reload. */
+async function comeBack(page: Page, completed: number): Promise<void> {
   await returning(page, completed);
   await finishStop(page);
 }
 async function returning(page: Page, completed: number): Promise<void> {
-  await page.evaluate(([key, ids]) => localStorage.setItem(key, JSON.stringify({ completed: ids, muted: false, current: null })),
-    [PROGRESS, CAMPAIGN.slice(0, completed).map(level => level.id)] as const);
+  await skipTo(page, completed);
   await page.reload();
   await settled(page);
 }
@@ -254,18 +258,20 @@ test('no ad, a slow ad and moving on', async ({ page }) => {
   await expect(panel(page)).toContainText('No ad this time.');
   await expect(panel(page)).toHaveCount(0, { timeout: 10_000 });
 
+  await skipTo(page, 14);
   await page.goto('/?ads=preview&pace=every&ad=slow');
-  await nextStop(page, 14);
+  await settled(page);
+  await finishStop(page);
   await panel(page).getByRole('button', { name: 'Show ad' }).tap({ timeout: 60_000 });
   await expect(panel(page)).toContainText('Loading…');
   await expect(panel(page)).toContainText('No ad this time.', { timeout: 8000 });
 
-  await nextStop(page, 17);
+  await playOn(page, 17);
   await panel(page).getByRole('button', { name: 'Show ad' }).tap({ timeout: 60_000 });
   await panel(page).getByRole('button', { name: 'Cancel' }).tap();
   await expect(panel(page)).toHaveCount(0);
 
-  await nextStop(page, 20);
+  await playOn(page, 20);
   await panel(page).getByRole('button', { name: 'Show ad' }).tap({ timeout: 60_000 });
   await play(page).tap();
   await expect.poll(async () => (await app(page)).screen).toBe('game');
@@ -285,12 +291,12 @@ test('the offer leaves with the menu or a touch elsewhere', async ({ page }) => 
   await closeMenu(page);
   await expect(panel(page)).toHaveCount(0);
 
-  await nextStop(page, 14);
+  await playOn(page, 14);
   await expect(panel(page)).toBeVisible({ timeout: 60_000 });
   await page.touchscreen.tap(187, 540);
   await expect(panel(page)).toHaveCount(0);
 
-  await nextStop(page, 17);
+  await playOn(page, 17);
   await settled(page);
   await expect(panel(page), 'the building is still rising').toHaveCount(0);
   await page.touchscreen.tap(187, 540);
@@ -307,7 +313,8 @@ test('a hidden tab ends an offer and never earns one', async ({ page }) => {
   await hide(page, true);
   await expect(panel(page)).toHaveCount(0);
 
-  await returning(page, 14);
+  await hide(page, false);
+  await skipTo(page, 14);
   await play(page).tap();
   await playTube(page);
   await hide(page, true);
@@ -409,7 +416,7 @@ test('a reload between the third win and Build keeps the win and the building, a
   // Only the bookmark moves on, to the first level still to play.
   expect((await saved(page)).progress).toEqual({ ...before, current: CAMPAIGN[12]!.id, poured: expect.any(Number) });
   // The next stop offers as usual, once.
-  await nextStop(page, 14);
+  await playOn(page, 14);
   await expect(panel(page)).toBeVisible({ timeout: 60_000 });
   await expect(panel(page)).toHaveCount(1);
 });
@@ -511,7 +518,7 @@ test('French, and the desktop layout', async ({ page }) => {
   await consent(page).getByRole('button', { name: 'Accepter' }).click();
   await expect(panel(page)).toContainText('Publicités activées.');
   await page.setViewportSize({ width: 375, height: 690 });
-  await nextStop(page, 14);
+  await playOn(page, 14);
   await expect(panel(page)).toContainText('Pause publicitaire', { timeout: 60_000 });
   await clear(page);
   await page.screenshot({ path: `${SHOTS}/offer-fr.png` });
