@@ -66,8 +66,8 @@ interface TruckVisual {
 /** One load dropping in shoves the lorry about a tenth of a unit toward its cab; a stream of them holds it there, humming. */
 const RECOIL_KICK = 3;
 const SWELL_KICK = 9;
-/** The last lorry: how high it is shown, the part of the toy's height its length and of its width a pair takes, its largest size, the height it reaches before it may turn, and its lean. */
-const EXIT = { rise: 4.2, length: 0.8, pair: 0.55, most: 1.7, clear: 1.4, tilt: 0.22 } as const;
+/** The last lorry: how high it is shown, the part of the toy's height and of its width its length may take, for it turns there, the part of the width a pair takes, its largest size, the height it reaches before it may turn, and its lean. */
+const EXIT = { rise: 4.2, length: 0.75, across: 0.77, pair: 0.55, most: 1.7, clear: 1.4, tilt: 0.22 } as const;
 const within = (value: number, limit: number): number => Math.max(-limit, Math.min(limit, value));
 /** The loop counts as filling up from here; the belt warms steadily from this share to full. */
 const BUSY = 0.7;
@@ -334,14 +334,14 @@ export class LoopScene {
     const last = this.machine.readTrucks().filter((truck) => truck.retained);
     if (!last.length) return 0;
     this.sparks.dim();
-    // Straight up from its bay, then over the middle of the toy: the camera looks nearly straight down, so rising alone hardly shows.
-    const toy = this.toy ?? { x: 0, y: 52, width: innerWidth, height: innerHeight - 132 }, across = (toy.x + toy.width / 2) / innerWidth, up = DECK_TOP + EXIT.rise;
-    const pixels = pixelsPerUnit(this.camera, pointUnder(this.camera, across, (toy.y + toy.height / 2) / innerHeight, 'y', up), innerWidth), longest = Math.max(...last.map((truck) => truck.bedLength)) + TRUCK.cabLength;
-    const size = Math.min(EXIT.most, toy.height * EXIT.length / pixels / longest, Math.min(toy.width, 480) * EXIT.pair / pixels / (last.length * TRUCK.bedWidth));
-    // The cab reaches further down the screen than the bed does up.
-    const at = pointUnder(this.camera, across, (toy.y + toy.height / 2 - TRUCK.cabLength / 4 * size * pixels) / innerHeight, 'y', up);
-    this.exit = new LastExit(last.map((truck) => ({ lane: truck.lane, index: truck.index, x: truck.x, y: DECK_TOP, z: this.machine!.mouthZ(truck.lane) + truck.bedLength / 2, halfWidth: TRUCK.bedWidth / 2 + 0.06, tint: COLORS[truck.finalColor].hex })),
-      { at, size, clear: DECK_TOP + EXIT.clear, tilt: EXIT.tilt, slip: 0 }, share, this.reducedMotion);
+    const longest = Math.max(...last.map((truck) => truck.bedLength)) + TRUCK.cabLength, up = DECK_TOP + EXIT.rise;
+    this.exit = new LastExit(last.map((truck) => ({ lane: truck.lane, index: truck.index, x: truck.x, y: DECK_TOP, z: this.machine!.mouthZ(truck.lane) + truck.bedLength / 2, halfWidth: TRUCK.bedWidth / 2 + 0.06, tint: COLORS[truck.finalColor].hex })), () => {
+      // Straight up from its bay, then over the middle of the toy: the camera looks nearly straight down, so rising alone hardly shows.
+      const toy = this.toy ?? { x: 0, y: 52, width: innerWidth, height: innerHeight - 132 };
+      const at = pointUnder(this.camera, (toy.x + toy.width / 2) / innerWidth, (toy.y + toy.height * 0.51) / innerHeight, 'y', up), pixels = pixelsPerUnit(this.camera, at, innerWidth);
+      const size = Math.min(EXIT.most, Math.min(toy.height * EXIT.length, toy.width * EXIT.across) / pixels / longest, Math.min(toy.width, 480) * EXIT.pair / pixels / (last.length * TRUCK.bedWidth));
+      return { at, size, clear: DECK_TOP + EXIT.clear, tilt: EXIT.tilt, slip: 0, pivot: TRUCK.cabLength / 2 };
+    }, share, this.reducedMotion);
     this.roster?.unpin(true);
     if (this.reducedMotion) this.endExit();
     return this.exit.burstsIn;
@@ -359,6 +359,7 @@ export class LoopScene {
     if (exit?.step(seconds, this.sparks)) {
       exit.burst(this.sparks, this.camera);
       this.dispatch!.celebrate(this.wave, this.yard!.corners, this.camera, this.sparks, exit.share, false);
+      seconds = exit.since;
     }
     if (this.wave.active) {
       this.wave.step(seconds, this.sparks);

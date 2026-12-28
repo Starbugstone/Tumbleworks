@@ -3,22 +3,24 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { GameServices } from '../../src/engine/contracts';
 import { ConveyorRuntime } from '../../src/gameplays/conveyor';
 import { LoopRuntime } from '../../src/gameplays/loop';
+import { replayOnto } from '../../src/engine/replay';
 import { LOOP_BOARDS } from '../../src/loop/boards';
 import { BOX, MARBLE_RADIUS } from '../../src/machine/layout';
 import { initPhysics } from '../../src/machine/machine';
 import { RELAY_BOARDS } from '../../src/relay/boards';
 import { BOARDS } from '../../src/sim/boards';
-import { BURST_AT, type ExitPose, type LastExit } from '../../src/view/last-exit';
+import { BURST_AT, type LastExit } from '../../src/view/last-exit';
 import { openRelay } from '../fixtures/relay-stage';
 import { stillStage } from '../fixtures/still-stage';
+import { FAST_WITNESSES } from '../witnesses';
 
 beforeAll(initPhysics);
 afterEach(() => vi.unstubAllGlobals());
 
 interface Piece { retained: boolean; dock?: number; lane?: number; index: number }
-interface View { scene: THREE.Scene; camera: THREE.PerspectiveCamera; exit: LastExit | null; toy?: { y: number; height: number }; machine: { readBoxes?(): Piece[]; readTrucks?(): Piece[] }; trucks?: Map<string, { group: THREE.Group }>; boxes?: Map<string, { group: THREE.Group }>; dispatch: THREE.Group; celebrate(): number; resize(): void }
+interface View { stage: { renderer: { domElement: unknown } }; sparks: { live: { kind: number; age: number; life: number }[] }; scene: THREE.Scene; camera: THREE.PerspectiveCamera; exit: LastExit | null; toy?: { y: number; height: number }; machine: { readBoxes?(): Piece[]; readTrucks?(): Piece[] }; trucks?: Map<string, { group: THREE.Group }>; boxes?: Map<string, { group: THREE.Group }>; dispatch: THREE.Group; celebrate(): number; resize(): void }
 /** What a last box fills, with its label face and the marbles in it. */
-const LOAD = new THREE.Box3(new THREE.Vector3(-BOX.halfWidth, 0, -BOX.halfDepth), new THREE.Vector3(BOX.halfWidth, BOX.floorThickness + 2 * MARBLE_RADIUS + 0.04, 0.8));
+const LOAD = new THREE.Box3(new THREE.Vector3(-BOX.halfWidth, 0, -BOX.halfDepth), new THREE.Vector3(BOX.halfWidth, BOX.floorThickness + 2 * MARBLE_RADIUS + 0.04, 1));
 
 interface Solid { readonly a: THREE.Vector3; readonly b: THREE.Vector3; readonly c: THREE.Vector3; readonly box: THREE.Box3 }
 /** Every triangle of the machine as it stands once its last cargo has left. */
@@ -42,17 +44,17 @@ function machineTriangles(scene: THREE.Scene, moving: ReadonlySet<THREE.Object3D
 }
 
 const STEP = 1 / 60;
-/** Plays the exit in steps and names what it runs into: the machine, its partner, or the edge of the free part of the screen. */
-function faults(exit: LastExit, shape: THREE.Box3, all: readonly Solid[], camera: THREE.PerspectiveCamera, floor = 474): string[] {
-  const found: string[] = [], pose: ExitPose = { x: 0, y: 0, z: 0, size: 1, squash: 0, tilt: 0, turn: 0 }, group = new THREE.Group(), inverse = new THREE.Matrix4(), local = new THREE.Triangle(), bounds = new THREE.Box3();
+/** Plays the exit in steps, exactly as the scenes draw it, and names what it runs into: the machine, its partner, or the edge of the free part of the screen. */
+function faults(exit: LastExit, shapes: readonly THREE.Box3[], all: readonly Solid[], camera: THREE.PerspectiveCamera, floor = 474): string[] {
+  const found: string[] = [], group = new THREE.Group(), inverse = new THREE.Matrix4(), local = new THREE.Triangle(), bounds = new THREE.Box3();
   const place = (i: number): void => {
-    exit.pose(i, pose);
-    group.position.set(pose.x, pose.y, pose.z); group.rotation.set(pose.tilt, pose.turn, 0); group.scale.setScalar(pose.size);
-    group.updateMatrix(); inverse.copy(group.matrix).invert(); bounds.copy(shape).applyMatrix4(group.matrix);
+    const { lane, index } = exit.pieces[i]!;
+    expect(exit.place(lane, index, group)).toBe(true);
+    group.updateMatrix(); inverse.copy(group.matrix).invert(); bounds.copy(shapes[i]!).applyMatrix4(group.matrix);
   };
   // Only what lies somewhere along the way needs a closer look at every step.
   const swept = new THREE.Box3();
-  for (let age = 0; age < BURST_AT; age += STEP) { exit.age = age; exit.pieces.forEach((_, i) => { place(i); swept.union(bounds); }); }
+  for (let age = STEP; age < BURST_AT; age += STEP) { exit.age = age; exit.pieces.forEach((_, i) => { place(i); swept.union(bounds); }); }
   const triangles = all.filter(({ box }) => swept.intersectsBox(box));
   const touching = (i: number, only?: ReadonlySet<number>): Set<number> => {
     place(i);
@@ -60,23 +62,24 @@ function faults(exit: LastExit, shape: THREE.Box3, all: readonly Solid[], camera
     triangles.forEach((triangle, t) => {
       if (only?.has(t) || !bounds.intersectsBox(triangle.box)) return;
       local.a.copy(triangle.a).applyMatrix4(inverse); local.b.copy(triangle.b).applyMatrix4(inverse); local.c.copy(triangle.c).applyMatrix4(inverse);
-      if (shape.intersectsTriangle(local)) hit.add(t);
+      if (shapes[i]!.intersectsTriangle(local)) hit.add(t);
     });
     return hit;
   };
-  exit.age = 0;
+  exit.age = 1e-6;
   // It stands on its bay to begin with: only what it did not already stand on can be in its way.
   const under = exit.pieces.map((_, i) => touching(i));
-  for (let age = STEP; age < BURST_AT; age += STEP) {
+  for (let age = STEP / 2; age < BURST_AT; age += STEP / 2) {
     exit.age = age;
     const spans: [number, number][] = [];
     exit.pieces.forEach((_, i) => {
       if (touching(i, under[i]).size) found.push(`machine at ${age.toFixed(2)}`);
       spans.push([bounds.min.x, bounds.max.x]);
-      if (age < 0.5) return;
-      for (const x of [shape.min.x, shape.max.x]) for (const y of [shape.min.y, shape.max.y]) for (const z of [shape.min.z, shape.max.z]) {
+      const { min, max } = shapes[i]!;
+      for (const x of [min.x, max.x]) for (const y of [min.y, max.y]) for (const z of [min.z, max.z]) {
         const at = new THREE.Vector3(x, y, z).applyMatrix4(group.matrix).project(camera), left = (at.x + 1) / 2 * 375, top = (1 - at.y) / 2 * 690;
-        if (left < 4 || left > 371 || top < 50 || top > floor) found.push(`screen ${left.toFixed(0)},${top.toFixed(0)} at ${age.toFixed(2)}`);
+        // It starts lower down, where the result will be.
+        if (left < 4 || left > 371 || top < 50 || age > 0.5 && top > floor) found.push(`screen ${left.toFixed(0)},${top.toFixed(0)} at ${age.toFixed(2)}`);
       }
     });
     spans.sort((a, b) => a[0] - b[0]);
@@ -96,12 +99,35 @@ function sweep(view: View, places: number, piecesOf: () => Piece[], shapeOf: (ke
     const last = ending.map((place) => all.filter((piece) => (piece.dock ?? piece.lane) === place).at(-1)!);
     view.machine[read] = () => last.map((piece) => ({ ...piece, retained: true }));
     view.celebrate();
-    const key = `${last[0]!.dock ?? last[0]!.lane}:${last[0]!.index}`;
-    found.push(...faults(view.exit!, shapeOf(key), triangles, view.camera, view.toy && view.toy.y + view.toy.height + 6).map((fault) => `${ending.join('+')} ${fault}`));
+    found.push(...faults(view.exit!, view.exit!.pieces.map(({ lane, index }) => shapeOf(`${lane}:${index}`)), triangles, view.camera, view.toy && view.toy.y + view.toy.height + 6).map((fault) => `${ending.join('+')} ${fault}`));
   }
   return found;
 }
 const one = <T>(boards: readonly T[], key: (board: T) => string): T[] => [...new Map(boards.map((board) => [key(board), board])).values()];
+
+const COMET = 4;
+const LOOP_1: (typeof FAST_WITNESSES)[string] = { steps: 600, taps: [[1, 0], [12, 1]] };
+const PLAYED = ['board-40', 'board-115', 'loop-1', 'loop-41', 'loop-45', 'loop-105'];
+/** This level, played to its end by its recorded taps, with the last piece about to leave. */
+function won(id: string): { view: View; runtime: ConveyorRuntime | LoopRuntime } {
+  const { taps, steps } = FAST_WITNESSES[id] ?? LOOP_1, services = { stage: stillStage() } as unknown as GameServices;
+  const loop = LOOP_BOARDS.find((board) => board.id === id), runtime = loop ? new LoopRuntime(loop, services) : new ConveyorRuntime(BOARDS.find((board) => board.id === id)!, services);
+  const { view } = runtime as unknown as { view: View };
+  view.resize();
+  replayOnto(runtime.machine, { steps, actions: taps.map(([step, at]) => ({ step, type: 'tap', at })) });
+  for (let tick = 0; tick < 600 && runtime.machine.transferring; tick++) runtime.machine.step();
+  expect(runtime.machine.rules.status).toBe('won');
+  expect(runtime.celebrate()).toBeCloseTo(BURST_AT);
+  return { view, runtime };
+}
+/** The room this lorry takes, about its own origin. */
+function lorry(view: View, key: string): THREE.Box3 {
+  const { group } = view.trucks!.get(key)!, parent = group.parent;
+  group.removeFromParent(); group.position.set(0, 0, 0); group.rotation.set(0, 0, 0); group.scale.setScalar(1); group.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(group);
+  parent!.add(group);
+  return box;
+}
 
 describe('the last piece of a level', () => {
   const funnels = one(BOARDS, (b) => JSON.stringify([b.docks.length, b.beltCapacity, b.supplies.length, Math.max(...b.supplies.map((s) => s.length)), b.trackShape, b.predecessors ? b.id : '']));
@@ -119,14 +145,7 @@ describe('the last piece of a level', () => {
     for (const board of loops.filter((_, i) => i % 4 === part)) {
       const runtime = new LoopRuntime(board, { stage: stillStage() } as unknown as GameServices), { view } = runtime as unknown as { view: View };
       const trucks = runtime.machine.readTrucks();
-      const shape = (key: string): THREE.Box3 => {
-        const { group } = view.trucks!.get(key)!, parent = group.parent;
-        group.removeFromParent(); group.position.set(0, 0, 0); group.rotation.set(0, 0, 0); group.scale.setScalar(1); group.updateMatrixWorld(true);
-        const box = new THREE.Box3().setFromObject(group);
-        parent!.add(group);
-        return box;
-      };
-      expect(sweep(view, board.lanes.length, () => trucks, shape), board.id).toEqual([]);
+      expect(sweep(view, board.lanes.length, () => trucks, (key) => lorry(view, key)), board.id).toEqual([]);
       runtime.dispose();
     }
   }, 60_000);
@@ -138,10 +157,47 @@ describe('the last piece of a level', () => {
       for (const ending of endings(2)) {
         for (const box of boxes.boxes) box.shown = ending.includes(box.dock) && box.index === board.docks[box.dock]!.length - 1;
         runtime.celebrate();
-        expect(faults(boxes.exit, LOAD, triangles, view.camera as THREE.PerspectiveCamera), `${board.id} ${ending.join('+')}`).toEqual([]);
+        expect(faults(boxes.exit, boxes.exit.pieces.map(() => LOAD), triangles, view.camera as THREE.PerspectiveCamera), `${board.id} ${ending.join('+')}`).toEqual([]);
       }
       runtime.dispose();
     }
+  });
+
+  // Real endings, with the pieces the machine itself keeps: one alone, boxes on a shared pallet, short and coupled lorries, an eight.
+  it.each(PLAYED)('is clear of everything after %s is really won', (id) => {
+    const { view, runtime } = won(id), pieces = view.exit!.pieces;
+    if (id === 'board-115') expect(pieces.length).toBe(2);
+    const moving = new Set([...(view.trucks ?? view.boxes)!.values()].map(({ group }) => group));
+    expect(faults(view.exit!, pieces.map(({ lane, index }) => view.trucks ? lorry(view, `${lane}:${index}`) : LOAD), machineTriangles(view.scene, moving), view.camera, view.toy && view.toy.y + view.toy.height + 6)).toEqual([]);
+    runtime.dispose();
+  }, 30_000);
+
+  it.each(['board-40', 'loop-41'])('of %s finds its place again when the screen changes under it', (id) => {
+    const { view, runtime } = won(id), group = new THREE.Group(), { lane, index } = view.exit!.pieces[0]!;
+    const middle = (): number => { view.exit!.place(lane, index, group); return (1 - group.position.clone().project(view.camera).y) / 2; };
+    runtime.advanceCelebration(0.6);
+    const before = middle(), from = group.position.clone(), size = group.scale.x;
+    const canvas = view.stage.renderer.domElement as unknown as { clientHeight: number };
+    canvas.clientHeight = 560; vi.stubGlobal('innerHeight', 560);
+    runtime.resize();
+    runtime.advanceCelebration(0.001);
+    const after = middle();
+    expect(group.position.distanceTo(from) + Math.abs(group.scale.x - size)).toBeGreaterThan(0.05);
+    if (view.toy) expect(after * 560).toBeLessThan(view.toy.y + view.toy.height); else expect(after).toBeCloseTo(before, 1);
+    runtime.dispose();
+  });
+
+  it.each(['board-40', 'loop-41'])('of %s still bursts in full on a page that missed the moment', (id) => {
+    const alive = (steps: number[]): number => {
+      const { view, runtime } = won(id);
+      for (const step of steps) runtime.advanceCelebration(step);
+      const seen = view.sparks.live.filter(({ kind, age, life }) => kind === COMET && age < life).length;
+      runtime.dispose();
+      return seen;
+    };
+    const prompt = alive(Array<number>(114).fill(0.01));
+    expect(prompt).toBeGreaterThanOrEqual(18);
+    expect(alive([0.4, 0.74])).toBe(prompt);
   });
 
   it('is simply gone with reduced motion', () => {

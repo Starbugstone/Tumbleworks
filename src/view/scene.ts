@@ -749,6 +749,7 @@ export class MachineScene {
     if (exit?.step(seconds, this.sparks)) {
       exit.burst(this.sparks, this.camera);
       this.dispatch!.celebrate(this.wave, this.yard!.corners, this.camera, this.sparks, exit.share, false);
+      seconds = exit.since;
     }
     if (this.wave.active) {
       this.wave.step(seconds, this.sparks);

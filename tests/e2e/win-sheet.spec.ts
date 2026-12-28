@@ -143,13 +143,13 @@ test('reduced motion waits for the full hold and shows a still sheet', async ({ 
   expect(await page.locator('#win').evaluate((element) => element.getAnimations({ subtree: true }).length)).toBe(0);
 });
 
-test('a win in a hidden tab is already at rest when the player comes back', async ({ page }) => {
+test('a win in a hidden tab is already at rest when the player comes back, however soon', async ({ page }) => {
   await open(page, 'loop-1');
   await win(page, 'loop-1');
+  await after(page, 0.25);
   await page.evaluate(() => {
     Object.defineProperty(document, 'hidden', { configurable: true, value: true });
     document.dispatchEvent(new Event('visibilitychange'));
-    (window as unknown as GameWindow).tumbleworks.app['finishWin']('timeout');
   });
   await expect(page.locator('#win')).toHaveClass(/settled/);
   await expect(page.locator('#win .socket.in')).toHaveCount(3);

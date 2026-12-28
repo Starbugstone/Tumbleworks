@@ -239,7 +239,7 @@ export class App {
       mute.setAttribute('aria-label', t('Sound', 'Son'));
     });
     window.addEventListener('resize', () => { this.pointer.cancel(); this.stage.resized(); this.redraw = true; if (this.screen === 'game') { this.runtime?.resize(); this.refresh(); } else this.world.resize(); });
-    document.addEventListener('visibilitychange', () => { this.pointer.cancel(); this.setFast(false); if (document.hidden) sfx.cancel(); this.lastFrame = performance.now(); this.accumulator = 0; this.redraw = true; });
+    document.addEventListener('visibilitychange', () => { this.pointer.cancel(); this.setFast(false); if (document.hidden) { sfx.cancel(); if (this.ending === 'won' && !this.winSettled) { window.clearTimeout(this.winTimer); this.finishWin('skip'); } } this.lastFrame = performance.now(); this.accumulator = 0; this.redraw = true; });
     window.addEventListener('blur', () => { this.setFast(false); sfx.cancel(); });
     // Safari's gesture events have their own default zoom, alongside pointer input.
     for (const type of ['gesturestart', 'gesturechange']) document.addEventListener(type, (event) => {
@@ -804,8 +804,8 @@ export class App {
     const elapsed = Math.min(seconds, this.winHold);
     if (elapsed <= this.winElapsed) return;
     this.runtime.advanceCelebration?.(elapsed - this.winElapsed);
-    // A page that stalled past the moment stays silent rather than late.
-    if (this.winElapsed < this.burstAt && elapsed >= this.burstAt && elapsed - this.burstAt < 0.1) sfx.lastBurst();
+    // A slow page hears it as late as it sees it; one that goes straight to the result hears nothing.
+    if (this.winElapsed < this.burstAt && elapsed >= this.burstAt && elapsed < this.winHold) sfx.lastBurst();
     this.winElapsed = elapsed;
     this.win.advance(elapsed - this.sheetWait);
     if (this.win.shown) this.noteResult();

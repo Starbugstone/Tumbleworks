@@ -368,6 +368,7 @@ export class RelayScene {
     if (exit?.step(seconds, this.sparks)) {
       exit.burst(this.sparks, this.camera);
       this.sparks.finish([[-1, 1.1, HULL.front], [1, 1.1, HULL.front], [-1, HULL.top, -6.2], [1, HULL.top, -6.2]].map(([side, y, z]) => ({ x: side! * 4.1, y: y!, z: z! })), exit.share, this.camera, innerWidth, innerHeight);
+      seconds = exit.since;
     }
     this.sparks.step(seconds);
   }
