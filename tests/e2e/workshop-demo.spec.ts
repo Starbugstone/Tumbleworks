@@ -1,10 +1,12 @@
+import { test as drawn } from '@playwright/test';
 import { TUBE_BOARDS } from '../../src/puzzles/levels';
 import { CAMPAIGN, PLAY_ORDER } from '../../src/campaign';
 import { worldProgress } from '../../src/world/progression';
 import type { App } from '../../src/view/App';
 import { expect, test } from '../fixtures/undrawn';
 
-test.use({ viewport: { width: 375, height: 690 }, deviceScaleFactor: 1 });
+const PAGE = { viewport: { width: 375, height: 690 }, deviceScaleFactor: 1 };
+test.use(PAGE); drawn.use(PAGE);
 
 test('the Wi-Fi demo opens the registered boards and keeps a win in the demo save', async ({ page }) => {
   const completed = CAMPAIGN.slice(0,45).map(level => level.id);
@@ -57,7 +59,8 @@ test('the Wi-Fi demo opens the registered boards and keeps a win in the demo sav
   await openCampaign();
 });
 
-for (const finish of [0, 1]) test(`Little Harbour draws its buildings in the film and map with fx=${finish}`, async ({ page }) => {
+// The pixels are the subject here, so the browser draws every one of them.
+for (const finish of [0, 1]) drawn(`Little Harbour draws its buildings in the film and map with fx=${finish}`, async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
