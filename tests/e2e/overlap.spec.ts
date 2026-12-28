@@ -1,8 +1,8 @@
-import { expect, test } from '@playwright/test';
 import { TUBE_BOARDS } from '../../src/puzzles/levels';
 import type { App } from '../../src/view/App';
 import { CAMPAIGN } from '../../src/campaign';
 import { chooseLevel } from '../fixtures/picker';
+import { expect, test } from '../fixtures/undrawn';
 type GameWindow = Window & { tumbleworks: { app: App } };
 test('tubes accept subsequent moves before earlier animation finishes', async ({ page }) => {
   await page.goto('/');

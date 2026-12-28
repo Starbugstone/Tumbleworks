@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../fixtures/undrawn';
 
 test('an unseen tutorial keeps its tap hand inside the puzzle, including after a Workshop visit', async ({ page }) => {
   await page.goto('/');

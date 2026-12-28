@@ -19,7 +19,7 @@ concurrency:
 jobs:
   game:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -31,35 +31,12 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run typecheck
       - run: npm run lint
-      - run: npm test
       - run: npm run build
 
-  browser:
+  # Every unit test, the everyday and the heavy ones, in two parts that take about as long (tests/durations.json).
+  unit:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-      - name: Allow the game containers to write their bind mount
-        run: sudo chown -R 1000:1000 "$GITHUB_WORKSPACE"
-      - name: Start the game
-        run: docker compose up -d --build dev
-      - name: Wait for the game to answer
-        run: timeout 180 sh -c 'until curl -fsS -o /dev/null http://localhost:5180/; do sleep 2; done'
-      - name: Check touch input and rendering guarantees
-        run: docker compose --profile e2e run --rm e2e npx playwright test tests/e2e/input-regressions.spec.ts tests/e2e/render-hygiene.spec.ts --project game --workers=2
-      - name: Show server diagnostics on failure
-        if: failure()
-        run: docker compose logs dev
-      - name: Stop this job's game server
-        if: always()
-        run: docker compose down
-
-  trials:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    # One browser per machine: two that draw in software slow each other down.
     strategy:
       fail-fast: false
       matrix:
@@ -68,51 +45,30 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - name: Allow the game containers to write their bind mount
-        run: sudo chown -R 1000:1000 "$GITHUB_WORKSPACE"
-      - name: Start the game
-        run: docker compose up -d --build dev
-      - name: Wait for the game to answer
-        run: timeout 180 sh -c 'until curl -fsS -o /dev/null http://localhost:5180/; do sleep 2; done'
-      - name: Play the puzzles on trial
-        run: docker compose --profile e2e run --rm e2e npx playwright test tests/e2e/relay.spec.ts tests/e2e/switch.spec.ts --project game --workers=1 --fully-parallel --shard=${{ matrix.part }}/2
-      - name: Show server diagnostics on failure
-        if: failure()
-        run: docker compose logs dev
-      - name: Stop this job's game server
-        if: always()
-        run: docker compose down
-
-  rewards:
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
-          persist-credentials: false
-      - name: Allow the game containers to write their bind mount
-        run: sudo chown -R 1000:1000 "$GITHUB_WORKSPACE"
-      - name: Start the game
-        run: docker compose up -d --build dev
-      - name: Wait for the game to answer
-        run: timeout 180 sh -c 'until curl -fsS -o /dev/null http://localhost:5180/; do sleep 2; done'
-      - name: Play the win sheet, the jar, the gold trail, the continuation and the payoffs
-        run: docker compose --profile e2e run --rm e2e npx playwright test tests/e2e/win-sheet.spec.ts tests/e2e/win-clock.spec.ts tests/e2e/jar.spec.ts tests/e2e/gold-trail.spec.ts tests/e2e/continuation.spec.ts tests/e2e/funnel-payoff.spec.ts tests/e2e/loop-departure.spec.ts tests/e2e/drag.spec.ts --project game --workers=2
-      - name: Show server diagnostics on failure
-        if: failure()
-        run: docker compose logs dev
-      - name: Stop this job's game server
-        if: always()
-        run: docker compose down
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm test -- --shard=${{ matrix.part }}/2 --reporter=default --reporter=json --outputFile.json=output/timings/unit-${{ matrix.part }}.json
+      - name: Keep the timings
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: timings-unit-${{ matrix.part }}
+          path: output/timings/*.json
+          retention-days: 7
 
-  breaks:
+  # A pull request and a deployment play the specs listed as the gate in scripts/browser-tests.ts. Asked for by hand
+  # (gh workflow run ci.yml --ref <branch>), the same job plays every browser test instead, the whole campaign included,
+  # except the viewport sweep and the frame timings, which stay local.
+  browser:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
-    # One browser per machine: the same tests take nearly twice as long on a slow runner.
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3]
+        part: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '[1, 2, 3, 4, 5, 6, 7, 8, 9, 10]' || '[1, 2, 3]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -123,14 +79,30 @@ jobs:
         run: docker compose up -d --build dev
       - name: Wait for the game to answer
         run: timeout 180 sh -c 'until curl -fsS -o /dev/null http://localhost:5180/; do sleep 2; done'
-      - name: Check the ad preview's answers and moments
-        run: docker compose --profile e2e run --rm e2e npx playwright test tests/e2e/breaks-panel.spec.ts tests/e2e/breaks.spec.ts --project game --workers=1 --fully-parallel --shard=${{ matrix.part }}/3
+      - name: Play this part of the browser tests
+        run: docker compose --profile e2e run --rm e2e node scripts/browser-tests.ts ${{ github.event_name == 'workflow_dispatch' && 'all' || 'gate' }} ${{ matrix.part }}/${{ strategy.job-total }}
       - name: Show server diagnostics on failure
         if: failure()
         run: docker compose logs dev
       - name: Stop this job's game server
         if: always()
         run: docker compose down
+      - name: Keep the timings
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: timings-browser-${{ matrix.part }}
+          path: output/current/browser-tests/seconds.json
+          retention-days: 7
+      - name: Keep the pictures
+        if: always() && (github.event_name == 'workflow_dispatch' || failure())
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: pictures-${{ matrix.part }}
+          path: |
+            output/current/**/*.png
+            output/current/**/error-context.md
+          retention-days: 7
 
   hosting:
     runs-on: ubuntu-latest
@@ -157,40 +129,3 @@ jobs:
           bash tests/o2switch/install-preprod-test.sh
       - name: Build like the host, serve with Apache, play in a browser
         run: bash tests/o2switch/site-test.sh
-
-  # Hours of play on one machine, so it runs only when asked: gh workflow run ci.yml --ref <branch>
-  playthrough:
-    if: github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        suite: [campaign, screens]
-        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-      - name: Allow the game containers to write their bind mount
-        run: sudo chown -R 1000:1000 "$GITHUB_WORKSPACE"
-      - name: Start the game
-        run: docker compose up -d --build dev
-      - name: Wait for the game to answer
-        run: timeout 180 sh -c 'until curl -fsS -o /dev/null http://localhost:5180/; do sleep 2; done'
-      - name: Play every campaign level by touch
-        if: matrix.suite == 'campaign'
-        run: docker compose --profile e2e run --rm e2e npx playwright test tests/e2e/journey.spec.ts --grep "complete and record" --project game --workers=2 --fully-parallel --shard=${{ matrix.part }}/10
-      - name: Run the other browser checks
-        if: matrix.suite == 'screens'
-        # Two stay local: the viewport sweep loads all levels twice in one test and outlasts a job, and frame timings need a machine alone.
-        run: docker compose --profile e2e run --rm e2e npx playwright test --grep-invert "complete and record|keep targets and controls inside" --project game --workers=1 --fully-parallel --shard=${{ matrix.part }}/10
-      - name: Keep the pictures
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: ${{ matrix.suite }}-${{ matrix.part }}
-          path: |
-            output/current/**/*.png
-            output/current/**/error-context.md
-          retention-days: 7

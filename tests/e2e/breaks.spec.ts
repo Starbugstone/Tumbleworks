@@ -1,10 +1,11 @@
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { CAMPAIGN } from '../../src/campaign';
 import { TUBE_BOARDS } from '../../src/puzzles/levels';
 import { solveTube, TubeRules } from '../../src/puzzles/rules';
 import type { App } from '../../src/view/App';
 import { openMenuSettings } from '../fixtures/picker';
 import { DESKTOP } from '../fixtures/viewports';
+import { expect, picture, test } from '../fixtures/undrawn';
 
 type GameWindow = Window & { tumbleworks: { app: App } };
 // Several whole stops are played by touch: over two minutes each on an ordinary runner, twice that on a slow one.
@@ -110,7 +111,7 @@ test('the first stops say nothing; then one question, off unless allowed', async
   await expect(panel(page)).toContainText('Allow ads between stops?');
   expect(await play(page).boundingBox(), 'the footer has not moved').toEqual(footer);
   await clear(page);
-  await page.screenshot({ path: `${SHOTS}/question-en.png` });
+  await picture(page, { path: `${SHOTS}/question-en.png` });
   await panel(page).getByRole('button', { name: 'Keep off' }).tap();
   await expect(panel(page)).toContainText('Ads stay off. You can change this in Settings.');
   await expect(panel(page)).toHaveCount(0, { timeout: 10_000 });
@@ -144,7 +145,7 @@ test('allow, offer, ad and close, then withdraw in Settings', async ({ page }) =
   await open(page, '?ads=preview&pace=every', 11);
   await finishStop(page);
   await panel(page).getByRole('button', { name: 'Allow' }).tap({ timeout: 60_000 });
-  await page.screenshot({ path: `${SHOTS}/consent-en.png` });
+  await picture(page, { path: `${SHOTS}/consent-en.png` });
   const before = await view(page);
   for (const key of ['ArrowLeft', '+']) await page.keyboard.press(key);
   await consent(page).getByRole('button', { name: 'Accept' }).tap();
@@ -156,7 +157,7 @@ test('allow, offer, ad and close, then withdraw in Settings', async ({ page }) =
   await nextStop(page, 14);
   await expect(panel(page)).toContainText('Ad break', { timeout: 60_000 });
   await clear(page);
-  await page.screenshot({ path: `${SHOTS}/offer-en.png` });
+  await picture(page, { path: `${SHOTS}/offer-en.png` });
   await page.waitForTimeout(1500);
   await expect(ad(page), 'nothing opens by itself').toHaveCount(0);
   await panel(page).getByRole('button', { name: 'Show ad' }).tap();
@@ -178,7 +179,7 @@ test('allow, offer, ad and close, then withdraw in Settings', async ({ page }) =
   const row = page.locator('#break-setting');
   await expect(row.locator('button', { hasText: 'On' })).toHaveAttribute('aria-pressed', 'true');
   await row.scrollIntoViewIfNeeded();
-  await page.screenshot({ path: `${SHOTS}/settings-en.png` });
+  await picture(page, { path: `${SHOTS}/settings-en.png` });
   await row.locator('button', { hasText: 'Off' }).tap();
   await expect(row.locator('button', { hasText: 'Off' })).toHaveAttribute('aria-pressed', 'true');
   expect((await saved(page)).ours).toEqual(['choice', 'last']);
@@ -484,10 +485,10 @@ test('French, and the desktop layout', async ({ page }) => {
   await finishStop(page);
   await expect(panel(page)).toContainText('Publicités entre les étapes ?', { timeout: 60_000 });
   await clear(page);
-  await page.screenshot({ path: `${SHOTS}/question-fr.png` });
+  await picture(page, { path: `${SHOTS}/question-fr.png` });
   await page.setViewportSize(DESKTOP);
   await clear(page);
-  await page.screenshot({ path: `${SHOTS}/question-desktop.png` });
+  await picture(page, { path: `${SHOTS}/question-desktop.png` });
   await panel(page).getByRole('button', { name: 'Autoriser' }).click();
   await consent(page).getByRole('button', { name: 'Accepter' }).click();
   await expect(panel(page)).toContainText('Publicités activées.');
@@ -495,5 +496,5 @@ test('French, and the desktop layout', async ({ page }) => {
   await nextStop(page, 14);
   await expect(panel(page)).toContainText('Pause publicitaire', { timeout: 60_000 });
   await clear(page);
-  await page.screenshot({ path: `${SHOTS}/offer-fr.png` });
+  await picture(page, { path: `${SHOTS}/offer-fr.png` });
 });

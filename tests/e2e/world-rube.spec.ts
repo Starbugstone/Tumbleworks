@@ -1,6 +1,6 @@
 import { STOPS_PER_CHAPTER, LEVELS_PER_STOP } from '../../src/world/progression';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { CAMPAIGN } from '../../src/campaign';
 import type { MarbleEntity } from '../../src/engine/marbles';
 import type { App } from '../../src/view/App';
@@ -8,6 +8,7 @@ import type { WorldScene } from '../../src/view/world-scene';
 import type { VillageMachine } from '../../src/view/village-machine';
 import type { VillagePlan } from '../../src/world/village-plan';
 import { DESKTOP, PHONE } from '../fixtures/viewports';
+import { expect, picture, test } from '../fixtures/undrawn';
 
 const output = process.env.TUMBLEWORKS_WORLD_RUBE_OUTPUT ?? 'output/current/world-3d/rube';
 type FilmWorld = { readonly filmTime: number; readonly scene: WorldScene | null };
@@ -140,7 +141,7 @@ for (let chapter = 0; chapter < CAMPAIGN.length / (STOPS_PER_CHAPTER * LEVELS_PE
         expect(value.transforms[id], `${id} remains still before its authored motion time ${start}`).toEqual(initial.transforms[id]);
       }
       const contact = contacts.find(contact => time === contact.contact + (contact.end - contact.contact) * 0.4);
-      if (contact) await page.screenshot({ path: `${output}/phone-village-${chapter + 1}-contact-${contact.stop}.png` });
+      if (contact) await picture(page, { path: `${output}/phone-village-${chapter + 1}-contact-${contact.stop}.png` });
     }
     const at = (time: number) => frames[times.indexOf(time)]!;
     for (const contact of contacts) {
@@ -161,7 +162,7 @@ for (let chapter = 0; chapter < CAMPAIGN.length / (STOPS_PER_CHAPTER * LEVELS_PE
       expect({ ...replay, films: null }).toEqual({ ...frames[index]!, films: null });
     }
     await page.addStyleTag({ content: '#scene { filter: grayscale(1); }' });
-    await page.screenshot({ path: `${output}/phone-village-${chapter + 1}-grayscale.png` });
+    await picture(page, { path: `${output}/phone-village-${chapter + 1}-grayscale.png` });
     await back(page, baseline.entities); expect(errors).toEqual([]);
   });
 
@@ -178,7 +179,7 @@ for (let chapter = 0; chapter < CAMPAIGN.length / (STOPS_PER_CHAPTER * LEVELS_PE
       for (const time of times) {
         const frame = await advanceTo(page, time); unchangedGame(frame, baseline); actorFramed(frame); frames.push(frame);
         if (initial.shots.some(shot => time === shot.start + 0.1)) {
-          await page.screenshot({ path: `${output}/${label}-village-${chapter + 1}-reduced-${time}.png` });
+          await picture(page, { path: `${output}/${label}-village-${chapter + 1}-reduced-${time}.png` });
         }
       }
       for (const shot of initial.shots) {

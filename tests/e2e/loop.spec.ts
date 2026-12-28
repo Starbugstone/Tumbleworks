@@ -1,5 +1,4 @@
 import { PHONE, DESKTOP } from '../fixtures/viewports';
-import { expect, test } from '@playwright/test';
 import { CAMPAIGN } from '../../src/campaign';
 import { LEVELS_PER_STOP, STOPS_PER_CHAPTER } from '../../src/world/progression';
 import { LOOP_BOARDS } from '../../src/loop/boards';
@@ -7,6 +6,7 @@ import { placeLane, rosterChips, rosterLayout } from '../../src/loop/roster-layo
 import { LOOP_JAMS, LOOP_WITNESSES } from '../witnesses';
 import type { App } from '../../src/view/App';
 import { openMenuSettings, chooseLevel } from '../fixtures/picker';
+import { expect, test } from '../fixtures/undrawn';
 type GameWindow = Window & { tumbleworks: { app: App } };
 
 test('Loop Sort explains a refused tap: a full loop, a pour in progress, or a one-color truck', async ({ page }) => {

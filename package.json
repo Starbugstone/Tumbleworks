@@ -10,6 +10,9 @@
     "typecheck": "tsc --noEmit",
     "lint": "oxlint --deny-warnings",
     "test": "vitest run",
+    "test:quick": "TW_TESTS=quick vitest run",
+    "test:heavy": "TW_TESTS=heavy vitest run",
+    "test:timings": "node scripts/test-timings.ts",
     "test:research": "TW_VILLAGE_RESEARCH=1 vitest run",
     "test:watch": "vitest",
     "e2e": "playwright test"

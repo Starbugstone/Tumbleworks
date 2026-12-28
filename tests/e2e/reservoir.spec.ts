@@ -1,6 +1,6 @@
 import { enterGame } from '../fixtures/picker';
-import { expect, test } from '@playwright/test';
 import type { App } from '../../src/view/App';
+import { expect, test } from '../fixtures/undrawn';
 type GameWindow = Window & { tumbleworks: { app: App } };
 
 test('Funnel Sort accepts every crate before animation, keeps the overflow in the funnel, and jams honestly', async ({ page }) => {

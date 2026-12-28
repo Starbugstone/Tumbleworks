@@ -1,10 +1,11 @@
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import type { App } from '../../src/view/App';
 import type { GameRuntime } from '../../src/engine/contracts';
 import type { Machine } from '../../src/machine/machine';
 import { TUBE_210 } from '../../src/puzzles/variety-boards';
 import { CAMPAIGN } from '../../src/campaign';
 import { WORKSHOP_PROJECTS } from '../../src/world/workshop-projects';
+import { expect, picture, test } from '../fixtures/undrawn';
 
 type GameWindow = Window & { tumbleworks: { app: App } };
 // Read presentation at the browser boundary; all accepted moves use real touches.
@@ -90,7 +91,7 @@ test('reduced motion snaps the spare opening and the later cup fold, and suppres
     state: { spent: [false, false, false, true, false], opened: [false, false, false, false, true] } });
   expect(await page.evaluate(() => (window as unknown as GameWindow).tumbleworks.app.debugState().moves)).toBe(5);
   await settle(page);
-  await page.screenshot({ path: out + '/tube-210-reduced-motion.png' });
+  await picture(page, { path: out + '/tube-210-reduced-motion.png' });
 });
 
 test('shared pallet lift stays local and reduced motion removes it while retaining joint departure', async ({ page }) => {
@@ -124,6 +125,6 @@ test('shared pallet lift stays local and reduced motion removes it while retaini
       expect(effect.sparks).toBe(true);
       expect(effect.boxes.every(b => b.y > 0)).toBe(true);
     }
-    await page.screenshot({ path: out + `/board-212-motion-${reduced ? 'reduced' : 'arcade'}.png` });
+    await picture(page, { path: out + `/board-212-motion-${reduced ? 'reduced' : 'arcade'}.png` });
   }
 });

@@ -1,7 +1,8 @@
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { CAMPAIGN } from '../../src/campaign';
 import type { App } from '../../src/view/App';
 import { LOOP_WITNESSES } from '../witnesses';
+import { expect, picture, test } from '../fixtures/undrawn';
 
 type GameWindow = Window & { tumbleworks: { app: App } };
 const KEY = 'tumbleworks.progress.v1';
@@ -40,7 +41,7 @@ test('a finished campaign offers the exact puzzle whose gold is missing, and com
   const box = (await gold.boundingBox())!;
   expect(box.height).toBeGreaterThanOrEqual(48);
   expect(await gold.evaluate((button) => button.scrollWidth <= button.clientWidth)).toBe(true);
-  await page.screenshot({ path: 'output/current/gold-trail/map.png' });
+  await picture(page, { path: 'output/current/gold-trail/map.png' });
 
   await gold.tap();
   await expect(page.locator('body')).toHaveAttribute('data-screen', 'game');
@@ -75,11 +76,11 @@ test('a finished campaign offers the exact puzzle whose gold is missing, and com
   await expect(page.locator('.wv-heading p')).toContainText('Gold 90/90');
   await expect(gold).toHaveCount(0);
   await expect(page.getByRole('button', { name: '▶ Watch your machine' })).toBeVisible();
-  await page.screenshot({ path: 'output/current/gold-trail/perfect.png' });
+  await picture(page, { path: 'output/current/gold-trail/perfect.png' });
   await page.getByRole('button', { name: 'Islands', exact: true }).tap();
   await expect(page.locator('.wv-location[data-chapter="0"] .wv-island-check')).toHaveClass(/perfect/);
   await expect(page.locator('.wv-location[data-chapter="0"]')).toHaveAccessibleName(/90 of 90 gold marbles/);
-  await page.screenshot({ path: 'output/current/gold-trail/islands.png' });
+  await picture(page, { path: 'output/current/gold-trail/islands.png' });
 });
 
 test('the gold button waits for the last stop, fits in French and stays quiet about the missing bonus', async ({ page }) => {
@@ -87,7 +88,7 @@ test('the gold button waits for the last stop, fits in French and stays quiet ab
   await island(page, 0);
   const gold = page.locator('.wv-gold');
   await expect(gold).toHaveText('▶  Or 86/90');
-  await page.screenshot({ path: 'output/current/gold-trail/map-fr.png' });
+  await picture(page, { path: 'output/current/gold-trail/map-fr.png' });
   await expect(gold).toHaveAccessibleName(/^Rejouer pour l’or : Le petit port, étape 1, Funnel Sort, record 1 sur 3\. 86 billes d’or sur 90/);
   expect(await gold.evaluate((button) => button.scrollWidth <= button.clientWidth)).toBe(true);
   // One unbuilt stop, and there is still a next level instead.
@@ -107,5 +108,5 @@ test('past the last finish the jar counts the marbles of the campaign', async ({
   await expect(line).toHaveText(`${most - 1} / ${most}`);
   await expect(page.locator('.jar-trims [data-trim]')).toHaveCount(12);
   await expect(page.locator('.jar-trims [aria-disabled=true]')).toHaveCount(0);
-  await page.screenshot({ path: 'output/current/gold-trail/jar.png' });
+  await picture(page, { path: 'output/current/gold-trail/jar.png' });
 });

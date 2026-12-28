@@ -1,11 +1,12 @@
 import { mkdirSync } from 'node:fs';
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { CAMPAIGN } from '../../src/campaign';
 import type { RelayId } from '../../src/relay/boards';
 import type { App } from '../../src/view/App';
 import { PHONE } from '../fixtures/viewports';
 import { DISH, SEATS } from '../fixtures/relay-seats';
 import { JAMS, read, WINS, type Order } from '../relay/lines';
+import { expect, picture, test } from '../fixtures/undrawn';
 
 /** Relay on trial (docs/relay.md): every step here is a finger on the phone's screen. */
 type GameWindow = Window & { tumbleworks: { app: App } };
@@ -103,7 +104,7 @@ test('opens from its address with an empty save, teaches with a hand, and leads 
   await expect(page.locator('[data-trial^="relay"][data-status="completed"]')).toHaveCount(3);
   await expect(page.locator('[data-trial^="switch"][data-status="available"]')).toHaveCount(3);
   await page.locator('.trials').last().scrollIntoViewIfNeeded();
-  await page.screenshot({ path: `${output}/workshop.png` });
+  await picture(page, { path: `${output}/workshop.png` });
   await page.locator('[data-trial="relay-2"]').tap();
   await ready(page, 'relay-2');
   home();
@@ -122,7 +123,7 @@ for (const { locale, before, after, back } of [
   await expect(readout, 'sorting asks nothing of the boxes').toHaveText(before);
   await give(page, orders[tip]!, 40, true);
   await expect(readout, 'the marbles are on their way').toHaveText(before);
-  await page.screenshot({ path: `${output}/readout-${locale}.png` });
+  await picture(page, { path: `${output}/readout-${locale}.png` });
   await advance(page, 400);
   expect((await state(page)).boxes).toEqual([0, 1]);
   await expect(readout).toHaveText(after);
@@ -160,7 +161,7 @@ for (const [locale, end, id, line, words] of [
   expect(await title.evaluate((element) => element.scrollWidth <= element.clientWidth && element.scrollHeight <= element.clientHeight + 1)).toBe(true);
   for (const button of ['#card-restart', '#card-action']) expect(await page.locator(button).evaluate((element) => element.scrollWidth <= element.clientWidth), `${button} holds its word`).toBe(true);
   await page.locator('#card').evaluate((element) => { for (const animation of element.getAnimations({ subtree: true })) animation.finish(); });
-  await page.screenshot({ path: `${output}/jam-${end}-${locale}.png` });
+  await picture(page, { path: `${output}/jam-${end}-${locale}.png` });
   await page.locator('#card-action').tap();
   await advance(page, 1, true);
   expect(await state(page)).toMatchObject({ status: 'playing', rack: before.rack, belt: before.belt });
@@ -169,11 +170,11 @@ for (const [locale, end, id, line, words] of [
 test('dragging a group, dropping it nowhere, and a refused tube', async ({ page }) => {
   await open(page, 'relay-2');
   const client = await page.context().newCDPSession(page), finger = (type: 'touchStart' | 'touchMove' | 'touchEnd', at?: { x: number; y: number }) => client.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [at] : [] });
-  const drag = async (from: number, end: { x: number; y: number }, picture = false, after = 30) => {
+  const drag = async (from: number, end: { x: number; y: number }, shown = false, after = 30) => {
     const start = await place(page, from);
     await finger('touchStart', start);
-    for (let i = 1; i <= 4; i++) { await finger('touchMove', { x: start.x + (end.x - start.x) * i / 4, y: start.y + (end.y - start.y) * i / 4 }); await advance(page, 4, picture && i % 2 === 0); }
-    if (picture) await page.screenshot({ path: `${output}/drag.png` });
+    for (let i = 1; i <= 4; i++) { await finger('touchMove', { x: start.x + (end.x - start.x) * i / 4, y: start.y + (end.y - start.y) * i / 4 }); await advance(page, 4, shown && i % 2 === 0); }
+    if (shown) await picture(page, { path: `${output}/drag.png` });
     await finger('touchEnd');
     await advance(page, after, true);
   };

@@ -1,8 +1,9 @@
 import { STOPS_PER_CHAPTER, LEVELS_PER_STOP } from '../../src/world/progression';
-import {test,expect,type Page} from '@playwright/test';
+import type { Page } from '@playwright/test';
 import {CAMPAIGN} from '../../src/campaign';
 import type {App} from '../../src/view/App';
 import {mkdirSync,writeFileSync} from 'node:fs';
+import { expect, picture, test } from '../fixtures/undrawn';
 
 const output=`output/current/village-cinematic/browser/${process.env.CINE_RUN_LABEL??'latest'}`;
 type WindowGame=Window&{tumbleworks:{app:App}};
@@ -31,14 +32,14 @@ for(let chapter=0;chapter < CAMPAIGN.length / (STOPS_PER_CHAPTER * LEVELS_PER_ST
   if(natural)await expect.poll(async()=>{const s=await read(page);return s.state.screen==='map'?initial.duration!:s.time;},{timeout:120000,intervals:[500]}).toBeGreaterThanOrEqual(target);
   else await page.evaluate(target=>{const app=(window as unknown as WindowGame).tumbleworks.app,world=(app as unknown as {world:{filmTime:number}}).world;app.advance(Math.max(0,target-world.filmTime));},target);
   const s=await read(page);expect(s.steps).toBe(baseline.steps);expect(s.fingerprint).toBe(baseline.fingerprint);expect(s.progress).toBe(baseline.progress);if(natural)expect(s.manual).toBe(false);snapshots.push(s);
-  await page.screenshot({path:`${output}/${label}-phone-${fraction}.png`});
+  await picture(page, {path:`${output}/${label}-phone-${fraction}.png`});
  }
  if(natural)await expect(page.locator('body')).toHaveAttribute('data-screen','map',{timeout:90000});
  else{await page.locator('#film-skip').tap();await expect(page.locator('body')).toHaveAttribute('data-screen','map');}
  await expect(page.locator('#journey-transition')).toBeHidden();expect((await read(page)).entities).toBe(baseline.entities);
  await page.setViewportSize({width:1280,height:800});await page.evaluate(()=>{(window as unknown as WindowGame).tumbleworks.app.manualClock=true;});
  await page.getByRole('button',{name:'Watch your machine'}).tap();await expect(page.locator('#scene')).toHaveAttribute('data-world-film','ready');if(reduced)await page.getByRole('button',{name:'Play film',exact:true}).tap();
- for(const fraction of[.1,.35,.65,.9]){await page.evaluate(target=>{const app=(window as unknown as WindowGame).tumbleworks.app,world=(app as unknown as {world:{filmTime:number}}).world;app.advance(Math.max(0,target-world.filmTime));},initial.routeDuration!*fraction);await page.screenshot({path:`${output}/${label}-desktop-${fraction}.png`});}
+ for(const fraction of[.1,.35,.65,.9]){await page.evaluate(target=>{const app=(window as unknown as WindowGame).tumbleworks.app,world=(app as unknown as {world:{filmTime:number}}).world;app.advance(Math.max(0,target-world.filmTime));},initial.routeDuration!*fraction);await picture(page, {path:`${output}/${label}-desktop-${fraction}.png`});}
  await page.locator('#film-skip').tap();await expect(page.locator('body')).toHaveAttribute('data-screen','map');expect(errors).toEqual([]);
  writeFileSync(`${output}/${label}.json`,JSON.stringify({natural,fixture:'campaign IDs only; no project wins',baseline,initial,snapshots,final:await read(page),errors},null,2));
 });

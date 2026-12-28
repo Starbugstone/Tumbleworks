@@ -1,6 +1,6 @@
 import { STOPS_PER_CHAPTER, LEVELS_PER_STOP } from '../../src/world/progression';
-import { expect, test } from '@playwright/test';
 import { CAMPAIGN } from '../../src/campaign';
+import { expect, test } from '../fixtures/undrawn';
 
 /** Observe the real mixer requests while going through the campaign map and film controls. */
 test('map and film keep the current island soundtrack on every registered island', async ({ page }) => {

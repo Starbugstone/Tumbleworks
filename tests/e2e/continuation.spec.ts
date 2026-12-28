@@ -1,10 +1,11 @@
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { CAMPAIGN } from '../../src/campaign';
 import { TUBE_BOARDS } from '../../src/puzzles/levels';
 import type { App } from '../../src/view/App';
 import { worldProgress } from '../../src/world/progression';
 import old from '../fixtures/save-240-levels.json' with { type: 'json' };
 import { FUNNEL_WITNESSES } from '../witnesses';
+import { expect, picture, test } from '../fixtures/undrawn';
 
 type GameWindow = Window & { tumbleworks: { app: App } };
 const KEY = 'tumbleworks.progress.v1', VALLEY = 'tumbleworks.valley.v1';
@@ -52,7 +53,7 @@ test('a player who finished all 240 levels goes straight on to level 241 with ev
   const away = await open(page, { completed, best, current: completed.at(-1), muted: true, trim: 'candy', poured: gold, looked: gold }, filmKeys(240));
   await expect(page.locator('.wv-heading h1')).toHaveText('Windward Ridge');
   await expect(page.locator('.jar')).toContainText(String(gold));
-  await page.screenshot({ path: 'output/current/continuation/arrival.png' });
+  await picture(page, { path: 'output/current/continuation/arrival.png' });
 
   await page.getByRole('button', { name: 'Play next level' }).tap();
   await ready(page, 'game');
@@ -89,7 +90,7 @@ test('level 300 places the last piece, plays the closing film and turns the map 
 
   await expect(page.locator('.wv-heading h1')).toHaveText('Starwatch Terrace');
   await expect(page.locator('.wv-gold')).toContainText(/Gold \d+\/90/);
-  await page.screenshot({ path: 'output/current/continuation/finished.png' });
+  await picture(page, { path: 'output/current/continuation/finished.png' });
   expect((await stored(page, VALLEY))['seen']).toEqual(filmKeys(300));
   await page.reload();
   await ready(page);
@@ -98,6 +99,6 @@ test('level 300 places the last piece, plays the closing film and turns the map 
   // The overview shows a window of the valley around the island the player came from.
   await expect(page.locator('.wv-location[data-chapter="9"]')).toBeInViewport();
   await expect(page.locator('.wv-location[aria-disabled=true]')).toHaveCount(0);
-  await page.screenshot({ path: 'output/current/continuation/islands.png' });
+  await picture(page, { path: 'output/current/continuation/islands.png' });
   expect(away).toEqual([]);
 });

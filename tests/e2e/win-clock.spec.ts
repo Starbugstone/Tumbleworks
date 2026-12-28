@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test';
 import type { App } from '../../src/view/App';
+import { expect, test } from '../fixtures/undrawn';
 
 type WinWindow = Window & {
   tumbleworks: { app: App };

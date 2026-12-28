@@ -1,10 +1,10 @@
 import { writeFileSync } from 'node:fs';
-import { expect, test } from '@playwright/test';
 import { CAMPAIGN } from '../../src/campaign';
 import type { ReplayLog } from '../../src/engine/replay';
 import { initPhysics } from '../../src/machine/machine';
 import { replayed } from '../replay-target';
 import { openMenuSettings, chooseLevel } from '../fixtures/picker';
+import { expect, test } from '../fixtures/undrawn';
 
 const LEVEL = 'board-47';
 

@@ -1,6 +1,7 @@
 import { openMenuSettings } from '../fixtures/picker';
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import type { App } from '../../src/view/App';
+import { expect, picture, test } from '../fixtures/undrawn';
 type GameWindow = Window & { tumbleworks: { app: App } };
 const state = async (page: Page) => page.evaluate(() => (window as unknown as GameWindow).tumbleworks.app.debugState());
 const advance = async (page: Page, ticks: number) => page.evaluate((n) => {
@@ -64,10 +65,10 @@ for (const id of [200,201,202]) test(`Funnel Sort ${id}: real phone input, rapid
   await input.detach();
   await page.locator('#hint').click();
   await expect(page.locator('#message')).not.toBeEmpty();
-  await page.screenshot({path:`output/current/funnel-rules/board-${id}-phone.png`});
+  await picture(page, {path:`output/current/funnel-rules/board-${id}-phone.png`});
   await page.addStyleTag({content:'canvas { filter: grayscale(1); }'});
-  await page.screenshot({path:`output/current/funnel-rules/board-${id}-gray.png`});
+  await picture(page, {path:`output/current/funnel-rules/board-${id}-gray.png`});
   await page.setViewportSize({width:1280,height:800});await advance(page,1);
-  await page.screenshot({path:`output/current/funnel-rules/board-${id}-desktop.png`});
+  await picture(page, {path:`output/current/funnel-rules/board-${id}-desktop.png`});
   expect(errors).toEqual([]);
 });

@@ -1,8 +1,9 @@
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { CAMPAIGN } from '../../src/campaign';
 import { TUBE_BOARDS } from '../../src/puzzles/levels';
 import type { App } from '../../src/view/App';
 import { chooseLevel, enterGame, openMenuSettings } from '../fixtures/picker';
+import { expect, picture, test } from '../fixtures/undrawn';
 
 type GameWindow = Window & { tumbleworks: { app: App } };
 const state = (page: Page) => page.evaluate(() => (window as unknown as GameWindow).tumbleworks.app.debugState());
@@ -71,7 +72,7 @@ test('a late round shows its actual levels and keeps completed names readable in
   expect(await page.locator('.chip').evaluateAll(rows => rows.map(row => row.getAttribute('data-level')))).toEqual(['75', '76', '77']);
   await expect(page.locator('.chip.completed')).toHaveCount(2);
   await expect(page.locator('.chip.active')).toHaveAttribute('data-level', '77');
-  await page.screenshot({ path: 'output/current/menu-round26-en.png' });
+  await picture(page, { path: 'output/current/menu-round26-en.png' });
   await openMenuSettings(page);
   await page.locator('#language-fr').tap();
   await page.locator('#menu-back').tap();
@@ -79,7 +80,7 @@ test('a late round shows its actual levels and keeps completed names readable in
   await expect(page.locator('.level-game')).toHaveText(['Funnel Sort', 'Loop Sort', 'Tube Sort']);
   const bounds = await page.locator('.chip').evaluateAll(rows => rows.map(row => ({ height: row.clientHeight, clipped: row.scrollWidth > row.clientWidth })));
   expect(bounds.every(row => row.height >= 60 && !row.clipped)).toBe(true);
-  await page.screenshot({ path: 'output/current/menu-round26-fr.png' });
+  await picture(page, { path: 'output/current/menu-round26-fr.png' });
   await page.locator('.chip[data-level="76"]').tap();
   expect((await state(page))['levelIndex']).toBe(76);
   await expect(page.locator('#levels')).toBeHidden();

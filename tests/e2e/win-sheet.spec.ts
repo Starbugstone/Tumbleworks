@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs';
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { CAMPAIGN } from '../../src/campaign';
 import { targetFor } from '../../src/rewards/gold';
 import type { App } from '../../src/view/App';
 import { FUNNEL_WITNESSES, LOOP_WITNESSES } from '../witnesses';
+import { expect, test } from '../fixtures/undrawn';
 
 type GameWindow = Window & { tumbleworks: { app: App } };
 const KEY = 'tumbleworks.progress.v1';

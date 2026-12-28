@@ -1,5 +1,5 @@
 import { PHONE, DESKTOP } from '../fixtures/viewports';
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { TUBE_BOARDS } from '../../src/puzzles/levels';
 import { availableTubeMoves, TubeRules } from '../../src/puzzles/rules';
 import type { App } from '../../src/view/App';
@@ -7,6 +7,7 @@ import { CAMPAIGN } from '../../src/campaign';
 import { worldProgress } from '../../src/world/progression';
 import { FUNNEL_WITNESSES, LOOP_JAMS, LOOP_WITNESSES } from '../witnesses';
 import { chooseLevel, enterGame } from '../fixtures/picker';
+import { expect, picture, test } from '../fixtures/undrawn';
 
 type GameWindow = Window & { tumbleworks: { app: App } };
 const state = (page: Page) => page.evaluate(() => (window as unknown as GameWindow).tumbleworks.app.debugState());
@@ -197,7 +198,7 @@ test.describe('the whole campaign completes through real touch input', () => {
         await settle(page);
         // The board before still fades out over this one.
         await expect(page.locator('#journey-transition')).toBeHidden();
-        await page.screenshot({ path: `output/current/campaign-level${index + 1}.png` });
+        await picture(page, { path: `output/current/campaign-level${index + 1}.png` });
         await solve(page, index);
         const levelId = CAMPAIGN[index]!.id;
         const saved = await page.evaluate(id => JSON.parse(localStorage.getItem('tumbleworks.progress.v1')!).completed.includes(id), levelId);
@@ -304,7 +305,7 @@ test('desktop and reference-phone boards keep targets and controls inside the vi
         expect(point.y).toBeGreaterThan(0);
         expect(point.y).toBeLessThan(viewport.height);
       }
-      await page.screenshot({ path: `output/current/${viewport.width}-level${index + 1}.png` });
+      await picture(page, { path: `output/current/${viewport.width}-level${index + 1}.png` });
     }
     await select(page, levelIndex('tube-1'));
     await solve(page, levelIndex('tube-1'));

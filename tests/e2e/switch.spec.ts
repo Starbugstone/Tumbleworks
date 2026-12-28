@@ -1,10 +1,11 @@
 import { mkdirSync } from 'node:fs';
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { CAMPAIGN } from '../../src/campaign';
 import { SWITCH_BOARDS } from '../../src/switch/boards';
 import { FORKS, nextSetting, type SwitchDef } from '../../src/switch/rules';
 import type { App } from '../../src/view/App';
 import { PHONE } from '../fixtures/viewports';
+import { expect, picture, test } from '../fixtures/undrawn';
 
 /** The Marble Switch Machine on trial (docs/switch-machine.md): every step here is a finger on the phone's screen. */
 type GameWindow = Window & { tumbleworks: { app: App } };
@@ -75,7 +76,7 @@ test('opens from its address with an empty save, teaches with a hand, and leads 
   await expect(cards).toContainText('prototype');
   await expect(cards.locator('[data-trial][data-status="completed"]')).toHaveCount(3);
   await cards.scrollIntoViewIfNeeded();
-  await page.screenshot({ path: `${output}/workshop.png` });
+  await picture(page, { path: `${output}/workshop.png` });
   await page.locator('[data-trial="switch-2"]').tap();
   await ready(page, 'switch-2');
   const { host } = new URL(page.url());
@@ -91,7 +92,7 @@ test('a wrong run stops at the fork that lost the group, and the next tap alread
   expect((await state(page)).program, 'forks are locked while marbles roll').toBe(board('switch-2').start.join(''));
   await advance(page, 90);
   expect(await state(page)).toMatchObject({ phase: 'stop', runs: 1, mark: { fork: 3, group: 0 } });
-  await page.screenshot({ path: `${output}/wrong.png` });
+  await picture(page, { path: `${output}/wrong.png` });
   // No wait: the tap that corrects the fork puts the run away.
   await tap(page, 'fork3');
   expect(await state(page)).toMatchObject({ phase: 'set', mark: null, program: 'LRLl' });
@@ -121,7 +122,7 @@ for (const { locale, before, running, wrong } of [
   await expect(toast).toBeVisible();
   await expect(toast).toHaveText(wrong);
   await expect(toast, 'one voice says it').toHaveAttribute('aria-hidden', 'true');
-  await page.screenshot({ path: `${output}/readout-${locale}.png` });
+  await picture(page, { path: `${output}/readout-${locale}.png` });
   await tap(page, 'fork2');
   await advance(page, 1);
   await expect(readout).toHaveText(before);
@@ -212,7 +213,7 @@ test('with reduced motion groups step from fork to fork, a mistake is still mark
   await tap(page, 'plunger');
   await advance(page, 110);
   expect((await state(page)).mark).toMatchObject({ fork: 3 });
-  await page.screenshot({ path: `${output}/reduced-wrong.png` });
+  await picture(page, { path: `${output}/reduced-wrong.png` });
   await solve(page, 'switch-2');
   await tap(page, 'plunger');
   // Counted from the instances the renderer is given: rolling marbles would be somewhere new in every picture. One tick in twelve
