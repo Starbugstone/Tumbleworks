@@ -2,6 +2,7 @@ import { openMenuSettings } from '../fixtures/picker';
 import type { Page } from '@playwright/test';
 import type { App } from '../../src/view/App';
 import { expect, test } from '../fixtures/undrawn';
+import { resizeHeld } from '../fixtures/viewports';
 type GameWindow = Window & { tumbleworks: { app: App } };
 
 const tap = async (page: Page, id: string) => {
@@ -74,7 +75,7 @@ for (const id of [200, 201, 202]) test(`Loop Sort feature ${id}: phone input, un
     await tap(page, 'lane0');
     expect((await state(page)).pending).toBe(first.pending);
   }
-  await page.setViewportSize({ width: 1280, height: 800 });
+  await resizeHeld(page, { width: 1280, height: 800 });
   await advance(page, 1);
   const desktop = await page.locator('.lr-number').evaluateAll((els) => els.map((el) => ({ font: parseFloat(getComputedStyle(el).fontSize), clipped: el.scrollWidth > el.clientWidth + 1 })));
   expect(desktop.every((number) => number.font >= 12 && !number.clipped)).toBe(true);

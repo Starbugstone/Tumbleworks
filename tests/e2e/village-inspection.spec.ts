@@ -6,6 +6,7 @@ import type { Stage } from '../../src/engine/stage';
 import { WORKSHOP_PROJECTS } from '../../src/world/workshop-projects';
 import type { Mesh } from 'three';
 import { expect, test } from '../fixtures/undrawn';
+import { resizeHeld } from '../fixtures/viewports';
 
 type InspectionWindow = Window & { tumbleworks: { app: { manualClock:boolean; advance(seconds:number):boolean; stage:Stage; world: { scene: WorldScene; mode:string } } } };
 const pose=(page:Page)=>page.evaluate(()=>{
@@ -136,7 +137,7 @@ test('French reduced-motion inspection and desktop wheel zoom stay direct and bo
   expect(rotated.yaw).toBeLessThan(initial.yaw);for(let i=0;i<30;i++)await draw(page);expect(await pose(page)).toEqual(rotated);
   await page.getByRole('button',{name:'Recentrer le village'}).tap();await draw(page);expect(await pose(page)).toEqual(initial);
   await page.screenshot({path:'output/current/tropical-village/phone-fr-reduced.png'});
-  await page.setViewportSize({width:1280,height:800});await draw(page);
+  await resizeHeld(page, {width:1280,height:800});await draw(page);
   await page.mouse.move(640,380);await page.mouse.wheel(0,-300);await draw(page);expect((await pose(page)).zoom).toBeGreaterThan(1);
   await page.getByRole('button',{name:'Recentrer le village'}).click();await draw(page);expect((await pose(page)).zoom).toBe(1);
   await page.screenshot({path:'output/current/tropical-village/desktop.png'});
