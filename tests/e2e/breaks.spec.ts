@@ -15,8 +15,6 @@ const PROGRESS = 'tumbleworks.progress.v1';
 const OURS = 'tumbleworks.breaks.preview.';
 const SHOTS = 'output/current/breaks';
 const SOLUTIONS = Object.fromEntries(TUBE_BOARDS.map(board => [board.id, board.solution]));
-/** Every board that ends a stop here, and the levels won before it. Each is sorted once by finger, below; only then may the tests about ads be quick with it. */
-const BOARDS: Record<string, number> = { 'tube-32': 8, 'tube-38': 11, 'tube-39': 14, 'tube-40': 17, 'tube-41': 20, 'tube-44': 29 };
 
 const panel = (page: Page) => page.locator('.stop-break');
 const consent = (page: Page) => page.locator('#pretend-consent');
@@ -56,27 +54,18 @@ async function rested(page: Page): Promise<void> {
   await expect.poll(() => page.evaluate(() => (window as unknown as GameWindow).tumbleworks.app['world'].settled), { timeout: 60_000 }).toBe(true);
   await page.waitForTimeout(2000);
 }
-/** From the map into the stop's last puzzle, its winning touch and Build. */
+/** From the map into the stop's last puzzle and through it, by touch. */
 async function finishStop(page: Page): Promise<void> {
   await play(page).tap();
   await playTube(page);
   await page.locator('#win-next').tap({ timeout: 30_000 });
   await expect.poll(async () => (await app(page)).screen, { timeout: 30_000 }).not.toBe('game');
 }
-/** The ads care about the win, not about the sorting: a finger makes the last move, the rest are put in at once. */
-async function playTube(page: Page, by: 'finger' | 'last move' = 'last move'): Promise<void> {
+/** Every move by finger, every time: an ad preview that swallowed one touch of a board would otherwise go unseen. */
+async function playTube(page: Page): Promise<void> {
   await expect.poll(async () => { const now = await app(page); return now.screen === 'game' && now.kind === 'tube' && !now.busy; }, { timeout: 60_000 }).toBe(true);
   await expect(page.locator('#journey-transition')).toBeHidden();
-  const board = String((await app(page)).levelId), moves = SOLUTIONS[board]!, quick = by === 'finger' ? 0 : moves.length - 1;
-  expect(Object.keys(BOARDS), 'a finger sorts this board too').toContain(board);
-  await page.evaluate((moves) => {
-    const { app } = (window as unknown as GameWindow).tumbleworks;
-    for (const { from, to } of moves) {
-      app['activate'](`tube${from}`); app['activate'](`tube${to}`);
-      for (let tick = 0; tick < 90; tick++) app.advance(1 / 60, false);
-    }
-  }, moves.slice(0, quick));
-  for (const { from, to } of moves.slice(quick)) {
+  for (const { from, to } of SOLUTIONS[String((await app(page)).levelId)]!) {
     const { points } = await app(page);
     for (const tube of [from, to]) await page.touchscreen.tap(points[`tube${tube}`]!.x, points[`tube${tube}`]!.y);
     await expect.poll(async () => (await app(page)).busy, { timeout: 20_000 }).toBe(false);
@@ -91,14 +80,6 @@ const saved = (page: Page) => page.evaluate(ours => ({
   progress: JSON.parse(localStorage.getItem('tumbleworks.progress.v1')!) as { completed: string[]; current: string | null },
   ours: Object.keys(localStorage).filter(key => key.startsWith(ours)).map(key => key.slice(ours.length)).sort(),
 }), OURS);
-
-for (const [board, completed] of Object.entries(BOARDS)) test(`fingers sort ${board} from the first tap to the last`, async ({ page }) => {
-  await open(page, '', completed);
-  await play(page).tap();
-  await playTube(page, 'finger');
-  expect((await app(page)).levelId).toBe(board);
-  expect((await saved(page)).progress.completed).toContain(board);
-});
 
 test('without the preview a finished stop is as it always was', async ({ page }) => {
   const scripts: string[] = [];
