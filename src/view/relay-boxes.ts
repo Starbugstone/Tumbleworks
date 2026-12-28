@@ -131,7 +131,7 @@ export class RelayBoxes {
   exit: LastExit | null = null;
   present(camera: THREE.Camera, share: number): number {
     const last = this.boxes.filter(({ shown, leap }) => shown && leap < 0).map((box) => ({ ...dockPlace(box.dock), ...box }));
-    return (this.exit = boxExit(camera, last, this.boxes.map(({ leap }) => leap), share, this.still)).burstsIn;
+    return (this.exit = boxExit(camera, last, this.boxes, share, this.still)).burstsIn;
   }
 
   /** Where the marble in this pocket sits, in the box as it was last drawn. */

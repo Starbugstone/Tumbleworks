@@ -289,8 +289,8 @@ test('skipping to the result leaves no Funnel Sort box in the air', async ({ pag
     // The belt ran while the page loaded: from tick 0 the last box always leaves at the same moment.
     document.getElementById('restart')!.click();
     const { rules } = app.runtime.game as unknown as { rules: { funnelCount: number } };
-    const { boxes } = (app.runtime as unknown as { view: { boxes: Map<string, { leapAge: number; group: { visible: boolean } }> } }).view;
-    const leaping = () => [...boxes.values()].filter(({ leapAge, group }) => leapAge >= 0 && group.visible).length;
+    const { boxes } = (app.runtime as unknown as { view: { boxes: Map<string, { leap: number; group: { visible: boolean } }> } }).view;
+    const leaping = () => [...boxes.values()].filter(({ leap, group }) => leap >= 0 && group.visible).length;
     let next = 0;
     for (let tick = 0; tick < 12_000 && app['ending'] !== 'won'; tick++) {
       app.advance(1 / 60, false);

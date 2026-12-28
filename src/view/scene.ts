@@ -94,8 +94,8 @@ const HOPPER_KICK = 3.6;
 const WARM_RIM = new THREE.Color(0xd2452a);
 /** `kickAge` counts from the accepted tap, `rest` is the row the crate last stood on, and `y` and `z` are how far it is drawn from where the machine has it: its load goes with it. */
 interface CrateVisual { readonly group: THREE.Group; readonly shell: THREE.Mesh; readonly paint: THREE.Material; kickAge: number; readonly settle: Spring; restY: number; restZ: number; loaded: boolean; y: number; z: number }
-/** `leapAge` counts game time from the moment a finished box leaves its dock until it is gone; -1 while it stands. */
-interface BoxVisual { group: THREE.Group; badge: THREE.Object3D; leapAge: number; gain: number; readonly trail: THREE.Vector3; machineScale: number; shakeAge: number; jostleAge: number; readonly dip: Spring; readonly rock: Spring; bounce: number; roll: number; seatY: number; offsetX: number; offsetY: number; offsetZ: number; shared?: true }
+/** `leap` counts game time from the moment a finished box leaves its dock until it is gone; -1 while it stands. */
+interface BoxVisual { group: THREE.Group; badge: THREE.Object3D; leap: number; gain: number; readonly trail: THREE.Vector3; machineScale: number; shakeAge: number; jostleAge: number; readonly dip: Spring; readonly rock: Spring; bounce: number; roll: number; seatY: number; offsetX: number; offsetY: number; offsetZ: number; shared?: true }
 /** `pause` stands over a full box while its partner still fills: the same sign Loop Sort uses for a held pour. */
 interface PalletVisual { mesh: THREE.Mesh; pause: THREE.Group; first: BoxVisual; second: BoxVisual; docks: readonly [number, number]; index: number; completed: boolean }
 /** `flight` is how far through its throw to a box a marble is; `seatAge` is seconds since it touched down there. */
@@ -415,7 +415,7 @@ export class MachineScene {
     if (!this.boxTints.has(color)) this.boxTints.set(color, new THREE.Color(containerHex(color)));
     const badge = decal(color, 0.44, this.decals);
     group.add(badge);
-    return { group, badge, leapAge: -1, gain: 0, trail: new THREE.Vector3(), machineScale: 1, shakeAge: BOX_SHAKE_SECONDS, jostleAge: BOX_JOSTLE_SECONDS, dip: new Spring(4.5, 0.38), rock: new Spring(4.5, 0.3), bounce: 0, roll: 0, seatY: 0, offsetX: 0, offsetY: 0, offsetZ: 0 };
+    return { group, badge, leap: -1, gain: 0, trail: new THREE.Vector3(), machineScale: 1, shakeAge: BOX_SHAKE_SECONDS, jostleAge: BOX_JOSTLE_SECONDS, dip: new Spring(4.5, 0.38), rock: new Spring(4.5, 0.3), bounce: 0, roll: 0, seatY: 0, offsetX: 0, offsetY: 0, offsetZ: 0 };
   }
 
   /** Three instanced draws for every padlock and strap on the board, whatever the number of crates. */
@@ -732,7 +732,7 @@ export class MachineScene {
     const last = this.machine.readBoxes().filter((box) => box.retained);
     if (!last.length) return 0;
     this.sparks.dim();
-    this.exit = boxExit(this.camera, last, [...this.boxes.values()].map(({ leapAge }) => leapAge), share, this.reducedMotion);
+    this.exit = boxExit(this.camera, last, [...this.boxes.values()], share, this.reducedMotion);
     if (this.reducedMotion) this.endExit();
     return this.exit.burstsIn;
   }
@@ -762,7 +762,7 @@ export class MachineScene {
     this.restingWin = true;
     // The board stops being drawn after this, so nothing may be left in the air: leaps are over and springs at rest.
     for (const box of this.boxes.values()) {
-      if (box.leapAge >= 0) box.leapAge = LEAP_SECONDS;
+      if (box.leap >= 0) box.leap = LEAP_SECONDS;
       box.shakeAge = BOX_SHAKE_SECONDS; box.jostleAge = BOX_JOSTLE_SECONDS;
       box.dip.reset(); box.rock.reset();
     }
@@ -856,18 +856,18 @@ export class MachineScene {
     for (const [index, box] of this.currentBoxes.entries()) {
       const visual = this.boxes.get(`${box.dock}:${box.index}`)!;
       visual.machineScale = box.scale;
-      if (box.departure !== null && this.previousBoxes[index]?.departure === null && !this.reducedMotion) { visual.leapAge = 0; visual.trail.copy(visual.group.position); }
-      else if (visual.leapAge >= 0) visual.leapAge += FIXED_SECONDS;
-      if (visual.leapAge >= 0 && visual.leapAge < LEAP_SECONDS && this.weight === 1) {
+      if (box.departure !== null && this.previousBoxes[index]?.departure === null && !this.reducedMotion) { visual.leap = 0; visual.trail.copy(visual.group.position); }
+      else if (visual.leap >= 0) visual.leap += FIXED_SECONDS;
+      if (visual.leap >= 0 && visual.leap < LEAP_SECONDS && this.weight === 1) {
         // It sheds fine dust in its own colour, with gold through it, all along the way it came.
         const { position: at, scale } = visual.group;
         for (let grain = 0; grain < 6; grain++) {
-          const f = grain / 6, turn = visual.leapAge * 977 + grain * 2.4, reach = 0.75 * scale.x;
+          const f = grain / 6, turn = visual.leap * 977 + grain * 2.4, reach = 0.75 * scale.x;
           this.sparks.trail({ x: visual.trail.x + (at.x - visual.trail.x) * f + reach * Math.cos(turn), y: visual.trail.y + (at.y - visual.trail.y) * f + 0.3 * reach * Math.sin(turn * 1.7), z: visual.trail.z + (at.z - visual.trail.z) * f + reach * Math.sin(turn) },
             grain % 3 ? COLORS[box.color].hex : dust.gold, 0.045 + 0.02 * (grain % 3) + 0.015 * visual.gain, 0.5);
         }
         visual.trail.copy(visual.group.position);
-        if (Math.abs(visual.leapAge - 0.5) < FIXED_SECONDS / 2) this.sparks.burst(visual.trail, COLORS[box.color].hex, 12 + 8 * visual.gain);
+        if (Math.abs(visual.leap - 0.5) < FIXED_SECONDS / 2) this.sparks.burst(visual.trail, COLORS[box.color].hex, 12 + 8 * visual.gain);
       }
       // One marble from done: a steady warm glow sits behind the box, so the eye finds what is about to pay off.
       if (box.docked && box.dock < 8) this.sparks.halo(box.dock, box.departure === null && box.fill === machine.board.boxSize - 1 ? { x: box.x, y: box.y + BOX.height * 0.4, z: box.z } : null);
@@ -896,7 +896,7 @@ export class MachineScene {
     this.exit = null;
     if (this.dispatch) this.dispatch.visible = false;
     for (const stop of this.jamStops) stop.visible = false;
-    for (const box of this.boxes.values()) { box.shakeAge = BOX_SHAKE_SECONDS; box.jostleAge = BOX_JOSTLE_SECONDS; box.dip.reset(); box.rock.reset(); box.leapAge = -1; box.offsetX = box.offsetY = box.offsetZ = box.roll = box.bounce = 0; }
+    for (const box of this.boxes.values()) { box.shakeAge = BOX_SHAKE_SECONDS; box.jostleAge = BOX_JOSTLE_SECONDS; box.dip.reset(); box.rock.reset(); box.leap = -1; box.offsetX = box.offsetY = box.offsetZ = box.roll = box.bounce = 0; }
     this.jolt.reset();
     for (const entry of this.tracked.values()) { entry.seatAge = SEAT_SECONDS; entry.flight = entry.flightBefore = 0; }
     const machine = this.machine;
@@ -994,8 +994,8 @@ export class MachineScene {
       const previous = this.previousBoxes[index] ?? box;
       const blend = previous.visible ? alpha : 1;
       const scale = previous.scale + (box.scale - previous.scale) * blend;
-      const leaping = visual.leapAge >= 0;
-      visual.group.visible = leaping ? visual.leapAge < LEAP_SECONDS : box.visible;
+      const leaping = visual.leap >= 0;
+      visual.group.visible = leaping ? visual.leap < LEAP_SECONDS : box.visible;
       if (!visual.group.visible) continue;
       const machineZ = previous.z + (box.z - previous.z) * blend, dock = docking(machineZ);
       visual.offsetZ = this.reducedMotion || box.departure !== null ? 0 : boxZ(machineZ) - machineZ;
@@ -1029,7 +1029,7 @@ export class MachineScene {
       // A box hops once as it rolls up to its dock.
       if (dock < 1 && !this.reducedMotion) visual.offsetY += dockHop(machineZ);
       if (leaping) {
-        const leap = boxLeap(visual.leapAge + alpha * FIXED_SECONDS, visual.gain, visual.shared ? 0 : Math.sign(box.x), Boolean(visual.shared), this.leap);
+        const leap = boxLeap(visual.leap + alpha * FIXED_SECONDS, visual.gain, visual.shared ? 0 : Math.sign(box.x), Boolean(visual.shared), this.leap);
         const { group } = visual;
         group.position.set(box.x + leap.x, leap.y, BOX.z + leap.z);
         group.scale.set(leap.size * (1 + 0.1 * leap.squash), leap.size * (1 - 0.3 * leap.squash), leap.size * (1 + 0.1 * leap.squash));
@@ -1086,7 +1086,7 @@ export class MachineScene {
       let wide = 1, tall = 1;
       if (entry.landed && box) {
         if (!box.group.visible) continue;
-        if (box.leapAge >= 0 || this.exit && this.exit.age > 0) {
+        if (box.leap >= 0 || this.exit && this.exit.age > 0) {
           // Cargo rides the leaping box, whatever way up it is.
           const at = this.cargo.set((entry.slot - 1) * BOX.slotSpacing, BOX_SEAT_Y, 0).applyMatrix4(box.group.matrix);
           this.crowd.set(id, at.x, at.y, at.z, 0, 0, 0, 1, box.group.scale.x, box.group.scale.y);

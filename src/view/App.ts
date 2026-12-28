@@ -239,7 +239,7 @@ export class App {
       mute.setAttribute('aria-label', t('Sound', 'Son'));
     });
     window.addEventListener('resize', () => { this.pointer.cancel(); this.stage.resized(); this.redraw = true; if (this.screen === 'game') { this.runtime?.resize(); this.refresh(); } else this.world.resize(); });
-    document.addEventListener('visibilitychange', () => { this.pointer.cancel(); this.setFast(false); if (document.hidden) { sfx.cancel(); if (this.ending === 'won' && !this.winSettled) { window.clearTimeout(this.winTimer); this.finishWin('skip'); } } this.lastFrame = performance.now(); this.accumulator = 0; this.redraw = true; });
+    document.addEventListener('visibilitychange', () => { this.pointer.cancel(); this.setFast(false); if (document.hidden) { sfx.cancel(); if (this.ending === 'won' && !this.winSettled && !this.demoMenuOpen) { window.clearTimeout(this.winTimer); this.finishWin('skip'); } } this.lastFrame = performance.now(); this.accumulator = 0; this.redraw = true; });
     window.addEventListener('blur', () => { this.setFast(false); sfx.cancel(); });
     // Safari's gesture events have their own default zoom, alongside pointer input.
     for (const type of ['gesturestart', 'gesturechange']) document.addEventListener(type, (event) => {

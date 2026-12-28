@@ -144,7 +144,7 @@ interface FeltRuntime extends GameRuntime {
   machine: Machine;
   view: {
     crowd: MarbleCrowd; warmth: number; hopper: Group;
-    boxes: Map<string, { group: Group; leapAge: number }>;
+    boxes: Map<string, { group: Group; leap: number }>;
     crates: Map<number, { group: Group }>;
   };
 }
@@ -193,7 +193,7 @@ for (const reduced of [false, true]) {
         warm = Math.max(warm, view.warmth);
         for (const box of machine.readBoxes()) {
           const visual = view.boxes.get(`${box.dock}:${box.index}`)!;
-          if (visual.leapAge < 0 || !visual.group.visible) continue;
+          if (visual.leap < 0 || !visual.group.visible) continue;
           leapt++;
           afterGone ||= !box.visible;
           const { x, y, z } = visual.group.position;
@@ -201,7 +201,7 @@ for (const reduced of [false, true]) {
           if (load.length < 3) astray++;
         }
       }
-      const midLeap = [...view.boxes.values()].some(({ leapAge, group }) => leapAge >= 0 && group.visible);
+      const midLeap = [...view.boxes.values()].some(({ leap, group }) => leap >= 0 && group.visible);
       view.crowd.set = set;
       return { answer, answeredAt, loose, held, fell, jolt, settled, leapt, afterGone, astray, warm, midLeap };
     });
@@ -224,8 +224,8 @@ for (const reduced of [false, true]) {
     expect(await page.evaluate(() => {
       const { machine, view } = (window as unknown as GameWindow).tumbleworks.app.runtime as FeltRuntime;
       const boxes = machine.readBoxes().filter(box => box.docked).every(box => {
-        const { group, leapAge } = view.boxes.get(`${box.dock}:${box.index}`)!;
-        return leapAge < 0 && group.position.x === box.x && group.position.y === box.y && Math.abs(group.position.z - box.z) < 1e-9 && group.rotation.y === 0;
+        const { group, leap } = view.boxes.get(`${box.dock}:${box.index}`)!;
+        return leap < 0 && group.position.x === box.x && group.position.y === box.y && Math.abs(group.position.z - box.z) < 1e-9 && group.rotation.y === 0;
       });
       const crates = machine.readCrates().filter(crate => crate.visible).every(crate => {
         const { group } = view.crates.get(crate.key)!;

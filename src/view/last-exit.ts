@@ -60,9 +60,11 @@ export class LastExit {
   private seen = screenKey();
 
   /** `fit` finds its place on the screen as it is now, `share` is how much of the show was earned; `still` leaves only its end, for reduced motion. */
-  constructor(readonly pieces: readonly ExitPiece[], private readonly fit: () => ExitStage, readonly share: number, still: boolean, wait = 0) {
+  constructor(readonly pieces: readonly ExitPiece[], private readonly fit: () => ExitStage, readonly share: number, still: boolean,
+    /** Boxes that finished before it and may still be in the air: it waits until they are gone. */
+    private readonly before: readonly { leap: number }[] = []) {
     this.stage = fit();
-    this.age = still ? Infinity : -wait;
+    this.age = still ? Infinity : -Math.max(0, ...before.filter(({ leap }) => leap >= 0).map(({ leap }) => LEAP_SECONDS - leap));
     // Two that end the level together rise side by side as one load, close together and without turning.
     const gap = 0.12, whole = pieces.reduce((sum, piece) => sum + piece.halfWidth * 2, (pieces.length - 1) * gap);
     let edge = -whole / 2;
@@ -116,10 +118,11 @@ export class LastExit {
 
   /** Moves on, and answers true once, when it bursts. */
   step(seconds: number, sparks: Sparks): boolean {
-    const before = this.age;
+    if (this.gone) return false;
     this.age += seconds;
-    if (before >= BURST_AT) return false;
     if (this.seen !== (this.seen = screenKey())) this.stage = this.fit();
+    // A late frame moves the game on by less than it moves this: those still in the air keep up, or it would rise through them.
+    for (const box of this.before) if (box.leap >= 0) box.leap = Math.max(box.leap, LEAP_SECONDS + Math.min(0, this.age));
     // A warm light gathers behind it, and it draws fine dust after it on the way up.
     const { middle } = this;
     sparks.halo(0, this.gone || this.age < 0 ? null : middle);
@@ -134,15 +137,14 @@ export class LastExit {
 /** How far down the screen a last box is shown, the part of the screen's width it takes there alone or as a pair, its largest size, the height its foot reaches before it may turn or move aside, its lean, and how far it slips out from under the rail that fed it. */
 const PLACE = { down: 0.36, width: 0.42, pair: 0.6, most: 2, clear: 2.3, tilt: 0.5, slip: 0.25 } as const;
 /**
- * The last box goes over the clear middle of the screen, in front of the machine, and looks about twice as wide there as at its dock. `leaps` are
- * the ages of the boxes that finished before it: one still in the air goes first.
+ * The last box goes over the clear middle of the screen, in front of the machine, and looks about twice as wide there as at its dock. Of the
+ * boxes that finished `before` it, one still in the air goes first.
  */
-export function boxExit(camera: THREE.Camera, boxes: readonly (Point3 & { dock: number; index: number; color: Color })[], leaps: readonly number[], share: number, still: boolean): LastExit {
+export function boxExit(camera: THREE.Camera, boxes: readonly (Point3 & { dock: number; index: number; color: Color })[], before: readonly { leap: number }[], share: number, still: boolean): LastExit {
   const { down, width, pair, most, clear, tilt, slip } = PLACE;
   const pieces = boxes.map(({ dock, index, color, x, y, z }): ExitPiece => ({ lane: dock, index, x, y, z, halfWidth: BOX.halfWidth, tint: COLORS[color].hex }));
   return new LastExit(pieces, () => {
     const at = pointUnder(camera, 0.5, down, 'z', boxes[0]!.z + slip), shown = screenWidth() * (pieces.length > 1 ? pair : width) / pixelsPerUnit(camera, at, innerWidth);
     return { at, size: Math.max(1, Math.min(most, shown / (pieces.length * BOX.halfWidth * 2))), clear, tilt, slip, pivot: 0 };
-  }, share, still,
-    Math.max(0, ...leaps.filter((age) => age >= 0).map((age) => LEAP_SECONDS - age)));
+  }, share, still, before);
 }

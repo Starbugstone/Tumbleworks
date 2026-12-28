@@ -3,7 +3,6 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { GameServices } from '../../src/engine/contracts';
 import { ConveyorRuntime } from '../../src/gameplays/conveyor';
 import { LoopRuntime } from '../../src/gameplays/loop';
-import { replayOnto } from '../../src/engine/replay';
 import { LOOP_BOARDS } from '../../src/loop/boards';
 import { BOX, MARBLE_RADIUS } from '../../src/machine/layout';
 import { initPhysics } from '../../src/machine/machine';
@@ -18,7 +17,7 @@ beforeAll(initPhysics);
 afterEach(() => vi.unstubAllGlobals());
 
 interface Piece { retained: boolean; dock?: number; lane?: number; index: number }
-interface View { stage: { renderer: { domElement: unknown } }; sparks: { live: { kind: number; age: number; life: number }[] }; scene: THREE.Scene; camera: THREE.PerspectiveCamera; exit: LastExit | null; toy?: { y: number; height: number }; machine: { readBoxes?(): Piece[]; readTrucks?(): Piece[] }; trucks?: Map<string, { group: THREE.Group }>; boxes?: Map<string, { group: THREE.Group }>; dispatch: THREE.Group; celebrate(): number; resize(): void }
+interface View { stage: { renderer: { domElement: unknown } }; sparks: { live: { kind: number; age: number; life: number }[] }; scene: THREE.Scene; camera: THREE.PerspectiveCamera; exit: LastExit | null; toy?: { y: number; height: number }; machine: { readBoxes?(): Piece[]; readTrucks?(): Piece[] }; trucks?: Map<string, { group: THREE.Group }>; boxes?: Map<string, { group: THREE.Group; leap?: number }>; dispatch: THREE.Group; celebrate(): number; resize(): void }
 /** What a last box fills, with its label face and the marbles in it. */
 const LOAD = new THREE.Box3(new THREE.Vector3(-BOX.halfWidth, 0, -BOX.halfDepth), new THREE.Vector3(BOX.halfWidth, BOX.floorThickness + 2 * MARBLE_RADIUS + 0.04, 1));
 
@@ -106,18 +105,25 @@ function sweep(view: View, places: number, piecesOf: () => Piece[], shapeOf: (ke
 const one = <T>(boards: readonly T[], key: (board: T) => string): T[] => [...new Map(boards.map((board) => [key(board), board])).values()];
 
 const COMET = 4;
-const LOOP_1: (typeof FAST_WITNESSES)[string] = { steps: 600, taps: [[1, 0], [12, 1]] };
-const PLAYED = ['board-40', 'board-115', 'loop-1', 'loop-41', 'loop-45', 'loop-105'];
+const PLAYS: Record<string, readonly (readonly [number, number])[]> = {
+  'loop-1': [[1, 0], [12, 1]],
+  // The last box fills while two others are still in the air.
+  'board-2': [[1, 0], [121, 0], [301, 1], [441, 1], [541, 2]],
+};
+const PLAYED = ['board-40', 'board-115', 'loop-1', 'loop-41', 'loop-45', 'loop-105', 'loop-116', 'loop-127'];
 /** This level, played to its end by its recorded taps, with the last piece about to leave. */
 function won(id: string): { view: View; runtime: ConveyorRuntime | LoopRuntime } {
-  const { taps, steps } = FAST_WITNESSES[id] ?? LOOP_1, services = { stage: stillStage() } as unknown as GameServices;
+  const taps = PLAYS[id] ?? FAST_WITNESSES[id]!.taps, services = { stage: stillStage() } as unknown as GameServices;
   const loop = LOOP_BOARDS.find((board) => board.id === id), runtime = loop ? new LoopRuntime(loop, services) : new ConveyorRuntime(BOARDS.find((board) => board.id === id)!, services);
   const { view } = runtime as unknown as { view: View };
   view.resize();
-  replayOnto(runtime.machine, { steps, actions: taps.map(([step, at]) => ({ step, type: 'tap', at })) });
-  for (let tick = 0; tick < 600 && runtime.machine.transferring; tick++) runtime.machine.step();
+  // The scene lives through every tick too, so whatever is still under way at the win is under way here.
+  for (let tick = 0, next = 0; tick < 6000 && (runtime.busy || runtime.machine.rules.status !== 'won'); tick++) {
+    for (; taps[next]?.[0] === tick; next++) expect(runtime.machine.perform({ step: tick, type: 'tap', at: taps[next]![1] })).toBe(true);
+    runtime.step();
+  }
   expect(runtime.machine.rules.status).toBe('won');
-  expect(runtime.celebrate()).toBeCloseTo(BURST_AT);
+  expect(runtime.celebrate()).toBeGreaterThanOrEqual(BURST_AT);
   return { view, runtime };
 }
 /** The room this lorry takes, about its own origin. */
@@ -166,11 +172,26 @@ describe('the last piece of a level', () => {
   // Real endings, with the pieces the machine itself keeps: one alone, boxes on a shared pallet, short and coupled lorries, an eight.
   it.each(PLAYED)('is clear of everything after %s is really won', (id) => {
     const { view, runtime } = won(id), pieces = view.exit!.pieces;
-    if (id === 'board-115') expect(pieces.length).toBe(2);
+    expect(pieces.length).toBe(id === 'board-115' || id === 'loop-116' ? 2 : 1);
     const moving = new Set([...(view.trucks ?? view.boxes)!.values()].map(({ group }) => group));
     expect(faults(view.exit!, pieces.map(({ lane, index }) => view.trucks ? lorry(view, `${lane}:${index}`) : LOAD), machineTriangles(view.scene, moving), view.camera, view.toy && view.toy.y + view.toy.height + 6)).toEqual([]);
     runtime.dispose();
   }, 30_000);
+
+  it.each([0.016, 0.2, 0.413, 0.7, 1.21])('waits until the boxes before it are gone, also when the first frame of the ending takes %f s', (gap) => {
+    const { view, runtime } = won('board-2'), flying = (): number => [...view.boxes!.values()].filter(({ group, leap }) => leap! >= 0 && group.visible).length;
+    runtime.render(0, 0);
+    expect(flying()).toBeGreaterThan(0);
+    for (const seconds of [gap, ...Array<number>(90).fill(STEP)]) {
+      // As in the game: a late frame runs eight ticks at most.
+      runtime.advanceCelebration(seconds);
+      for (let tick = 0; tick < Math.min(8, Math.round(seconds / STEP)); tick++) runtime.step();
+      runtime.render(0, seconds);
+      if (view.exit!.age > 0) expect(flying(), `at ${view.exit!.age.toFixed(2)}`).toBe(0);
+    }
+    expect(view.exit!.gone).toBe(true);
+    runtime.dispose();
+  });
 
   it.each(['board-40', 'loop-41'])('of %s finds its place again when the screen changes under it', (id) => {
     const { view, runtime } = won(id), group = new THREE.Group(), { lane, index } = view.exit!.pieces[0]!;
