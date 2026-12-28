@@ -4,7 +4,7 @@
  * `gate` is what a pull request and a deployment need; `all` adds every other browser test and the whole campaign.
  */
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { durations, share } from './test-durations.ts';
 
 const GATE = [
@@ -18,8 +18,11 @@ const OUT = 'output/current/browser-tests';
 const [suite, split] = process.argv.slice(2), [part, parts] = (split ?? '').split('/').map(Number);
 if ((suite !== 'gate' && suite !== 'all') || !part || !parts || part > parts) throw new Error('Usage: node scripts/browser-tests.ts <gate|all> <part>/<parts>');
 
-const playwright = (args: string[], env = {}) => spawnSync('npx', ['playwright', 'test', ...args], { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['inherit', 'pipe', 'inherit'], env: { ...process.env, ...env } });
-const listing = playwright([...(suite === 'gate' ? GATE : []), '--project', 'game', ...LOCAL_ONLY, '--list', '--reporter', 'list']);
+// Playwright takes a path that matches nothing for a filter, and would leave a renamed spec out of the gate without a word.
+const gone = GATE.filter((path) => !existsSync(path));
+if (gone.length) throw new Error(`Not a spec any more: ${gone.join(', ')}`);
+
+const listing = spawnSync('npx', ['playwright', 'test', ...(suite === 'gate' ? GATE : []), '--project', 'game', ...LOCAL_ONLY, '--list', '--reporter', 'list'], { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['inherit', 'pipe', 'inherit'] });
 const found = listing.stdout.split('\n').filter((line) => line.startsWith('  [game] › ')).map((line) => line.trim());
 if (listing.status !== 0 || !found.length) throw new Error(`Could not list the browser tests:\n${listing.stdout}`);
 

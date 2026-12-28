@@ -20,11 +20,9 @@ Every job in `ci.yml` gates deployment.
 
 | Job | Checks |
 | --- | --- |
-| `game` | `npm ci`, typecheck, lint, shipping unit tests including puzzle physics/scripted witnesses and cinematic films, build with its first-download budget |
-| `browser` | Real-touch and rendering checks, using the Compose game server and pinned Playwright image with two workers |
-| `trials` | The puzzles on trial, [Switch Machine](switch-machine.md) and [Relay](relay.md), played by touch from their address to the Workshop; two machines with one browser each share the tests |
-| `rewards` | The win sheet, finish chains, gold marbles, marble jar, piece payoffs and drags in the running game |
-| `breaks` | The [ad preview](breaks.md) in the running game: every answer, withdrawal, other tab, failure and moment; three machines share its tests |
+| `game` | `npm ci`, typecheck, lint, build with its first-download budget |
+| `unit` | Every shipping unit test, puzzle physics, scripted witnesses and cinematic films included, in two parts sized by measured time |
+| `browser` | The specs listed as the gate in [scripts/browser-tests.ts](../scripts/browser-tests.ts), in three parts sized by measured time, each on the Compose game server and the pinned Playwright image with two workers: real touches and rendering guarantees; the win sheet, chains, gold marbles, jar, payoffs and drags; the puzzles on trial, [Switch Machine](switch-machine.md) and [Relay](relay.md); every answer and moment of the [ad preview](breaks.md) |
 | `hosting` | The controller's own tests, the preprod installation and branch gate, then `tests/o2switch/site-test.sh` |
 
 `site-test.sh` builds the commit with the real controller and the settings below, and serves the release with Apache. It checks the cache headers, the 404 and 403 rules, the HTTPS redirect and certificate renewal, then runs `tests/e2e/smoke.spec.ts` in Chromium: the page boots, the board draws and a real tap reaches the game. `tests/e2e/breaks-release.spec.ts` then finishes a construction stop under both host names: the [ad preview](breaks.md) appears on preprod only, and no request leaves the game. It also opens both puzzles on trial, the [Switch Machine](switch-machine.md) and [Relay](relay.md), under both names: preprod plays them, production shows its map and never asks for their files.
@@ -40,17 +38,7 @@ and offline scripts import. The build fails if a research module enters the bund
 (`scripts/no-shipped-research.ts`).
 This separation does not remove or replace any puzzle-physics tests.
 
-The full Playwright suite and standalone performance test are not currently in the gate. The earlier 21-minute run and loaded instruction-toast failure are historical ninety-level observations, not the duration or result of the 120-level release. Run the full suite on the reviewed release revision, then run performance alone with `--no-deps`, and record actual results in [verification.md](verification.md). Browser measurements do not establish physical-phone performance.
-
-The browser job runs [input-regressions.spec.ts](../tests/e2e/input-regressions.spec.ts)
-(picker swipes, slide taps, independent fast-forward holds, wait hints and Restart) and
-[render-hygiene.spec.ts](../tests/e2e/render-hygiene.spec.ts). These sixteen tests
-passed three consecutive local repetitions with two workers: 48/48 in 6.6 minutes.
-The [checkpoint hosted run](https://github.com/Starbugstone/Tumbleworks/actions/runs/42108426683)
-passed all three jobs on `34bf302`, including its then-fourteen-case browser subset.
-Every follow-up commit runs the current subset again. Rule-variant specs such as
-[loop-features.spec.ts](../tests/e2e/loop-features.spec.ts) remain part of the full
-local release verification.
+The gate leaves out the rest of the browser tests. `gh workflow run ci.yml --ref <branch>` runs them all, with every campaign level played by touch, on the revision about to be released; its `browser` job then has more parts and plays each test once. Two stay local: the viewport sweep in `journey.spec.ts` and the standalone performance test, run alone with `--no-deps`. Record actual results in [verification.md](verification.md). Browser measurements do not establish physical-phone performance.
 
 ## Settings on the host
 

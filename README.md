@@ -62,6 +62,7 @@ The browser stores completed levels, the selected level and the mute setting. An
 ## Checks
 
 ```sh
+docker compose exec -T dev npm run test:quick   # while working; npm test runs every unit test
 docker compose exec -T dev npm test
 docker compose exec -T dev npm run typecheck
 docker compose exec -T dev npm run build
