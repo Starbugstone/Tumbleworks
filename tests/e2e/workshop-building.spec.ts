@@ -1,7 +1,7 @@
-import { expect, test } from '@playwright/test';
 import { CAMPAIGN } from '../../src/campaign';
 import type { App } from '../../src/view/App';
 import type { Object3D } from 'three';
+import { expect, test } from '../fixtures/undrawn';
 
 type FilmWorld = { filmTime: number; scene: { workshopPass: number; scene: { getObjectByName(name: string): Object3D | undefined } } };
 type GameWindow = Window & { tumbleworks: { app: App } };

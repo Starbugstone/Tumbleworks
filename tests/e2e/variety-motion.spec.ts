@@ -1,10 +1,11 @@
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import type { App } from '../../src/view/App';
 import type { GameRuntime } from '../../src/engine/contracts';
 import type { Machine } from '../../src/machine/machine';
 import { TUBE_210 } from '../../src/puzzles/variety-boards';
 import { CAMPAIGN } from '../../src/campaign';
 import { WORKSHOP_PROJECTS } from '../../src/world/workshop-projects';
+import { expect, test } from '../fixtures/undrawn';
 
 type GameWindow = Window & { tumbleworks: { app: App } };
 // Read presentation at the browser boundary; all accepted moves use real touches.

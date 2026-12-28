@@ -12,7 +12,9 @@ export default defineConfig({
     ...devices['Pixel 7'],
     viewport: PHONE,
     launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] },
-    trace: 'retain-on-failure',
+    // The steps and the page at each of them. Playwright's filmstrip on top films every test to keep it for a failed one, and took a quarter of the run.
+    trace: { mode: 'retain-on-failure', screenshots: false, snapshots: true, sources: true },
+    screenshot: 'only-on-failure',
   },
   projects: [
     { name: 'game', testIgnore: /performance\.spec\.ts/ },

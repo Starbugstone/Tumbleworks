@@ -1,5 +1,5 @@
 import { mkdirSync } from 'node:fs';
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import type { Mesh } from 'three';
 import { CAMPAIGN } from '../../src/campaign';
 import { TUBE_BOARDS } from '../../src/puzzles/levels';
@@ -9,6 +9,7 @@ import type { WorldScene } from '../../src/view/world-scene';
 import { WORKSHOP_PROJECTS } from '../../src/world/workshop-projects';
 import { VARIETY_FUNNEL_WITNESSES } from '../variety-witnesses';
 import { DESKTOP, PHONE } from '../fixtures/viewports';
+import { expect, test } from '../fixtures/undrawn';
 
 type ProjectApp = Pick<App, 'runtime' | 'stage' | 'advance' | 'debugState' | 'debugTargets' | 'manualClock' | 'replay'> & {
   readonly world: { readonly scene: WorldScene | null; readonly valley: ValleyOverview | null; readonly dirty: boolean };

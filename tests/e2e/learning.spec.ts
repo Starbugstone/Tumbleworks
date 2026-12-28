@@ -1,8 +1,9 @@
 import { PHONE } from '../fixtures/viewports';
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import type { App } from '../../src/view/App';
 import { TUBE_BOARDS } from '../../src/puzzles/levels';
 import { openMenuSettings, chooseLevel, enterGame } from '../fixtures/picker';
+import { expect, test } from '../fixtures/undrawn';
 type GameWindow = Window & { tumbleworks: { app: App } };
 /** Uncaught page errors explain a missing target far better than the missing target does. */
 const pageErrors = new WeakMap<Page, string[]>();

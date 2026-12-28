@@ -1,5 +1,5 @@
 import { openMenuSettings } from '../fixtures/picker';
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { CAMPAIGN } from '../../src/campaign';
 import type { App } from '../../src/view/App';
 import { FUNNEL_WITNESSES, LOOP_WITNESSES } from '../witnesses';
@@ -7,6 +7,7 @@ import { TUBE_BOARDS } from '../../src/puzzles/levels';
 import { DESKTOP } from '../fixtures/viewports';
 import type { WorldScene } from '../../src/view/world-scene';
 import type { MarbleEntity } from '../../src/engine/marbles';
+import { expect, test } from '../fixtures/undrawn';
 
 type FilmProbe = {
   readonly filmTime: number;

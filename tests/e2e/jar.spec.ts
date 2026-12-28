@@ -1,6 +1,7 @@
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { CAMPAIGN } from '../../src/campaign';
 import themes from '../../src/world/village-themes.json' with { type: 'json' };
+import { expect, test } from '../fixtures/undrawn';
 
 const KEY = 'tumbleworks.progress.v1';
 const NAMES = themes.flatMap((theme) => theme.name);

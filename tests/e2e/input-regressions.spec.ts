@@ -1,9 +1,10 @@
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { CAMPAIGN } from '../../src/campaign';
 import type { App } from '../../src/view/App';
 import type { LoopRuntime } from '../../src/gameplays/loop';
 import { TUBE_BOARDS } from '../../src/puzzles/levels';
 import { chooseLevel } from '../fixtures/picker';
+import { expect, test } from '../fixtures/undrawn';
 
 type GameWindow = Window & { tumbleworks: { app: App } };
 type Touch = { x: number; y: number; id: number };

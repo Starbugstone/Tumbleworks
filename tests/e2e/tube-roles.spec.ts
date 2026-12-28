@@ -1,9 +1,11 @@
 import { openMenuSettings } from '../fixtures/picker';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import type { App } from '../../src/view/App';
 import type { ReplayLog } from '../../src/engine/replay';
 import { replayed } from '../replay-target';
+import { expect, test } from '../fixtures/undrawn';
+import { resizeHeld } from '../fixtures/viewports';
 
 type GameWindow = Window & { tumbleworks: { app: App } };
 const state = (page: Page) => page.evaluate(() => (window as unknown as GameWindow).tumbleworks.app.debugState());
@@ -99,7 +101,7 @@ test('lessons stay readable in grayscale and on the existing desktop layout', as
     await ready(page, id);
     await page.addStyleTag({ content: 'canvas { filter: grayscale(1); }' });
     await page.screenshot({ path: `${out}/tube-${id}-gray.png` });
-    await page.setViewportSize({ width: 1280, height: 800 });
+    await resizeHeld(page, { width: 1280, height: 800 });
     await advance(page);
     for (let i = 0; i < 5; i++) await point(page, i);
     await page.screenshot({ path: `${out}/tube-${id}-desktop.png` });

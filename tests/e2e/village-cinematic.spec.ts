@@ -1,8 +1,9 @@
 import { STOPS_PER_CHAPTER, LEVELS_PER_STOP } from '../../src/world/progression';
-import {test,expect,type Page} from '@playwright/test';
+import type { Page } from '@playwright/test';
 import {CAMPAIGN} from '../../src/campaign';
 import type {App} from '../../src/view/App';
 import {mkdirSync,writeFileSync} from 'node:fs';
+import { expect, test } from '../fixtures/undrawn';
 
 const output=`output/current/village-cinematic/browser/${process.env.CINE_RUN_LABEL??'latest'}`;
 type WindowGame=Window&{tumbleworks:{app:App}};

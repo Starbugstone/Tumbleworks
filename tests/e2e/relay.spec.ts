@@ -1,11 +1,12 @@
 import { mkdirSync } from 'node:fs';
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { CAMPAIGN } from '../../src/campaign';
 import type { RelayId } from '../../src/relay/boards';
 import type { App } from '../../src/view/App';
 import { PHONE } from '../fixtures/viewports';
 import { DISH, SEATS } from '../fixtures/relay-seats';
 import { JAMS, read, WINS, type Order } from '../relay/lines';
+import { expect, test } from '../fixtures/undrawn';
 
 /** Relay on trial (docs/relay.md): every step here is a finger on the phone's screen. */
 type GameWindow = Window & { tumbleworks: { app: App } };

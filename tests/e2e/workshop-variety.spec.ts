@@ -1,5 +1,5 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import type { App } from '../../src/view/App';
 import type { Machine } from '../../src/machine/machine';
 import { initPhysics } from '../../src/machine/machine';
@@ -10,6 +10,8 @@ import { replayed } from '../replay-target';
 import { CAMPAIGN } from '../../src/campaign';
 import { worldProgress } from '../../src/world/progression';
 import { WORKSHOP_PROJECTS } from '../../src/world/workshop-projects';
+import { expect, test } from '../fixtures/undrawn';
+import { resizeHeld } from '../fixtures/viewports';
 
 type GameWindow = Window & { tumbleworks: { app: App } };
 const out = process.env.TUMBLEWORKS_VARIETY_OUTPUT ?? 'output/current/gameplay-variety/browser';
@@ -210,7 +212,7 @@ for (const id of ids) test(`${id} Workshop real input, causal rules, undo, jam a
   await expect(page.locator(`.wv-experiment[data-workshop="${id}"]`)).toHaveAttribute('data-status', 'completed');
   await page.locator(`.wv-experiment[data-workshop="${id}"]`).click(); await ready(page, id);
   await page.locator('#levels-toggle').click(); await expect(page.locator('.chip')).toHaveCount(1); await expect(page.locator('.chip')).toHaveClass(/completed/); await page.locator('#levels-toggle').click();
-  await page.setViewportSize({ width: 1280, height: 800 }); await advance(page); await capture(page, id, 'desktop');
+  await resizeHeld(page, { width: 1280, height: 800 }); await advance(page); await capture(page, id, 'desktop');
   if (id.startsWith('loop')) {
     const numbers = await page.locator('.lr-number').evaluateAll(els => els.map(el => ({ font: parseFloat(getComputedStyle(el).fontSize), clipped: el.scrollWidth > el.clientWidth + 1 })));
     expect(numbers.every(n => n.font >= 12 && !n.clipped)).toBe(true);

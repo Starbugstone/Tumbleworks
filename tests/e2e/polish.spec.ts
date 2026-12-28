@@ -1,7 +1,7 @@
-import { expect, test } from '@playwright/test';
 import { CAMPAIGN } from '../../src/campaign';
 import type { App } from '../../src/view/App';
 import { chooseLevel, enterGame } from '../fixtures/picker';
+import { expect, test } from '../fixtures/undrawn';
 
 type GameWindow = Window & { tumbleworks: { app: App } };
 

@@ -1,6 +1,7 @@
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import type { HarbourRouteCue } from '../../src/audio';
 import type { App } from '../../src/view/App';
+import { expect, test } from '../fixtures/undrawn';
 
 type Sound = typeof import('../../src/audio')['sfx'];
 type AudioWindow = Window & { tumbleworks: { app: App }; observedSound: Pick<Sound, 'finalLoad' | 'deliver' | 'boxFilled' | 'harbourRouteCue' | 'harbourBell' | 'harbourAmbience' | 'boardAmbience'> & {

@@ -1,8 +1,9 @@
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
 import type { App } from '../../src/view/App';
 import type { ColourGame } from '../fixtures/seven-colours';
 import { openMenuSettings, chooseLevel } from '../fixtures/picker';
+import { expect, test } from '../fixtures/undrawn';
 
 // TUMBLEWORKS_URL=http://127.0.0.1:5191 npx playwright test tests/e2e/colours.spec.ts
 // Fixtures are loaded by Vite only in this test, through the existing development app hook.

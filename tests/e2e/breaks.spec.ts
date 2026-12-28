@@ -1,10 +1,10 @@
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { CAMPAIGN } from '../../src/campaign';
 import { TUBE_BOARDS } from '../../src/puzzles/levels';
-import { solveTube, TubeRules } from '../../src/puzzles/rules';
 import type { App } from '../../src/view/App';
 import { openMenuSettings } from '../fixtures/picker';
 import { DESKTOP } from '../fixtures/viewports';
+import { expect, test } from '../fixtures/undrawn';
 
 type GameWindow = Window & { tumbleworks: { app: App } };
 // Several whole stops are played by touch: over two minutes each on an ordinary runner, twice that on a slow one.
@@ -14,6 +14,7 @@ test.use({ deviceScaleFactor: 1 });
 const PROGRESS = 'tumbleworks.progress.v1';
 const OURS = 'tumbleworks.breaks.preview.';
 const SHOTS = 'output/current/breaks';
+const SOLUTIONS = Object.fromEntries(TUBE_BOARDS.map(board => [board.id, board.solution]));
 
 const panel = (page: Page) => page.locator('.stop-break');
 const consent = (page: Page) => page.locator('#pretend-consent');
@@ -60,16 +61,16 @@ async function finishStop(page: Page): Promise<void> {
   await page.locator('#win-next').tap({ timeout: 30_000 });
   await expect.poll(async () => (await app(page)).screen, { timeout: 30_000 }).not.toBe('game');
 }
+/** Every move by finger, every time: an ad preview that swallowed one touch of a board would otherwise go unseen. */
 async function playTube(page: Page): Promise<void> {
   await expect.poll(async () => { const now = await app(page); return now.screen === 'game' && now.kind === 'tube' && !now.busy; }, { timeout: 60_000 }).toBe(true);
   await expect(page.locator('#journey-transition')).toBeHidden();
-  const { levelId } = await app(page);
-  const board = TUBE_BOARDS.find(each => each.id === levelId)!;
-  for (const move of solveTube(board, new TubeRules(board).snapshot())!) {
+  for (const { from, to } of SOLUTIONS[String((await app(page)).levelId)]!) {
     const { points } = await app(page);
-    for (const tube of [move.from, move.to]) await page.touchscreen.tap(points[`tube${tube}`]!.x, points[`tube${tube}`]!.y);
-    await expect.poll(async () => (await app(page)).busy, { timeout: 20_000 }).toBe(false);
+    for (const tube of [from, to]) await page.touchscreen.tap(points[`tube${tube}`]!.x, points[`tube${tube}`]!.y);
+    await expect.poll(async () => (await app(page)).busy, { timeout: 20_000, intervals: [100] }).toBe(false);
   }
+  await expect.poll(async () => (await app(page)).status, { timeout: 20_000 }).toBe('won');
 }
 async function closeMenu(page: Page): Promise<void> {
   await page.locator('#menu-close').click();
@@ -456,12 +457,30 @@ test('a no in another tab closes the ad here', async ({ page, context }) => {
   await settled(other);
   await openMenuSettings(other);
   await other.locator('#break-setting button', { hasText: 'Off' }).tap();
+  await expect(ad(page)).toHaveCount(0);
+  // This page heard it from the other: nobody has come back to it or opened its menu, which would look again.
+  await expect(page.locator('#break-setting button', { hasText: 'Off' })).toHaveAttribute('aria-pressed', 'true');
   await other.close();
   await page.bringToFront();
-  await expect(ad(page)).toHaveCount(0);
   await expect(panel(page)).toHaveCount(0);
   await openMenuSettings(page);
   await expect(page.locator('#break-setting button', { hasText: 'Off' })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('a no in another tab takes the offer away here', async ({ page, context }) => {
+  await allowed(page);
+  await open(page, '?ads=preview&pace=every', 11);
+  const other = await context.newPage();
+  await other.goto('/?ads=preview');
+  await settled(other);
+  await openMenuSettings(other);
+  await page.bringToFront();
+  await finishStop(page);
+  await expect(panel(page).getByRole('button', { name: 'Show ad' })).toBeVisible({ timeout: 60_000 });
+  // Pressed without going there, so this page is never left and never looks again by itself.
+  await other.evaluate(() => [...document.querySelectorAll<HTMLElement>('#break-setting button')].find(button => button.textContent === 'Off')!.click());
+  await expect(panel(page)).toHaveCount(0);
+  await expect(ad(page)).toHaveCount(0);
 });
 
 test('storage that keeps nothing of ours is never asked about', async ({ page }) => {

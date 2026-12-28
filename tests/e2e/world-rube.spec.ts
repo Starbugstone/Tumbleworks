@@ -1,6 +1,6 @@
 import { STOPS_PER_CHAPTER, LEVELS_PER_STOP } from '../../src/world/progression';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { CAMPAIGN } from '../../src/campaign';
 import type { MarbleEntity } from '../../src/engine/marbles';
 import type { App } from '../../src/view/App';
@@ -8,6 +8,7 @@ import type { WorldScene } from '../../src/view/world-scene';
 import type { VillageMachine } from '../../src/view/village-machine';
 import type { VillagePlan } from '../../src/world/village-plan';
 import { DESKTOP, PHONE } from '../fixtures/viewports';
+import { expect, test } from '../fixtures/undrawn';
 
 const output = process.env.TUMBLEWORKS_WORLD_RUBE_OUTPUT ?? 'output/current/world-3d/rube';
 type FilmWorld = { readonly filmTime: number; readonly scene: WorldScene | null };

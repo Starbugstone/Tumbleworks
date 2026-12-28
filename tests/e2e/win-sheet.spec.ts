@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs';
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { CAMPAIGN } from '../../src/campaign';
 import { targetFor } from '../../src/rewards/gold';
 import type { App } from '../../src/view/App';
 import { FUNNEL_WITNESSES, LOOP_WITNESSES } from '../witnesses';
+import { expect, test } from '../fixtures/undrawn';
 
 type GameWindow = Window & { tumbleworks: { app: App } };
 const KEY = 'tumbleworks.progress.v1';
@@ -371,11 +372,16 @@ test('a double tap on Build shows the building rise instead of starting the next
   const other = await page.evaluate(([x, y]) => {
     let other = 0;
     window.addEventListener('pointerup', (event) => { if (event.pointerId === 7) other++; });
-    // Both taps inside one task: how fast a finger is does not depend on this machine.
-    for (let tap = 0; tap < 2; tap++) {
-      const target = document.elementFromPoint(x, y)!, options = { bubbles: true, cancelable: true, clientX: x, clientY: y, detail: 1 };
+    // Both taps inside one task: how fast a finger is does not depend on this machine. The second lands a little higher, on the
+    // map's own Play button. The cover between the two screens may still be over it, but how long that lasts does depend on it.
+    const tap = (target: Element, clientY: number): void => {
+      const options = { bubbles: true, cancelable: true, clientX: x, clientY, detail: 1 };
       target.dispatchEvent(new PointerEvent('pointerdown', options)); target.dispatchEvent(new PointerEvent('pointerup', options)); target.dispatchEvent(new MouseEvent('click', options));
-    }
+    };
+    tap(document.elementFromPoint(x, y)!, y);
+    const play = document.querySelector('#world .wv-play')!, higher = play.getBoundingClientRect().bottom - 5;
+    if (Math.abs(higher - y) > 20) throw new Error('Play is no longer where the finger was');
+    tap(play, higher);
     // Another finger, pressed elsewhere while the second tap is still down, keeps its own tap.
     const far = { bubbles: true, cancelable: true, clientX: x, clientY: 5, pointerId: 7 }, near = { bubbles: true, cancelable: true, clientX: x, clientY: y, pointerId: 8 };
     document.body.dispatchEvent(new PointerEvent('pointerdown', far)); document.body.dispatchEvent(new PointerEvent('pointerdown', near));

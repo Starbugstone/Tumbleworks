@@ -86,6 +86,45 @@ pair it with a test of the same guarantee on the real code, like
 [tests/machine/slot-invariants.test.ts](../tests/machine/slot-invariants.test.ts).
 Replay any counterexample against the implementation before calling it a game bug.
 
+## Run the tests that fit the moment
+
+| When | Command | What it runs |
+| --- | --- | --- |
+| After each edit | `npm run test:quick` | Every unit test file but the long ones: under a minute on two workers |
+| After touching a long file's subject | `npx vitest run tests/<path>` | That file; `npm run test:heavy` runs all the long ones |
+| After touching what a player sees | `npx playwright test tests/e2e/<spec>` in the `e2e` container | The spec for that screen, one browser at a time |
+| Before handing over | A pull request, or `gh workflow run ci.yml --ref <branch>` for every browser test and the whole campaign | GitHub runs it all in parallel; a busy computer only makes it slow |
+
+`npm test` remains every unit test. A file is long when it took more than 5 s on GitHub, or holds one test of more
+than 1 s: [tests/durations.json](../tests/durations.json) keeps the measured times, and new files count as short until
+they are timed. The same file sizes the parallel parts on GitHub, by time instead of by number
+([scripts/test-durations.ts](../scripts/test-durations.ts), [scripts/browser-tests.ts](../scripts/browser-tests.ts)).
+Refresh it from a green full run when the parts drift apart:
+
+```sh
+gh run download <run id> --pattern 'timings-*' --dir output/timings && npm run test:timings output/timings
+```
+
+GitHub’s machines vary by about 15% from run to run, and a slow run moves quick files out of the everyday run. Refresh the times
+when the parts have drifted apart or tests were added, not after every run, and undo it if files that nobody touched change lanes.
+
+**A new browser spec joins the full run by itself, and the gate only by hand.** Pull requests and deployments play the specs
+named in `GATE` in [scripts/browser-tests.ts](../scripts/browser-tests.ts). Add a spec there when a deployment must not go out
+without it. A listed test that is skipped fails the run, except the six that need the hosting build.
+
+**Browser tests draw only what somebody looks at.** There is no graphics card behind them, so filling the canvas used to
+take most of their time, and slowed the game itself to a few frames a second. A spec imports `test` from
+[tests/fixtures/undrawn.ts](../tests/fixtures/undrawn.ts): scenes, poses, shaders and draw calls run on every frame, and
+only the pixels of the visible canvas are left out. `page.screenshot` replays the last frame the game drew by itself and never
+asks it for one, so a redraw the game forgot is missing from the picture too. If the game has since changed a texture, mesh
+or shader behind that frame without drawing again, the screenshot fails and says so: let the game draw, or use Playwright's
+own `test`. The first frame of a scene or at a new size, every frame with the finishing pass (`?fx=1`) and every frame after a lost context
+are drawn for real. Import Playwright's own `test` where the pixels or their cost
+are the subject, as [clear-glass](../tests/e2e/clear-glass.spec.ts), [smoke](../tests/e2e/smoke.spec.ts) and the
+performance specs do. Reach the state under test directly, through the rules and `app.advance`, and spend real touches on
+the step the test is about. Do not shorten a journey this way when another part of the page is what is new
+to it: the ad tests sort every board by finger, because a preview that swallowed one touch would otherwise pass.
+
 ## Hold the performance and download budgets
 
 **Frame cost:** `tests/e2e/performance.spec.ts` plays the busiest levels through real

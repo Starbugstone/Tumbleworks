@@ -140,10 +140,11 @@ Players get no ads. `src/breaks/` is a preview with pretend ads after a finished
 docker compose up --build
 docker compose exec -T dev npm run typecheck
 docker compose exec -T dev npm run lint                       # determinism rules for src/sim, src/machine, src/loop, src/puzzles
-docker compose exec -T dev npm test
+docker compose exec -T dev npm run test:quick                 # while working: every unit test file but the long ones, under a minute (docs/development-workflow.md)
+docker compose exec -T dev npm test                           # every unit test; test:heavy runs only the long ones
 docker compose exec -T dev npm run build
 docker compose --profile e2e run --rm e2e npx playwright test
-gh workflow run ci.yml --ref <branch>                         # the whole campaign by touch and the browser specs, on GitHub in parallel, without the viewport sweep and frame timings; screenshots as artifacts
+gh workflow run ci.yml --ref <branch>                         # every unit and browser test, the whole campaign by touch included, on GitHub in parallel, without the viewport sweep and frame timings; screenshots as artifacts. Prefer it to a full local browser run
 docker compose --profile e2e run --rm e2e npx playwright test tests/e2e/performance.spec.ts --no-deps   # busiest levels at 4x CPU slowdown, alone; the full run plays them last
 docker compose exec -T dev npx tsx scripts/replay.ts <log.json>   # plays a game copied from the level picker and checks it reproduces
 bash scripts/check-models.sh                                  # TLC in Docker: every model holds and every deliberate break is caught
@@ -168,4 +169,4 @@ docker compose --profile e2e run --rm e2e node scripts/frame-captures.mjs <label
 
 To drive the game as a player and keep evidence (real touches on a phone-sized page, screenshots, state, stored progress), use the project skill in `.claude/skills/verify-tumbleworks/`: `launch.sh`, `doctor.sh`, journeys through `tw.ts`, `cleanup.sh`, and the feature map in `features/`.
 
-Keep authored winning witnesses and actual losing choices for each difficulty. Verify real browser input, modern phone layouts, the existing desktop layout and grayscale readability of colors and container patterns. Deterministic browser-clock tests prove behavior, not performance on a physical phone. Browser tests open levels with `chooseLevel` from `tests/fixtures/picker.ts`, which waits for the picker's pop-in and for the level to load; a chip clicked mid-pop misses under load. The belt runs from page load, so a Funnel Sort test whose outcome depends on timing presses Restart once the clock is stopped and starts from tick 0. Preserve pre-existing user processes and historical output artifacts: specs and capture scripts write to `output/current`, never into `output/poc9` or `output/poc12`.
+Keep authored winning witnesses and actual losing choices for each difficulty. Verify real browser input, modern phone layouts, the existing desktop layout and grayscale readability of colors and container patterns. Deterministic browser-clock tests prove behavior, not performance on a physical phone. Browser tests import `test` from `tests/fixtures/undrawn.ts`, which leaves out the canvas pixels nobody reads; its `page.screenshot` replays the last frame the game drew by itself, never one it was not asked for, and fails if what that frame was drawn from has changed since; use Playwright's own `test` only where pixels or frame cost are checked. They open levels with `chooseLevel` from `tests/fixtures/picker.ts`, which waits for the picker's pop-in and for the level to load; a chip clicked mid-pop misses under load. The belt runs from page load, so a Funnel Sort test whose outcome depends on timing presses Restart once the clock is stopped and starts from tick 0. Preserve pre-existing user processes and historical output artifacts: specs and capture scripts write to `output/current`, never into `output/poc9` or `output/poc12`.

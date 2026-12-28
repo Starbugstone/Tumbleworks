@@ -1,10 +1,11 @@
 import { mkdirSync } from 'node:fs';
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { CAMPAIGN } from '../../src/campaign';
 import { SWITCH_BOARDS } from '../../src/switch/boards';
 import { FORKS, nextSetting, type SwitchDef } from '../../src/switch/rules';
 import type { App } from '../../src/view/App';
 import { PHONE } from '../fixtures/viewports';
+import { expect, test } from '../fixtures/undrawn';
 
 /** The Marble Switch Machine on trial (docs/switch-machine.md): every step here is a finger on the phone's screen. */
 type GameWindow = Window & { tumbleworks: { app: App } };

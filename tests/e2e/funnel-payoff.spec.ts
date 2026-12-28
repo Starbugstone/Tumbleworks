@@ -1,4 +1,3 @@
-import { expect, test } from '@playwright/test';
 import type { Group } from 'three';
 import { CAMPAIGN } from '../../src/campaign';
 import type { Feedback, GameRuntime } from '../../src/engine/contracts';
@@ -6,6 +5,7 @@ import type { MarbleCrowd } from '../../src/engine/crowd';
 import type { Machine, MachineEvent } from '../../src/machine/machine';
 import type { App } from '../../src/view/App';
 import { chooseLevel } from '../fixtures/picker';
+import { expect, test } from '../fixtures/undrawn';
 
 type GameWindow = Window & { tumbleworks: { app: App } };
 // Read the rendered pieces at the browser boundary; all player actions use real touch/HUD input.
