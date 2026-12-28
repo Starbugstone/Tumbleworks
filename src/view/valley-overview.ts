@@ -257,8 +257,11 @@ export class ValleyOverview {
     if (typeof document === 'undefined') return;
     this.chart ??= new THREE.CanvasTexture(document.createElement('canvas'));
     const canvas = this.chart.image as HTMLCanvasElement;
-    canvas.width = Math.ceil(this.stage.rect.width);
-    canvas.height = Math.ceil(this.stage.rect.height);
+    const width = Math.ceil(this.stage.rect.width), height = Math.ceil(this.stage.rect.height);
+    // A texture keeps the size it was first uploaded with: a chart of another size needs a new one.
+    if (canvas.width !== width || canvas.height !== height) this.chart.dispose();
+    canvas.width = width;
+    canvas.height = height;
     const shores = this.villages.filter(v => v.group.visible).map(v => v.coast.map(p => {
       const at = p.clone().applyMatrix4(v.group.matrixWorld).project(this.camera);
       return { x: (at.x + 1) * canvas.width / 2, y: (1 - at.y) * canvas.height / 2 };
