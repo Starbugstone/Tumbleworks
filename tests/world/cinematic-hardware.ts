@@ -7,7 +7,8 @@ class Grid {
   private cells=new Map<string,SurfaceTriangle[]>();
   constructor(faces:readonly SurfaceTriangle[]){for(const f of faces)this.visit(f.bounds,k=>{const rows=this.cells.get(k);if(rows)rows.push(f);else this.cells.set(k,[f]);});}
   private visit(b:Box3,fn:(key:string)=>void){for(let x=Math.floor(b.min.x/2);x<=Math.floor(b.max.x/2);x++)for(let y=Math.floor(b.min.y/2);y<=Math.floor(b.max.y/2);y++)for(let z=Math.floor(b.min.z/2);z<=Math.floor(b.max.z/2);z++)fn(`${x}/${y}/${z}`);}
-  near(f:SurfaceTriangle){const rows=new Set<SurfaceTriangle>();this.visit(f.bounds,k=>{for(const r of this.cells.get(k)??[])rows.add(r);});return rows;}
+  /** A crossing needs overlapping bounds, so a cell's other triangles are left out here. */
+  near(f:SurfaceTriangle){const rows=new Set<SurfaceTriangle>();this.visit(f.bounds,k=>{for(const r of this.cells.get(k)??[])if(r.bounds.intersectsBox(f.bounds))rows.add(r);});return rows;}
 }
 
 /** Finite endpoints of a proper crossing, rather than a triangle's unrelated first vertex. */
