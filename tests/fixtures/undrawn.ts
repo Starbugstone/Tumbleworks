@@ -1,23 +1,23 @@
-import { test as base, type Page, type PageScreenshotOptions } from '@playwright/test';
+import { test as base } from '@playwright/test';
 import type { App } from '../../src/view/App';
 
 export { expect } from '@playwright/test';
 
-type Drawn = Window & { tumbleworks: { app: App }; canvasDrawn: boolean };
+type Undrawn = Window & { tumbleworks?: { app: App }; canvasDrawn: boolean };
 
 /**
  * The game without the pixels nobody reads. GitHub's machines and Playwright's browser have no graphics card, so
  * filling the canvas took most of a browser test's time and slowed the game itself: a map at a few frames a
  * second advances in slow motion. Everything else still runs, on every frame: the scene, the poses, the shaders,
  * the draw calls Three.js counts, the shadow maps and the light. Only what would land on the visible canvas is
- * left out, until `picture` asks for it.
+ * left out. `page.screenshot` draws the moment it is taken at, without letting time pass.
  *
  * Use Playwright's own `test` where the pixels, or the time they take, are what is checked.
  */
 export const test = base.extend<{ undrawn: void }>({
   undrawn: [async ({ context }, use) => {
     await context.addInitScript(() => {
-      const page = window as unknown as Drawn, gl = WebGL2RenderingContext.prototype;
+      const page = window as unknown as Undrawn, gl = WebGL2RenderingContext.prototype;
       const offscreen = new WeakSet<WebGL2RenderingContext>();
       page.canvasDrawn = false;
       const bind = gl.bindFramebuffer;
@@ -34,16 +34,19 @@ export const test = base.extend<{ undrawn: void }>({
     });
     await use();
   }, { auto: true }],
+  page: async ({ page }, use) => {
+    const shoot = page.screenshot.bind(page);
+    page.screenshot = async (options) => {
+      await page.evaluate(() => {
+        const view = window as unknown as Undrawn, app = view.tumbleworks?.app;
+        view.canvasDrawn = true;
+        if (!app) return;
+        app['redraw'] = app['world']['dirty'] = true;
+        app.advance(0);
+      });
+      try { return await shoot(options); }
+      finally { await page.evaluate(() => { (window as unknown as Undrawn).canvasDrawn = false; }); }
+    };
+    await use(page);
+  },
 });
-
-/** A screenshot with the canvas in it: draws the moment the page is at, without letting time pass. */
-export async function picture(page: Page, options: PageScreenshotOptions): Promise<Buffer> {
-  await page.evaluate(() => {
-    const { app } = (window as unknown as Drawn).tumbleworks;
-    (window as unknown as Drawn).canvasDrawn = true;
-    app['redraw'] = app['world']['dirty'] = true;
-    app.advance(0);
-  });
-  try { return await page.screenshot(options); }
-  finally { await page.evaluate(() => { (window as unknown as Drawn).canvasDrawn = false; }); }
-}

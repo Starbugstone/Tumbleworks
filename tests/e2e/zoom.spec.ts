@@ -41,6 +41,7 @@ for (const level of ['board-1', 'loop-1', 'tube-1']) {
 
 test('the puzzle gesture guard does not cancel gestures on the village', async ({ page }) => {
   await page.goto('/');
+  await expect(page.locator('#boot')).toBeHidden({ timeout: 90_000 });
   await expect(page.locator('body')).toHaveAttribute('data-screen', 'map');
   const prevented = await page.locator('#scene').evaluate((element) =>
     ['gesturestart', 'gesturechange'].map((type) => {

@@ -9,7 +9,7 @@ import type { WorldScene } from '../../src/view/world-scene';
 import { WORKSHOP_PROJECTS } from '../../src/world/workshop-projects';
 import { VARIETY_FUNNEL_WITNESSES } from '../variety-witnesses';
 import { DESKTOP, PHONE } from '../fixtures/viewports';
-import { expect, picture, test } from '../fixtures/undrawn';
+import { expect, test } from '../fixtures/undrawn';
 
 type ProjectApp = Pick<App, 'runtime' | 'stage' | 'advance' | 'debugState' | 'debugTargets' | 'manualClock' | 'replay'> & {
   readonly world: { readonly scene: WorldScene | null; readonly valley: ValleyOverview | null; readonly dirty: boolean };
@@ -255,7 +255,7 @@ test('a true project win adds its visible village reward before reload and prese
   expect(await completed(page)).toEqual([...main, 'board-212']);
   expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)!).current, PROGRESS_KEY)).toBe(current);
   expect(await page.evaluate(key => localStorage.getItem(key), FILM_KEY)).toBe(saved);
-  await picture(page, { path: `${output}/earned-bells-phone.png` });
+  await page.screenshot({ path: `${output}/earned-bells-phone.png` });
   await page.reload(); await ready(page, 'map'); await rewardArt(page, 'board-212');
   await openWorkshop(page);
   await expect(projectCard(page, 'board-212')).toHaveAttribute('data-status', 'completed');
@@ -272,9 +272,9 @@ test('French project cards retain real previews, check marks and reachable actio
   await page.addStyleTag({ content: '#world, #scene { filter: grayscale(1); }' });
   await cardsFit(page);
   await projectCard(page, 'board-210').scrollIntoViewIfNeeded();
-  await picture(page, { path: `${output}/phone-fr-grayscale.png` });
+  await page.screenshot({ path: `${output}/phone-fr-grayscale.png` });
   await page.setViewportSize(DESKTOP);
   await cardsFit(page);
   await projectCard(page, 'board-210').scrollIntoViewIfNeeded();
-  await picture(page, { path: `${output}/desktop-fr-grayscale.png` });
+  await page.screenshot({ path: `${output}/desktop-fr-grayscale.png` });
 });

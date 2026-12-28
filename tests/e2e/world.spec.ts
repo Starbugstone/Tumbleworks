@@ -7,7 +7,7 @@ import { TUBE_BOARDS } from '../../src/puzzles/levels';
 import { DESKTOP } from '../fixtures/viewports';
 import type { WorldScene } from '../../src/view/world-scene';
 import type { MarbleEntity } from '../../src/engine/marbles';
-import { expect, picture, test } from '../fixtures/undrawn';
+import { expect, test } from '../fixtures/undrawn';
 
 type FilmProbe = {
   readonly filmTime: number;
@@ -154,7 +154,7 @@ test('the phone map has ten reachable targets, explains locked taps, and rests w
   await page.evaluate(() => { const app = (window as unknown as GameWindow).tumbleworks.app; for (let i = 0; i < 120; i++) app.advance(1 / 60); });
   expect(await page.evaluate(() => { const app = (window as unknown as GameWindow).tumbleworks.app; return { fingerprint: app.runtime.game.fingerprint(), calls: app.stage.renderer.info.render.calls, frame: app.stage.renderer.info.render.frame }; })).toEqual(before);
   expect(films).toEqual([]);
-  await picture(page, { path: 'output/current/world/map-phone.png' });
+  await page.screenshot({ path: 'output/current/world/map-phone.png' });
   await primaryFits(page);
   await page.getByRole('button', { name: 'Play next level' }).tap();
   await expect(page.locator('body')).toHaveAttribute('data-screen', 'game');
@@ -190,7 +190,7 @@ test('three actual games construct one stop and require a new map touch', async 
     if (index < 2) {
       const next = page.getByRole('button', { name: 'Play next', exact: true });
       await expect(next).toBeVisible();
-      if (index === 0) await picture(page, { path: 'output/current/review-fixes/navigation/campaign-win.png' });
+      if (index === 0) await page.screenshot({ path: 'output/current/review-fixes/navigation/campaign-win.png' });
       await next.tap(); await expect(page.locator('#journey-transition')).toBeHidden();
     } else await page.getByRole('button', { name: 'Build', exact: true }).tap();
   }
@@ -202,7 +202,7 @@ test('three actual games construct one stop and require a new map touch', async 
     finalPhrases?: { stopped: boolean; ended: boolean }[];
   }).finalPhrases)).toEqual([{ stopped: false, ended: true }]);
   await expect(page.locator('#journey-transition')).toBeHidden();
-  await picture(page, { path: 'output/current/review-fixes/navigation/first-stop-built.png' });
+  await page.screenshot({ path: 'output/current/review-fixes/navigation/first-stop-built.png' });
   const completed = await page.evaluate(() => JSON.parse(localStorage.getItem('tumbleworks.progress.v1')!).completed);
   expect(completed).toEqual(CAMPAIGN.slice(0, 3).map(level => level.id));
   await page.locator('.map-stop[data-round="1"]').tap();
@@ -268,7 +268,7 @@ test('Workshop deep links and the village Back button keep reloads in the chosen
 
 test('desktop and French map navigation preserve the campaign and phone-independent controls', async ({ page }) => {
   await page.setViewportSize(DESKTOP); await page.goto('/'); await ready(page);
-  await picture(page, { path: 'output/current/world/map-desktop.png' });
+  await page.screenshot({ path: 'output/current/world/map-desktop.png' });
   await page.getByRole('button', { name: 'Islands', exact: true }).click();
   const islands = page.locator('.wv-location');
   await expect(islands).toHaveCount(6);
@@ -298,11 +298,11 @@ test('Play continues from an earlier location in English and French with Film se
   await expect(page.locator('.wv-primary .wv-play')).toHaveCount(1);
   await expect(page.getByRole('button', { name: 'Watch your machine' })).toHaveText('Film');
   await primaryFits(page);
-  await picture(page, { path: 'output/current/world/map-phone-completed.png' });
+  await page.screenshot({ path: 'output/current/world/map-phone-completed.png' });
   await page.locator('#levels-toggle').click(); await openMenuSettings(page); await page.getByRole('button', { name: 'Français', exact: true }).click();
   if (await page.locator('#levels').isVisible()) await page.locator('#levels-toggle').click();
   await primaryFits(page);
-  await picture(page, { path: 'output/current/world/map-phone-fr.png' });
+  await page.screenshot({ path: 'output/current/world/map-phone-fr.png' });
   await page.getByRole('button', { name: 'Jouer le niveau suivant' }).tap();
   expect(await state(page)).toMatchObject({ screen: 'game', source: 'campaign', levelIndex: 31 });
 });
@@ -347,7 +347,7 @@ test('finishing a location earns its film, skip connects to the next location, a
   await expect(page.locator('body')).toHaveAttribute('data-screen', 'map');
   await expect(page.locator('.wv-heading h1')).toHaveText('Glasshouse Gardens');
   await expect(page.locator('#journey-transition')).toBeHidden({ timeout: 45_000 });
-  await picture(page, { path: 'output/current/review-fixes/navigation/next-island-earned.png' });
+  await page.screenshot({ path: 'output/current/review-fixes/navigation/next-island-earned.png' });
   expect((await filmSnapshot(page)).entities).toBe(filmEntities - 1);
   await expect(page.locator('.map-stop[data-round="10"]')).toBeEnabled();
   await page.reload(); await ready(page);

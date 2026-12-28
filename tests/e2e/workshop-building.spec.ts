@@ -1,7 +1,7 @@
 import { CAMPAIGN } from '../../src/campaign';
 import type { App } from '../../src/view/App';
 import type { Object3D } from 'three';
-import { expect, picture, test } from '../fixtures/undrawn';
+import { expect, test } from '../fixtures/undrawn';
 
 type FilmWorld = { filmTime: number; scene: { workshopPass: number; scene: { getObjectByName(name: string): Object3D | undefined } } };
 type GameWindow = Window & { tumbleworks: { app: App } };
@@ -27,7 +27,7 @@ test('the labelled Workshop footer opens the current island projects and keeps B
   await back.tap();
   await expect(page.locator('#journey-transition')).toBeHidden(); await expect(workshop).toBeVisible();
   await page.addStyleTag({ content: '#world, #scene { filter: grayscale(1); }' });
-  await picture(page, { path: 'output/current/world-3d/workshop-hammer-phone-gray.png' });
+  await page.screenshot({ path: 'output/current/world-3d/workshop-hammer-phone-gray.png' });
   await page.locator('.map-stop[data-round="10"]').tap();
   await expect(page.locator('body')).toHaveAttribute('data-screen', 'game'); await expect(workshop).toBeHidden();
 });
@@ -59,7 +59,7 @@ test('the visible 3D hammer sign responds to the passing marble in both motion m
         if (!sign || !sign.visible) throw new Error('The installed Workshop sign is missing');
         return sign.rotation.z;
       }, time));
-      if (angles.length === 2) await picture(page, { path: `output/current/world-3d/workshop-sign-${reduced ? 'reduced' : 'normal'}.png` });
+      if (angles.length === 2) await page.screenshot({ path: `output/current/world-3d/workshop-sign-${reduced ? 'reduced' : 'normal'}.png` });
     }
     expect(angles[0]).toBe(0); expect(angles[1]).toBeCloseTo(reduced ? -0.25 : -0.45, 8); expect(angles[2]).toBe(0);
     await page.locator('#film-skip').tap(); await expect(page.locator('#journey-transition')).toBeHidden();

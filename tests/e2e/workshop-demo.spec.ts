@@ -1,8 +1,8 @@
-import { expect, test } from '@playwright/test';
 import { TUBE_BOARDS } from '../../src/puzzles/levels';
 import { CAMPAIGN, PLAY_ORDER } from '../../src/campaign';
 import { worldProgress } from '../../src/world/progression';
 import type { App } from '../../src/view/App';
+import { expect, test } from '../fixtures/undrawn';
 
 test.use({ viewport: { width: 375, height: 690 }, deviceScaleFactor: 1 });
 

@@ -1,12 +1,18 @@
 import { readFileSync } from 'node:fs';
 
-/** Seconds each test last took on GitHub's machines: Vitest by file, Playwright by test. `npm run test:timings` rewrites it. */
-export type Durations = { unit: Record<string, number>; browser: Record<string, number> };
+/**
+ * Seconds each test last took on GitHub's machines, rewritten by `npm run test:timings`: Vitest by file, with the slowest
+ * test in it, and Playwright by test.
+ */
+export type Durations = { unit: Record<string, { all: number; slowest: number }>; browser: Record<string, number> };
 export const DURATIONS = new URL('../tests/durations.json', import.meta.url);
 export const durations = (): Durations => JSON.parse(readFileSync(DURATIONS, 'utf8')) as Durations;
 
-/** Unit test files that take longer than this stay out of the everyday run, `npm run test:quick`. */
-export const HEAVY_SECONDS = 5;
+/**
+ * Files that stay out of the everyday run, `npm run test:quick`: long ones, and those with one long calculation, which
+ * goes past Vitest's five seconds a test when the computer is busy with something else.
+ */
+export const heavyFiles = (unit: Durations['unit']): string[] => Object.keys(unit).filter((file) => unit[file]!.all > 5 || unit[file]!.slowest > 1);
 
 /**
  * Splits the work so that every part takes about as long: the longest first, each onto the part with least to do.

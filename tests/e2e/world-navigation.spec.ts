@@ -4,7 +4,7 @@ import { CAMPAIGN } from '../../src/campaign';
 import type { App } from '../../src/view/App';
 import type { ValleyOverview } from '../../src/view/valley-overview';
 import { DESKTOP, PHONE } from '../fixtures/viewports';
-import { expect, picture, test } from '../fixtures/undrawn';
+import { expect, test } from '../fixtures/undrawn';
 
 type ValleyApp = Pick<App, 'stage' | 'runtime' | 'advance' | 'debugState' | 'debugTargets' | 'manualClock' | 'replay'> & {
   readonly world: { readonly valley: ValleyOverview | null; readonly dirty: boolean };
@@ -88,7 +88,7 @@ test('the phone overview shows six compact village labels over resting 3D terrai
   await page.touchscreen.tap(locked.x + locked.width / 2, locked.y + locked.height / 2);
   await expect(page.locator('.wv-heading p')).toHaveText('Finish Little Harbour to open this island.');
   expect(await state(page)).toMatchObject({ worldChapter: 0, worldView: 'overview' });
-  await picture(page, { path: 'output/current/world/navigation-phone.png' });
+  await page.screenshot({ path: 'output/current/world/navigation-phone.png' });
   await page.getByRole('button', { name: 'Back to the village' }).tap();
   await expect(page.locator('.wv-heading h1')).toHaveText('Little Harbour');
   expect(errors).toEqual([]);
@@ -145,7 +145,7 @@ test('French overview labels wrap without clipping on the phone and existing des
   await overview(page, 'fr');
   await labelsFit(page);
   await expect(page.locator('.wv-location[data-chapter="0"]')).toContainText('Le petit port');
-  await picture(page, { path: 'output/current/world/navigation-phone-fr.png' });
+  await page.screenshot({ path: 'output/current/world/navigation-phone-fr.png' });
   const touch = await page.context().newCDPSession(page);
   const label = (chapter: number) => page.locator(`.wv-location[data-chapter="${chapter}"]`);
   const swipe = async (dx: number, dy: number, end: 'touchEnd' | 'touchCancel'): Promise<void> => {
@@ -182,7 +182,7 @@ test('French overview labels wrap without clipping on the phone and existing des
   await label(7).focus();
   await page.keyboard.press('Space');
   await expect(page.locator('.wv-heading p')).toContainText('Les marais salants');
-  await picture(page, { path: 'output/current/world/navigation-desktop-fr.png' });
+  await page.screenshot({ path: 'output/current/world/navigation-desktop-fr.png' });
   await page.getByRole('button', { name: 'Retour au village' }).click();
   await expect(page.locator('.wv-heading h1')).toHaveText('Le petit port');
 });

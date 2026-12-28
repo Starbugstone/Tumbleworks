@@ -10,7 +10,7 @@ import { replayed } from '../replay-target';
 import { CAMPAIGN } from '../../src/campaign';
 import { worldProgress } from '../../src/world/progression';
 import { WORKSHOP_PROJECTS } from '../../src/world/workshop-projects';
-import { expect, picture, test } from '../fixtures/undrawn';
+import { expect, test } from '../fixtures/undrawn';
 
 type GameWindow = Window & { tumbleworks: { app: App } };
 const out = process.env.TUMBLEWORKS_VARIETY_OUTPUT ?? 'output/current/gameplay-variety/browser';
@@ -65,7 +65,7 @@ async function workshopReady(page: Page, id: string) {
   await expect(page.locator(`.wv-experiment[data-workshop="${id}"]`)).toBeVisible();
 }
 async function capture(page: Page, id: string, name: string) {
-  await picture(page, { path: `${out}/${id}-${name}.png` });
+  await page.screenshot({ path: `${out}/${id}-${name}.png` });
   writeFileSync(`${out}/${id}-${name}.json`, JSON.stringify({ state: await state(page), fingerprint: await fingerprint(page) }, null, 2));
 }
 async function ready(page: Page, id: string) {

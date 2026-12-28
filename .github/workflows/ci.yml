@@ -52,7 +52,7 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm test -- --shard=${{ matrix.part }}/2 --reporter=default --reporter=json --outputFile.json=output/timings/unit-${{ matrix.part }}.json
       - name: Keep the timings
-        if: github.event_name == 'workflow_dispatch'
+        if: always() && github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: timings-unit-${{ matrix.part }}
@@ -88,7 +88,7 @@ jobs:
         if: always()
         run: docker compose down
       - name: Keep the timings
-        if: github.event_name == 'workflow_dispatch'
+        if: always() && github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: timings-browser-${{ matrix.part }}

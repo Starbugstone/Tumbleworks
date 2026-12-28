@@ -1,11 +1,10 @@
 import type { Page } from '@playwright/test';
 import { CAMPAIGN } from '../../src/campaign';
 import { TUBE_BOARDS } from '../../src/puzzles/levels';
-import { solveTube, TubeRules } from '../../src/puzzles/rules';
 import type { App } from '../../src/view/App';
 import { openMenuSettings } from '../fixtures/picker';
 import { DESKTOP } from '../fixtures/viewports';
-import { expect, picture, test } from '../fixtures/undrawn';
+import { expect, test } from '../fixtures/undrawn';
 
 type GameWindow = Window & { tumbleworks: { app: App } };
 // Several whole stops are played by touch: over two minutes each on an ordinary runner, twice that on a slow one.
@@ -15,6 +14,7 @@ test.use({ deviceScaleFactor: 1 });
 const PROGRESS = 'tumbleworks.progress.v1';
 const OURS = 'tumbleworks.breaks.preview.';
 const SHOTS = 'output/current/breaks';
+const SOLUTIONS = Object.fromEntries(TUBE_BOARDS.map(board => [board.id, board.solution]));
 
 const panel = (page: Page) => page.locator('.stop-break');
 const consent = (page: Page) => page.locator('#pretend-consent');
@@ -54,7 +54,7 @@ async function rested(page: Page): Promise<void> {
   await expect.poll(() => page.evaluate(() => (window as unknown as GameWindow).tumbleworks.app['world'].settled), { timeout: 60_000 }).toBe(true);
   await page.waitForTimeout(2000);
 }
-/** From the map into the stop's last puzzle and through it, by touch. */
+/** From the map into the stop's last puzzle, its winning touch and Build. */
 async function finishStop(page: Page): Promise<void> {
   await play(page).tap();
   await playTube(page);
@@ -64,13 +64,20 @@ async function finishStop(page: Page): Promise<void> {
 async function playTube(page: Page): Promise<void> {
   await expect.poll(async () => { const now = await app(page); return now.screen === 'game' && now.kind === 'tube' && !now.busy; }, { timeout: 60_000 }).toBe(true);
   await expect(page.locator('#journey-transition')).toBeHidden();
-  const { levelId } = await app(page);
-  const board = TUBE_BOARDS.find(each => each.id === levelId)!;
-  for (const move of solveTube(board, new TubeRules(board).snapshot())!) {
+  // The ads care about the win, not about the sorting: a finger makes the last move, the rest are put in at once.
+  const last = await page.evaluate((solutions) => {
+    const { app } = (window as unknown as GameWindow).tumbleworks, moves = solutions[String(app.debugState()['levelId'])]!;
+    for (const { from, to } of moves.slice(0, -1)) {
+      app['activate'](`tube${from}`); app['activate'](`tube${to}`);
+      for (let tick = 0; tick < 90; tick++) app.advance(1 / 60, false);
+    }
+    return moves.at(-1)!;
+  }, SOLUTIONS);
+  for (const tube of [last.from, last.to]) {
     const { points } = await app(page);
-    for (const tube of [move.from, move.to]) await page.touchscreen.tap(points[`tube${tube}`]!.x, points[`tube${tube}`]!.y);
-    await expect.poll(async () => (await app(page)).busy, { timeout: 20_000 }).toBe(false);
+    await page.touchscreen.tap(points[`tube${tube}`]!.x, points[`tube${tube}`]!.y);
   }
+  await expect.poll(async () => { const now = await app(page); return now.status === 'won' && !now.busy; }, { timeout: 20_000 }).toBe(true);
 }
 async function closeMenu(page: Page): Promise<void> {
   await page.locator('#menu-close').click();
@@ -111,7 +118,7 @@ test('the first stops say nothing; then one question, off unless allowed', async
   await expect(panel(page)).toContainText('Allow ads between stops?');
   expect(await play(page).boundingBox(), 'the footer has not moved').toEqual(footer);
   await clear(page);
-  await picture(page, { path: `${SHOTS}/question-en.png` });
+  await page.screenshot({ path: `${SHOTS}/question-en.png` });
   await panel(page).getByRole('button', { name: 'Keep off' }).tap();
   await expect(panel(page)).toContainText('Ads stay off. You can change this in Settings.');
   await expect(panel(page)).toHaveCount(0, { timeout: 10_000 });
@@ -145,7 +152,7 @@ test('allow, offer, ad and close, then withdraw in Settings', async ({ page }) =
   await open(page, '?ads=preview&pace=every', 11);
   await finishStop(page);
   await panel(page).getByRole('button', { name: 'Allow' }).tap({ timeout: 60_000 });
-  await picture(page, { path: `${SHOTS}/consent-en.png` });
+  await page.screenshot({ path: `${SHOTS}/consent-en.png` });
   const before = await view(page);
   for (const key of ['ArrowLeft', '+']) await page.keyboard.press(key);
   await consent(page).getByRole('button', { name: 'Accept' }).tap();
@@ -157,7 +164,7 @@ test('allow, offer, ad and close, then withdraw in Settings', async ({ page }) =
   await nextStop(page, 14);
   await expect(panel(page)).toContainText('Ad break', { timeout: 60_000 });
   await clear(page);
-  await picture(page, { path: `${SHOTS}/offer-en.png` });
+  await page.screenshot({ path: `${SHOTS}/offer-en.png` });
   await page.waitForTimeout(1500);
   await expect(ad(page), 'nothing opens by itself').toHaveCount(0);
   await panel(page).getByRole('button', { name: 'Show ad' }).tap();
@@ -179,7 +186,7 @@ test('allow, offer, ad and close, then withdraw in Settings', async ({ page }) =
   const row = page.locator('#break-setting');
   await expect(row.locator('button', { hasText: 'On' })).toHaveAttribute('aria-pressed', 'true');
   await row.scrollIntoViewIfNeeded();
-  await picture(page, { path: `${SHOTS}/settings-en.png` });
+  await page.screenshot({ path: `${SHOTS}/settings-en.png` });
   await row.locator('button', { hasText: 'Off' }).tap();
   await expect(row.locator('button', { hasText: 'Off' })).toHaveAttribute('aria-pressed', 'true');
   expect((await saved(page)).ours).toEqual(['choice', 'last']);
@@ -485,10 +492,10 @@ test('French, and the desktop layout', async ({ page }) => {
   await finishStop(page);
   await expect(panel(page)).toContainText('Publicités entre les étapes ?', { timeout: 60_000 });
   await clear(page);
-  await picture(page, { path: `${SHOTS}/question-fr.png` });
+  await page.screenshot({ path: `${SHOTS}/question-fr.png` });
   await page.setViewportSize(DESKTOP);
   await clear(page);
-  await picture(page, { path: `${SHOTS}/question-desktop.png` });
+  await page.screenshot({ path: `${SHOTS}/question-desktop.png` });
   await panel(page).getByRole('button', { name: 'Autoriser' }).click();
   await consent(page).getByRole('button', { name: 'Accepter' }).click();
   await expect(panel(page)).toContainText('Publicités activées.');
@@ -496,5 +503,5 @@ test('French, and the desktop layout', async ({ page }) => {
   await nextStop(page, 14);
   await expect(panel(page)).toContainText('Pause publicitaire', { timeout: 60_000 });
   await clear(page);
-  await picture(page, { path: `${SHOTS}/offer-fr.png` });
+  await page.screenshot({ path: `${SHOTS}/offer-fr.png` });
 });

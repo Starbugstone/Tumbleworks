@@ -1,10 +1,11 @@
 import { STOPS_PER_CHAPTER, LEVELS_PER_STOP } from '../../src/world/progression';
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { CAMPAIGN } from '../../src/campaign';
 import type { WorldScene } from '../../src/view/world-scene';
 import type { Stage } from '../../src/engine/stage';
 import { WORKSHOP_PROJECTS } from '../../src/world/workshop-projects';
 import type { Mesh } from 'three';
+import { expect, test } from '../fixtures/undrawn';
 
 type InspectionWindow = Window & { tumbleworks: { app: { manualClock:boolean; advance(seconds:number):boolean; stage:Stage; world: { scene: WorldScene; mode:string } } } };
 const pose=(page:Page)=>page.evaluate(()=>{

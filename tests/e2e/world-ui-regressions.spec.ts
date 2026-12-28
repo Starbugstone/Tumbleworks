@@ -2,7 +2,7 @@ import { expect, test } from '../fixtures/undrawn';
 
 test('an unseen tutorial keeps its tap hand inside the puzzle, including after a Workshop visit', async ({ page }) => {
   await page.goto('/');
-  await expect(page.locator('#boot')).toBeHidden({ timeout: 120_000 });
+  await expect(page.locator('#boot')).toBeHidden({ timeout: 90_000 });
   await expect(page.locator('body')).toHaveAttribute('data-screen', 'map');
   await expect(page.locator('#journey-transition')).toBeHidden();
   await expect(page.locator('#guide-pointer')).toBeHidden();

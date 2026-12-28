@@ -7,7 +7,7 @@ import { CAMPAIGN } from '../../src/campaign';
 import { worldProgress } from '../../src/world/progression';
 import { FUNNEL_WITNESSES, LOOP_JAMS, LOOP_WITNESSES } from '../witnesses';
 import { chooseLevel, enterGame } from '../fixtures/picker';
-import { expect, picture, test } from '../fixtures/undrawn';
+import { expect, test } from '../fixtures/undrawn';
 
 type GameWindow = Window & { tumbleworks: { app: App } };
 const state = (page: Page) => page.evaluate(() => (window as unknown as GameWindow).tumbleworks.app.debugState());
@@ -27,8 +27,8 @@ async function settle(page: Page): Promise<void> {
   await page.evaluate(() => {
     const app = (window as unknown as GameWindow).tumbleworks.app;
     for (let tick = 0; tick < 60 * 90; tick++) {
-      const snapshot = app.debugState();
-      if (!snapshot.busy && !snapshot.settling) { app.advance(0); return; }
+      // The full state also measures every lorry card on the page, far dearer than a tick: read it once the runtime is not busy.
+      if (!app.runtime.busy && !app.debugState()['settling']) { app.advance(0); return; }
       app.advance(1 / 60, false);
     }
     throw new Error(`Level did not settle: ${JSON.stringify(app.debugState())}`);
@@ -126,6 +126,8 @@ test('a completed forty-round save continues into the new campaign', async ({ pa
   // This stop was built long ago, so there is nothing to build again.
   await page.getByRole('button', { name: 'Back to village', exact: true }).click();
   await expect(page.locator('body')).toHaveAttribute('data-screen', 'map');
+  // The map's row stands where that button was, and ignores the second half of a double tap (src/view/second-tap.ts).
+  await page.waitForTimeout(450);
   await page.getByRole('button', { name: 'Next location', exact: true }).click();
   await page.locator('.map-stop[data-round="40"]').click();
   expect((await state(page)).levelIndex).toBe(120);
@@ -198,7 +200,7 @@ test.describe('the whole campaign completes through real touch input', () => {
         await settle(page);
         // The board before still fades out over this one.
         await expect(page.locator('#journey-transition')).toBeHidden();
-        await picture(page, { path: `output/current/campaign-level${index + 1}.png` });
+        await page.screenshot({ path: `output/current/campaign-level${index + 1}.png` });
         await solve(page, index);
         const levelId = CAMPAIGN[index]!.id;
         const saved = await page.evaluate(id => JSON.parse(localStorage.getItem('tumbleworks.progress.v1')!).completed.includes(id), levelId);
@@ -305,7 +307,7 @@ test('desktop and reference-phone boards keep targets and controls inside the vi
         expect(point.y).toBeGreaterThan(0);
         expect(point.y).toBeLessThan(viewport.height);
       }
-      await picture(page, { path: `output/current/${viewport.width}-level${index + 1}.png` });
+      await page.screenshot({ path: `output/current/${viewport.width}-level${index + 1}.png` });
     }
     await select(page, levelIndex('tube-1'));
     await solve(page, levelIndex('tube-1'));

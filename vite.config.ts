@@ -5,7 +5,7 @@ import { dropTubeSolutions } from './scripts/drop-tube-solutions';
 import { noShippedResearch } from './scripts/no-shipped-research';
 import { rapierInlineGzip } from './scripts/rapier-inline-gzip';
 import { registeredBoards } from './scripts/registered-boards';
-import { durations, HEAVY_SECONDS, share } from './scripts/test-durations';
+import { durations, heavyFiles, share } from './scripts/test-durations';
 
 // Films ship with authored motion. The earlier mechanical certificates remain
 // runnable research, including fixtures that require local archived receipts.
@@ -25,18 +25,19 @@ const research = process.env.TW_VILLAGE_RESEARCH === '1';
 // `npm run test:quick` leaves out the few files that take most of the time; `npm run test:heavy` runs only those. CI runs both.
 const lane = process.env.TW_TESTS;
 const measured = durations().unit;
-const heavy = Object.keys(measured).filter(file => measured[file]! > HEAVY_SECONDS);
+const heavy = heavyFiles(measured);
+const seconds = Object.fromEntries(Object.entries(measured).map(([file, { all }]) => [file, all]));
 
 /** Parts and order by how long each file takes: by default a part is a number of files, whatever they cost. */
 class ByDuration extends BaseSequencer {
   private readonly name = (file: TestSpecification): string => relative(this.ctx.config.root, file.moduleId);
   override async shard(files: TestSpecification[]): Promise<TestSpecification[]> {
     const { index, count } = this.ctx.config.shard!;
-    return share(files, this.name, measured, count)[index - 1]!;
+    return share(files, this.name, seconds, count)[index - 1]!;
   }
   /** A machine that has run the tests before knows its own times, and what failed last. */
   override async sort(files: TestSpecification[]): Promise<TestSpecification[]> {
-    return process.env.CI ? share(files, this.name, measured, 1)[0]! : super.sort(files);
+    return process.env.CI ? share(files, this.name, seconds, 1)[0]! : super.sort(files);
   }
 }
 

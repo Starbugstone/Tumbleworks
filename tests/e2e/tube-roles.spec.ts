@@ -4,7 +4,7 @@ import type { Page } from '@playwright/test';
 import type { App } from '../../src/view/App';
 import type { ReplayLog } from '../../src/engine/replay';
 import { replayed } from '../replay-target';
-import { expect, picture, test } from '../fixtures/undrawn';
+import { expect, test } from '../fixtures/undrawn';
 
 type GameWindow = Window & { tumbleworks: { app: App } };
 const state = (page: Page) => page.evaluate(() => (window as unknown as GameWindow).tumbleworks.app.debugState());
@@ -38,7 +38,7 @@ test.beforeEach(async ({ page }) => {
 test('cap rejects taps, opens during a move, accepts a rapid pour and undoes its latch', async ({ page }) => {
   const errors: string[] = []; page.on('pageerror', e => errors.push(e.message));
   await ready(page, 200);
-  await picture(page, { path: `${out}/cap-phone.png` });
+  await page.screenshot({ path: `${out}/cap-phone.png` });
   await tap(page, 4);
   await expect(page.locator('#message')).toContainText('cap');
   expect(await state(page)).toMatchObject({ moves: 0, opened: [false, false, false, false, false] });
@@ -59,7 +59,7 @@ test('cap rejects taps, opens during a move, accepts a rapid pour and undoes its
   await move(page, 1, 4); // no animation settle: the cap is already legal
   expect(await state(page)).toMatchObject({ moves: 5, opened: [false, false, false, false, true] });
   await advance(page);
-  await picture(page, { path: `${out}/cap-open-phone.png` });
+  await page.screenshot({ path: `${out}/cap-open-phone.png` });
   await move(page, 0, 2); await advance(page);
   expect(await state(page)).toMatchObject({ status: 'won', moves: 6 });
   const log = await page.evaluate(() => (window as unknown as GameWindow).tumbleworks.app.replay());
@@ -71,7 +71,7 @@ test('cap rejects taps, opens during a move, accepts a rapid pour and undoes its
 test('cup handles drags, cancellation, closure, blocked feedback, undo and a touch win', async ({ page }) => {
   const errors: string[] = []; page.on('pageerror', e => errors.push(e.message));
   await ready(page, 201);
-  await picture(page, { path: `${out}/cup-phone.png` });
+  await page.screenshot({ path: `${out}/cup-phone.png` });
   const a = await point(page, 0); const b = await point(page, 4);
   await page.mouse.move(a.x, a.y); await page.mouse.down(); await page.mouse.move(b.x, b.y, { steps: 8 });
   await page.evaluate(() => document.querySelector('canvas')!.dispatchEvent(new PointerEvent('pointercancel', { pointerId: 1, bubbles: true })));
@@ -82,7 +82,7 @@ test('cup handles drags, cancellation, closure, blocked feedback, undo and a tou
   await move(page, 0, 3); await move(page, 1, 3); await move(page, 2, 1);
   await move(page, 4, 1);
   expect(await state(page)).toMatchObject({ moves: 5, spent: [false, false, false, false, true] });
-  await advance(page); await picture(page, { path: `${out}/cup-folded-phone.png` });
+  await advance(page); await page.screenshot({ path: `${out}/cup-folded-phone.png` });
   await tap(page, 4); await expect(page.locator('#message')).toContainText('folded');
   expect(await state(page)).toMatchObject({ moves: 5 });
   await page.locator('#undo').click();
@@ -99,11 +99,11 @@ test('lessons stay readable in grayscale and on the existing desktop layout', as
   for (const id of [200, 201]) {
     await ready(page, id);
     await page.addStyleTag({ content: 'canvas { filter: grayscale(1); }' });
-    await picture(page, { path: `${out}/tube-${id}-gray.png` });
+    await page.screenshot({ path: `${out}/tube-${id}-gray.png` });
     await page.setViewportSize({ width: 1280, height: 800 });
     await advance(page);
     for (let i = 0; i < 5; i++) await point(page, i);
-    await picture(page, { path: `${out}/tube-${id}-desktop.png` });
+    await page.screenshot({ path: `${out}/tube-${id}-desktop.png` });
     await page.setViewportSize({ width: 375, height: 690 });
   }
 });

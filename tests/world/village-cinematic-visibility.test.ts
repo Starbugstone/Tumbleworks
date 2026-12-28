@@ -12,11 +12,11 @@ for(const {chapter} of VILLAGE_SCENE_PLANS)it(`cinematic ${chapter}: the marble 
  const f=cinematicWorld(chapter,true),r=f.machine.route as VillageCinematic,p=new Vector3(),target=new Vector3(),right=new Vector3(),up=new Vector3();
  try{
   const names=new Set((f.machine as unknown as{movers:{group:import('three').Object3D}[]}).movers.map(m=>m.group.name));names.add('workshop-hammer-sign');
-  const scene=new NativeRayScene(f.world.scene,names),fixed=new NativeRayTree(scene.fixed),clips=[...new Set(r.phases.flatMap(p=>'clip'in p?[p.clip]:[]))];
+  const scene=new NativeRayScene(f.world.scene,names),fixed=new NativeRayTree(scene.fixed),moving=new NativeRayTree(scene.moving),clips=[...new Set(r.phases.flatMap(p=>'clip'in p?[p.clip]:[]))];
   for(const[width,height]of[[375,690],[1280,800]])for(const normal of[true,false]){
    f.resize(width!,height!);const frames:{frame:number;t:number;visible:number;lost:boolean;occluders:string[];protected:boolean}[]=[];
    for(let frame=0;frame<=Math.ceil(r.duration*30);frame++){
-    const t=Math.min(r.duration,frame/30);f.world.film(t,normal);r.sample(t,p);scene.update();const moving=new NativeRayTree(scene.moving),camera=f.world.camera,projected=p.clone().project(camera);
+    const t=Math.min(r.duration,frame/30);f.world.film(t,normal);r.sample(t,p);scene.update();moving.refit();const camera=f.world.camera,projected=p.clone().project(camera);
     expect(Math.max(Math.abs(projected.x),Math.abs(projected.y)),`marble outside ${width} ${normal} at ${t}`).toBeLessThanOrEqual(1);expect(projected.z).toBeGreaterThanOrEqual(-1);expect(projected.z).toBeLessThanOrEqual(1);
     right.set(1,0,0).applyQuaternion(camera.quaternion);up.set(0,1,0).applyQuaternion(camera.quaternion);let visible=0;const occluders=new Set<string>();
     for(let i=0;i<17;i++){
