@@ -1,4 +1,5 @@
 import { WinWave } from './win-wave';
+import { LastExit, pixelsPerUnit, pointUnder } from './last-exit';
 import { dispatchPlates, jamShutter } from './dispatch-plate';
 import { beltDeck, beltOutline, ring, slab } from './belt-deck';
 import { BeltSurface } from './belt-surface';
@@ -65,6 +66,8 @@ interface TruckVisual {
 /** One load dropping in shoves the lorry about a tenth of a unit toward its cab; a stream of them holds it there, humming. */
 const RECOIL_KICK = 3;
 const SWELL_KICK = 9;
+/** The last lorry: how high it is shown, the part of the toy's height its length and of its width a pair takes, its largest size, the height it reaches before it may turn, and its lean. */
+const EXIT = { rise: 4.2, length: 0.8, pair: 0.55, most: 1.7, clear: 1.4, tilt: 0.22 } as const;
 const within = (value: number, limit: number): number => Math.max(-limit, Math.min(limit, value));
 /** The loop counts as filling up from here; the belt warms steadily from this share to full. */
 const BUSY = 0.7;
@@ -95,6 +98,10 @@ export class LoopScene {
   private readonly reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   restingWin = false;
   private readonly wave = new WinWave();
+  /** The last lorry on its way out, once the level is won. */
+  private exit: LastExit | null = null;
+  /** The part of the screen above the cards. */
+  private toy: ReturnType<LoopRoster['layout']> | undefined;
   /** 1 at the player's own speed, less while fast forward is held: every landing answers that much. */
   private weight = 1;
   /** One printed pattern material per colour for every lorry on the level. */
@@ -322,13 +329,37 @@ export class LoopScene {
     this.belt = null;
   }
 
-  celebrate(share = 1): void {
-    if (!this.yard || !this.machine || !this.dispatch) return;
-    const occupied = new Set(this.machine.readTrucks().filter(piece => piece.retained).map(piece => piece.lane));
-    this.dispatch.celebrate(occupied, this.wave, this.yard.corners, this.camera, this.sparks, share, this.reducedMotion);
+  celebrate(share = 1): number {
+    if (!this.yard || !this.machine || !this.dispatch) return 0;
+    const last = this.machine.readTrucks().filter((truck) => truck.retained);
+    if (!last.length) return 0;
+    this.sparks.dim();
+    // Straight up from its bay, then over the middle of the toy: the camera looks nearly straight down, so rising alone hardly shows.
+    const toy = this.toy ?? { x: 0, y: 52, width: innerWidth, height: innerHeight - 132 }, across = (toy.x + toy.width / 2) / innerWidth, up = DECK_TOP + EXIT.rise;
+    const pixels = pixelsPerUnit(this.camera, pointUnder(this.camera, across, (toy.y + toy.height / 2) / innerHeight, 'y', up), innerWidth), longest = Math.max(...last.map((truck) => truck.bedLength)) + TRUCK.cabLength;
+    const size = Math.min(EXIT.most, toy.height * EXIT.length / pixels / longest, Math.min(toy.width, 480) * EXIT.pair / pixels / (last.length * TRUCK.bedWidth));
+    // The cab reaches further down the screen than the bed does up.
+    const at = pointUnder(this.camera, across, (toy.y + toy.height / 2 - TRUCK.cabLength / 4 * size * pixels) / innerHeight, 'y', up);
+    this.exit = new LastExit(last.map((truck) => ({ lane: truck.lane, index: truck.index, x: truck.x, y: DECK_TOP, z: this.machine!.mouthZ(truck.lane) + truck.bedLength / 2, halfWidth: TRUCK.bedWidth / 2 + 0.06, tint: COLORS[truck.finalColor].hex })),
+      { at, size, clear: DECK_TOP + EXIT.clear, tilt: EXIT.tilt, slip: 0 }, share, this.reducedMotion);
+    this.roster?.unpin(true);
+    if (this.reducedMotion) this.endExit();
+    return this.exit.burstsIn;
+  }
+
+  /** Whatever was left of the last lorry is gone, and every bay shows its plate. */
+  private endExit(): void {
+    if (!this.exit) return;
+    this.exit.end();
+    this.dispatch?.rest();
   }
 
   advanceCelebration(seconds: number): void {
+    const { exit } = this;
+    if (exit?.step(seconds, this.sparks)) {
+      exit.burst(this.sparks, this.camera);
+      this.dispatch!.celebrate(this.wave, this.yard!.corners, this.camera, this.sparks, exit.share, false);
+    }
     if (this.wave.active) {
       this.wave.step(seconds, this.sparks);
       this.dispatch?.pulse(this.wave);
@@ -340,7 +371,7 @@ export class LoopScene {
   finishCelebration(): void {
     this.restingWin = true;
     this.wave.clear();
-    this.dispatch?.pulse(this.wave);
+    this.endExit();
     this.dispatch?.children.forEach((_, lane) => this.roster?.bow(lane, 0));
     // The board stops being drawn after this, so no lorry may be left rocking or swollen.
     for (const visual of this.trucks.values()) for (const spring of [visual.recoil, visual.squat, visual.pitch, visual.roll, visual.swell]) spring.reset();
@@ -493,7 +524,7 @@ export class LoopScene {
     this.lorries = trucks;
     this.syncCargo(trucks, false);
     this.readTraffic();
-    if (!this.dispatch?.visible) this.sparks.step(TICK_SECONDS);
+    if (!this.exit) this.sparks.step(TICK_SECONDS);
     // A docked lorry holding one colour with room for three units or fewer is about to finish: it gets the steady glow.
     const lit = new Set<number>();
     for (const truck of trucks) {
@@ -520,6 +551,8 @@ export class LoopScene {
     this.finishCelebration();
     this.roster?.settle();
     this.restingWin = false;
+    this.exit = null;
+    this.roster?.unpin(false);
     if (this.dispatch) this.dispatch.visible = false;
     for (const stop of this.jamStops) stop.visible = false;
     const trucks = this.machine?.readTrucks() ?? [];
@@ -634,7 +667,9 @@ export class LoopScene {
     const surge = leg === 'leaving' && !this.reducedMotion ? Math.min(1, visual.clock / 0.12) : 0;
     const roomy = laneSpacing(machine.laneCount) > 1.3;
     const z = machine.mouthZ(truck.lane) + truck.bedLength / 2 + offset.z + recoil;
-    group.position.set(truck.x, DECK_TOP + offset.y + (truck.retained ? this.wave.pulse(truck.lane) * 0.65 : 0), z);
+    group.position.set(truck.x, DECK_TOP + offset.y, z);
+    if (this.exit?.place(truck.lane, truck.index, group)) { if (!group.visible) return; }
+    else { group.scale.setScalar(1); group.rotation.set(0, 0, 0); }
     shell.sprung.position.y = -squat;
     shell.sprung.rotation.set(within(visual.pitch.step(seconds) - surge * TIP.pitch, TIP.pitch), 0, within(roll, roomy ? TIP.roll : TIP.roll / 2));
     shell.sprung.scale.set(roomy ? 1 + squat * 0.7 : 1, 1 - squat * 1.5, 1 - squat * 0.5 + Math.min(1, offset.z / 2) * surge * 0.05);
@@ -690,7 +725,7 @@ export class LoopScene {
     const height = element.clientHeight || window.innerHeight;
     this.stage.renderer.setSize(width, height, false);
     if (!this.framing.length || !this.machine) return;
-    const area = this.roster?.layout(width, height);
+    const area = this.toy = this.roster?.layout(width, height);
     frameBoard(this.camera, width, height, this.framing, width <= 600 ? new THREE.Vector3(0, 0.94, 0.34).normalize() : CAMERA_DIRECTION, area);
     focusOn(this.scene, this.camera, this.framing);
     const machine = this.machine;

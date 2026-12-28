@@ -1,4 +1,5 @@
 import { WinWave } from './win-wave';
+import { boxExit, type LastExit } from './last-exit';
 import { funnelChute, funnelFeed, funnelTransferPose, type FunnelChute } from './funnel-transfer';
 import { dispatchPlates, jamShutter, transferRails } from './dispatch-plate';
 import { crateRack } from './crate-rack';
@@ -206,6 +207,8 @@ export class MachineScene {
   private readonly shake = new Shake();
   restingWin = false;
   private readonly wave = new WinWave();
+  /** The last box on its way out, once the level is won. */
+  private exit: LastExit | null = null;
   /** 1 at the player's own speed, less while fast forward is held: every landing answers that much. */
   private weight = 1;
   private readonly seated = { lift: 0, wide: 1, tall: 1 };
@@ -724,13 +727,29 @@ export class MachineScene {
     this.belt = null;
   }
 
-  celebrate(share = 1): void {
-    if (!this.yard || !this.machine || !this.dispatch) return;
-    const occupied = new Set(this.machine.readBoxes().filter(piece => piece.retained).map(piece => piece.dock));
-    this.dispatch.celebrate(occupied, this.wave, this.yard.corners, this.camera, this.sparks, share, this.reducedMotion);
+  celebrate(share = 1): number {
+    if (!this.yard || !this.machine || !this.dispatch) return 0;
+    const last = this.machine.readBoxes().filter((box) => box.retained);
+    if (!last.length) return 0;
+    this.sparks.dim();
+    this.exit = boxExit(this.camera, last, [...this.boxes.values()].map(({ leapAge }) => leapAge), share, this.reducedMotion);
+    if (this.reducedMotion) this.endExit();
+    return this.exit.burstsIn;
+  }
+
+  /** Whatever was left of the last box is gone, and every bay shows its plate. */
+  private endExit(): void {
+    if (!this.exit) return;
+    this.exit.end();
+    this.dispatch?.rest();
   }
 
   advanceCelebration(seconds: number): void {
+    const { exit } = this;
+    if (exit?.step(seconds, this.sparks)) {
+      exit.burst(this.sparks, this.camera);
+      this.dispatch!.celebrate(this.wave, this.yard!.corners, this.camera, this.sparks, exit.share, false);
+    }
     if (this.wave.active) {
       this.wave.step(seconds, this.sparks);
       this.dispatch?.pulse(this.wave);
@@ -748,7 +767,7 @@ export class MachineScene {
     }
     for (const entry of this.tracked.values()) entry.seatAge = SEAT_SECONDS;
     this.wave.clear();
-    this.dispatch?.pulse(this.wave);
+    this.endExit();
     this.sparks.clear();
   }
 
@@ -817,7 +836,7 @@ export class MachineScene {
   }
 
   afterTick(): void {
-    if (!this.dispatch?.visible) this.sparks.step(FIXED_SECONDS);
+    if (!this.exit) this.sparks.step(FIXED_SECONDS);
 
     const machine = this.machine;
     if (!machine) return;
@@ -873,6 +892,7 @@ export class MachineScene {
   syncAfterJump(): void {
     this.finishCelebration();
     this.restingWin = false;
+    this.exit = null;
     if (this.dispatch) this.dispatch.visible = false;
     for (const stop of this.jamStops) stop.visible = false;
     for (const box of this.boxes.values()) { box.shakeAge = BOX_SHAKE_SECONDS; box.jostleAge = BOX_JOSTLE_SECONDS; box.dip.reset(); box.rock.reset(); box.leapAge = -1; box.offsetX = box.offsetY = box.offsetZ = box.roll = box.bounce = 0; }
@@ -1013,9 +1033,10 @@ export class MachineScene {
         group.position.set(box.x + leap.x, leap.y, BOX.z + leap.z);
         group.scale.set(leap.size * (1 + 0.1 * leap.squash), leap.size * (1 - 0.3 * leap.squash), leap.size * (1 + 0.1 * leap.squash));
         group.rotation.set(leap.tilt, leap.spin, 0);
+      } else if (this.exit?.place(box.dock, box.index, visual.group)) {
+        if (!visual.group.visible) continue;
       } else {
         if (box.departure !== null) visual.offsetY -= BOX.leaveDrop * (previous.departure ?? 0) ** 2 + visual.group.position.y;
-        if (box.retained) visual.offsetY += this.wave.pulse(box.dock) * .65;
         visual.group.position.x += visual.offsetX;
         visual.group.position.y += visual.offsetY;
         visual.group.rotation.set(0, 0, visual.roll);
@@ -1048,6 +1069,7 @@ export class MachineScene {
       const scale = Math.min(a.scale.x, b.scale.x);
       mesh.position.set((a.position.x + b.position.x) / 2, (a.position.y + b.position.y) / 2 + 0.02, (a.position.z + b.position.z) / 2);
       mesh.scale.set(Math.abs(a.position.x - b.position.x) + (BOX.halfWidth * 2 + 0.12) * scale, scale, scale);
+      mesh.rotation.x = a.rotation.x;
     }
     for (const mesh of [shells, aprons]) if (mesh) mesh.instanceColor!.needsUpdate = mesh.instanceMatrix.needsUpdate = true;
     if (pockets) pockets.on.instanceMatrix.needsUpdate = pockets.off.instanceMatrix.needsUpdate = true;
@@ -1063,7 +1085,7 @@ export class MachineScene {
       let wide = 1, tall = 1;
       if (entry.landed && box) {
         if (!box.group.visible) continue;
-        if (box.leapAge >= 0) {
+        if (box.leapAge >= 0 || this.exit && this.exit.age > 0) {
           // Cargo rides the leaping box, whatever way up it is.
           const at = this.cargo.set((entry.slot - 1) * BOX.slotSpacing, BOX_SEAT_Y, 0).applyMatrix4(box.group.matrix);
           this.crowd.set(id, at.x, at.y, at.z, 0, 0, 0, 1, box.group.scale.x, box.group.scale.y);

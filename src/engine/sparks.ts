@@ -219,6 +219,33 @@ export class Sparks {
     return this.streak;
   }
 
+  /**
+   * The last piece of a level lets go: a flash, streaks of light, twinkles and one wide cloud of fine dust in its own
+   * colours with gold and white. `radius` is in screen pixels, so it is as large on every board and stays off the result.
+   */
+  bloom(at: Point3, colors: readonly number[], share: number, camera: THREE.Camera, width: number, height: number, radius: number): void {
+    if (this.reducedMotion) return;
+    const point = new THREE.Vector3(at.x, at.y, at.z).project(camera), from = point.clone().unproject(camera);
+    const across = new THREE.Vector3(point.x + 2 / width, point.y, point.z).unproject(camera).sub(from), up = new THREE.Vector3(point.x, point.y + 2 / height, point.z).unproject(camera).sub(from);
+    const pixel = across.length();
+    this.spawn(Kind.Glow, from, WHITE, 0.26, pixel * radius * 2.8);
+    this.spawn(Kind.Glow, from, colors[0]!, 0.7, pixel * radius * 2.6);
+    /** Thrown out fast and slowed by the air, it hangs at `reach` and sinks a little. */
+    const throwOut = (kind: Kind, angle: number, reach: number, life: number, size: number, hex: number, sink: number): void => {
+      const grain = this.spawn(kind, from, hex, life, pixel * size), x = Math.cos(angle) * reach * 2 / life, y = Math.sin(angle) * reach * 2 / life;
+      const velocity = across.clone().multiplyScalar(x).addScaledVector(up, y);
+      grain.vx = velocity.x; grain.vy = velocity.y; grain.vz = velocity.z;
+      grain.acceleration = velocity.multiplyScalar(-1 / life).addScaledVector(up, -sink);
+      grain.headingX = x; grain.headingY = y; grain.fall = 0;
+      if (kind === Kind.Glint) grain.spin = angle > Math.PI ? 1.6 : -1.6;
+    };
+    const many = (count: number, each: (i: number, f: number) => void): void => { const n = Math.round(count * share); for (let i = 0; i < n; i++) each(i, i / n); };
+    many(18, (i, f) => throwOut(Kind.Comet, f * Math.PI * 2 + 0.2, radius * (i % 2 ? 1 : 0.76), 0.5, i % 2 ? 34 : 26, i % 3 ? dust.gold : WHITE, 0));
+    many(190, (i) => throwOut(Kind.Glitter, i * 2.399, radius * (0.16 + 0.84 * Math.sqrt(((i * 37) % 190) / 190)), 0.8 + (i % 5) * 0.09, 6 + (i % 4) * 2, i % 5 < 3 ? colors[i % colors.length]! : i % 5 < 4 ? dust.gold : WHITE, 60));
+    many(16, (i, f) => throwOut(Kind.Glint, f * Math.PI * 2 + 0.6, radius * (0.4 + (i % 4) * 0.16), 0.5 + (i % 3) * 0.12, 15 + (i % 3) * 5, i % 3 ? WHITE : dust.gold, 0));
+    this.draw();
+  }
+
   /** Project the rise at each hull corner so its fountain reads consistently across board shapes. */
   finish(corners: readonly Point3[], share: number, camera: THREE.Camera, width: number, height: number): void {
     if (this.reducedMotion) return;
@@ -263,6 +290,9 @@ export class Sparks {
     if (at) { halo.x = at.x; halo.y = at.y; halo.z = at.z; }
     if (this.reducedMotion && halo.level !== (halo.on ? 1 : 0)) { halo.level = halo.on ? 1 : 0; this.draw(); }
   }
+
+  /** Every steady glow goes out. */
+  dim(): void { for (let slot = 0; slot < HALOS; slot++) this.halo(slot, null); }
 
   get active(): boolean { return this.alive || this.heat > 0 || this.halos.some((halo) => halo.level !== (halo.on ? 1 : 0)); }
 

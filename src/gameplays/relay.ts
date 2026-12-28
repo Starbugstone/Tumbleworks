@@ -198,7 +198,7 @@ export class RelayRuntime implements GameRuntime {
 
   render(alpha: number, seconds: number): void { this.view.render(alpha, seconds); }
   resize(): void { this.view.resize(); }
-  celebrate(share = 1): void { this.view.celebrate(share); }
+  celebrate(share = 1): number { return this.view.celebrate(share); }
   advanceCelebration(seconds: number): void { this.view.advanceCelebration(seconds); }
   finishCelebration(): void { this.view.finishCelebration(); }
   inspect(): Record<string, unknown> { return { ...this.machine.snapshot(), selected: this.selected, recoveries: this.machine.machine.recoveries }; }

@@ -88,7 +88,6 @@ export class RelayScene {
   private warmth = 0;
   private weight = 1;
   private pictured = false;
-  private bow = -1;
   private readonly delivery: MarbleDelivery = { dock: -1, box: -1, slot: 0, fraction: 0, landed: false, release: { x: 0, y: 0, z: 0 } };
   private readonly matrix = new THREE.Matrix4();
   private readonly at = new THREE.Vector3();
@@ -177,7 +176,7 @@ export class RelayScene {
     this.pictured = this.restingWin = false;
     this.marbles.clear();
     this.boxes.sync();
-    this.boxes.bow(this.bow = -1);
+    this.boxes.exit = null;
     this.shake.clear(this.camera);
     this.sparks.clear();
     this.read();
@@ -360,17 +359,21 @@ export class RelayScene {
 
   // ---- The end ----
 
-  celebrate(share = 1): void {
-    this.bow = 0;
-    this.sparks.finish([[-1, 1.1, HULL.front], [1, 1.1, HULL.front], [-1, HULL.top, -6.2], [1, HULL.top, -6.2]].map(([side, y, z]) => ({ x: side! * 4.1, y: y!, z: z! })), share, this.camera, innerWidth, innerHeight);
+  celebrate(share = 1): number {
+    this.sparks.dim();
+    return this.boxes.present(this.camera, share);
   }
   advanceCelebration(seconds: number): void {
-    if (!this.reducedMotion && this.bow >= 0) this.boxes.bow(this.bow += seconds);
+    const { exit } = this.boxes;
+    if (exit?.step(seconds, this.sparks)) {
+      exit.burst(this.sparks, this.camera);
+      this.sparks.finish([[-1, 1.1, HULL.front], [1, 1.1, HULL.front], [-1, HULL.top, -6.2], [1, HULL.top, -6.2]].map(([side, y, z]) => ({ x: side! * 4.1, y: y!, z: z! })), exit.share, this.camera, innerWidth, innerHeight);
+    }
     this.sparks.step(seconds);
   }
   finishCelebration(): void {
     this.restingWin = true;
-    this.boxes.bow(this.bow = -1);
+    this.boxes.exit?.end();
     this.boxes.settle();
     this.marbles.clear();
     this.sparks.clear();

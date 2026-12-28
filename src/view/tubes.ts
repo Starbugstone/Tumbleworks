@@ -1,4 +1,5 @@
 import { WinWave } from './win-wave';
+import { screenWidth } from './last-exit';
 import * as THREE from 'three';
 import { jamShutter } from './dispatch-plate';
 import { arcHeight, chainSeconds, flightSeconds, RIM_CLEARANCE } from '../engine/rack-flight';
@@ -568,6 +569,9 @@ export class TubeView extends BoardView {
       index, at: this.position(index, ids.length - 1), tint: Number(this.rims[index]!.userData['restColor']),
     }] : []);
     this.wave.start(pieces, this.yard.corners, this.camera, this.sparks, clean, this.reducedMotion);
+    // The finished rack stays: it is the picture. The tube that completed it answers with more than any before it.
+    const last = pieces.find(({ index }) => index === this.wave.last);
+    if (last) this.sparks.bloom({ ...last.at, y: last.at.y + 0.9 }, [last.tint], clean, this.camera, innerWidth, innerHeight, 0.38 * screenWidth());
   }
 
   advanceCelebration(seconds: number): void {

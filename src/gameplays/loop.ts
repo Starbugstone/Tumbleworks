@@ -22,7 +22,7 @@ export class LoopRuntime implements GameRuntime {
   get game() { return this.machine; }
   advanceCelebration(seconds: number): void { this.view.advanceCelebration(seconds); }
   finishCelebration(): void { this.view.finishCelebration(); }
-  celebrate(clean = 1): void { this.view.celebrate(clean); }
+  celebrate(clean = 1): number { return this.view.celebrate(clean); }
   pace(speed: number): void { this.view.pace(speed); }
   get status() { return this.machine.rules.status; }
   get busy() { return this.machine.transferring; }

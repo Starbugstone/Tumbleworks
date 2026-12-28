@@ -4,13 +4,13 @@ import type { Sparks } from '../engine/sparks';
 
 interface FinishedPiece { index: number; at: Point3; tint: number }
 
-/** The load starts the celebration on contact. Its neighbours answer, furthest first, then the load takes the last bow. */
+/** The place of the last load answers first, then its neighbours outward. */
 export function waveOrder(points: readonly { index: number; x: number; y: number }[], last: number) {
   const origin = points.find(p => p.index === last) ?? points.at(-1);
   if (!origin) return [];
   const distance = (p: typeof origin) => Math.hypot(p.x - origin.x, p.y - origin.y);
-  return [...points].sort((a, b) => distance(b) - distance(a) || Number(a.index === last) - Number(b.index === last) || a.index - b.index)
-    .map((p, i) => ({ index: p.index, delay: .06 + .72 * i / Math.max(1, points.length - 1) }));
+  return [...points].sort((a, b) => distance(a) - distance(b) || Number(b.index === last) - Number(a.index === last) || a.index - b.index)
+    .map((p, i) => ({ index: p.index, delay: .06 + .4 * i / Math.max(1, points.length - 1) }));
 }
 
 export class WinWave {
@@ -56,6 +56,6 @@ export class WinWave {
     return Math.sin(Math.PI * t) * this.share;
   }
 
-  get active(): boolean { return this.beats.length > 0 && this.age < 1.18; }
+  get active(): boolean { return this.beats.length > 0 && this.age < .84; }
   clear(): void { this.beats = []; this.next = 0; this.age = 0; }
 }

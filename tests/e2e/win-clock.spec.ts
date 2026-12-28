@@ -28,8 +28,8 @@ test('the win sequence and footer keep time through three missed frame intervals
     app.manualClock = false;
   });
   let elapsed = 0;
-  // The sheet stays away until 0.6 s, then seats its marbles on the same clock and counts the stop only when the hold ends.
-  for (const [gap, marbles] of [[400, null], [440, 1], [350, 3]] as const) {
+  // The sheet stays away until the last lorry has burst, then seats its marbles on the same clock and counts the stop only when the hold ends.
+  for (const [gap, marbles] of [[400, null], [740, 1], [400, 3]] as const) {
     elapsed += gap;
     // fastForward delivers at most one missed RAF, like a blocked UI thread.
     await page.clock.fastForward(gap);
@@ -39,7 +39,7 @@ test('the win sequence and footer keep time through three missed frame intervals
     if (marbles !== null) await expect(page.locator('#win .socket.in')).toHaveCount(marbles);
     await expect(page.locator('#win')).not.toHaveClass(/counted/);
   }
-  await page.clock.fastForward(60);
+  await page.clock.fastForward(480);
   await expect(page.locator('#win')).toHaveClass(/counted/);
-  expect(await page.evaluate(() => (window as unknown as WinWindow).ageAtFooter)).toBeCloseTo(1.25, 6);
+  expect(await page.evaluate(() => (window as unknown as WinWindow).ageAtFooter)).toBeCloseTo(2, 6);
 });

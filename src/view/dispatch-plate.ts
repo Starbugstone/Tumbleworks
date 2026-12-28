@@ -19,10 +19,16 @@ class DispatchPlates extends THREE.Group {
     });
   }
 
-  celebrate(occupied: ReadonlySet<number>, wave: WinWave, corners: readonly Point3[], camera: THREE.Camera, sparks: Sparks, share: number, still: boolean): void {
+  /** Every bay is empty: each plate lies in its place. */
+  rest(): void {
+    this.visible = true;
+    for (const plate of this.children) { plate.position.y = plate.userData['top']; plate.scale.setScalar(1); }
+  }
+
+  /** The bays answer the burst, from the one the last piece left outward. */
+  celebrate(wave: WinWave, corners: readonly Point3[], camera: THREE.Camera, sparks: Sparks, share: number, still: boolean): void {
     this.visible = true;
     const pieces = this.children.map((plate, index) => {
-      plate.visible = !occupied.has(index);
       const at = plate.position.clone();
       at.y += .65;
       return { index, at, tint: Number(plate.userData['tint']) };
@@ -32,7 +38,7 @@ class DispatchPlates extends THREE.Group {
   }
 }
 
-/** An emptied bay keeps the print of its last shipment beside the winning load. */
+/** Once a level is won, every emptied bay shows the print of its last shipment. */
 export function dispatchPlates(lanes: readonly DispatchLane[], top: number, prints = new Map<Color, THREE.MeshBasicMaterial>()): DispatchPlates {
   const group = new DispatchPlates();
   const enamel = bodyPlastic();

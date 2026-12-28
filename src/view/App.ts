@@ -14,7 +14,7 @@ import { BoardPointer } from '../engine/pointer';
 import { completedLevels, currentLevel, goldFor, goldTotal, isCompleted, markCompleted, selectLevel } from '../progress';
 import { Combo } from '../rewards/combo';
 import { Attempt, targetFor, type Gold } from '../rewards/gold';
-import { goldLabel, WinSheet } from '../rewards/win-sheet';
+import { RISE, goldLabel, WinSheet } from '../rewards/win-sheet';
 import { ignoreSecondTap } from './second-tap';
 import { COLORS, cargoInk, drawSymbol } from './art';
 import { COLORS as PALETTE } from '../sim/types';
@@ -45,6 +45,8 @@ const button = (id: string): HTMLButtonElement => {
 /** Ten rounds of the three games. */
 const CHAPTER_LEVELS = 30;
 const WIN_HOLD_SECONDS = 1.25;
+/** The result sheet begins to rise this long after the last piece has burst, over the falling dust. */
+const BURST_TO_SHEET = 0.15;
 
 export class App {
   /** Held fast forward runs this many ticks per real tick: a lap of a full belt in a third or a fifth of the time. */
@@ -73,6 +75,9 @@ export class App {
   private winTimer = 0;
   private winStarted = 0;
   private winElapsed = 0;
+  /** When the last piece bursts, and how much later than usual the result comes for it. */
+  private burstAt = 0;
+  private sheetWait = 0;
   private winSettled = false;
   private gold: Gold = 1;
   /** This win completed the level for the first time. */
@@ -780,30 +785,35 @@ export class App {
       sfx.finalLoad();
       this.renderChips();
       element('guide').hidden = element('instruction').hidden = true;
-      this.runtime.celebrate?.(this.quietWin || this.speed > 1 ? .45 : this.helped ? .65 : 1);
+      this.burstAt = this.runtime.celebrate?.(this.quietWin || this.speed > 1 ? .45 : this.helped ? .65 : 1) ?? 0;
+      this.sheetWait = Math.max(0, this.burstAt + BURST_TO_SHEET - RISE);
       this.winStarted = performance.now();
       this.winElapsed = 0;
       this.winSettled = false;
       this.fillWin();
-      this.winTimer = window.setTimeout(() => this.finishWin('timeout'), WIN_HOLD_SECONDS * 1000);
+      this.winTimer = window.setTimeout(() => this.finishWin('timeout'), this.winHold * 1000);
     } else {
       sfx.jam();
       this.jamCard();
     }
   }
 
+  private get winHold(): number { return WIN_HOLD_SECONDS + this.burstAt; }
+
   private advanceWinTo(seconds: number): void {
-    const elapsed = Math.min(seconds, WIN_HOLD_SECONDS);
+    const elapsed = Math.min(seconds, this.winHold);
     if (elapsed <= this.winElapsed) return;
     this.runtime.advanceCelebration?.(elapsed - this.winElapsed);
+    // A page that stalled past the moment stays silent rather than late.
+    if (this.winElapsed < this.burstAt && elapsed >= this.burstAt && elapsed - this.burstAt < 0.1) sfx.lastBurst();
     this.winElapsed = elapsed;
-    this.win.advance(elapsed);
+    this.win.advance(elapsed - this.sheetWait);
     if (this.win.shown) this.noteResult();
   }
 
   private finishWin(reason: 'timeout' | 'skip'): void {
     if (this.screen !== 'game' || this.runtime.status !== 'won') return;
-    if (reason === 'timeout') this.advanceWinTo(WIN_HOLD_SECONDS);
+    if (reason === 'timeout') this.advanceWinTo(this.winHold);
     this.winSettled = true;
     this.runtime.finishCelebration?.();
     if (reason === 'skip') sfx.cancel();
