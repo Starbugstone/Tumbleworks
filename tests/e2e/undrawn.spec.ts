@@ -2,6 +2,9 @@ import { CAMPAIGN } from '../../src/campaign';
 import { enterGame } from '../fixtures/picker';
 import { expect, test } from '../fixtures/undrawn';
 
+// Two full pictures: one device pixel for each of the page's is enough of both.
+test.use({ deviceScaleFactor: 1 });
+
 /** The other specs rely on this fixture for their pictures: a blank one would be evidence of nothing. */
 test('nothing lands on the canvas until a screenshot asks for it, on the map and on a board', async ({ page }) => {
   const seen = () => page.evaluate(() => {
@@ -19,7 +22,7 @@ test('nothing lands on the canvas until a screenshot asks for it, on the map and
     if (screen === 'board') await enterGame(page);
     const clip = { x: 60, y: 180, width: 250, height: 250 };
     expect(await seen(), `${screen}: one colour`).toBe(1);
-    expect((await page.screenshot({ clip })).length, `${screen}: a full picture`).toBeGreaterThan(40_000);
+    expect((await page.screenshot({ clip })).length, `${screen}: a full picture`).toBeGreaterThan(20_000);
     expect(await seen(), `${screen}: and one colour again`).toBe(1);
   }
 });

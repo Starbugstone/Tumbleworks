@@ -90,7 +90,7 @@ Replay any counterexample against the implementation before calling it a game bu
 
 | When | Command | What it runs |
 | --- | --- | --- |
-| After each edit | `npm run test:quick` | Every unit test file but the long ones: about half a minute on two workers |
+| After each edit | `npm run test:quick` | Every unit test file but the long ones: under a minute on two workers |
 | After touching a long file's subject | `npx vitest run tests/<path>` | That file; `npm run test:heavy` runs all the long ones |
 | After touching what a player sees | `npx playwright test tests/e2e/<spec>` in the `e2e` container | The spec for that screen, one browser at a time |
 | Before handing over | A pull request, or `gh workflow run ci.yml --ref <branch>` for every browser test and the whole campaign | GitHub runs it all in parallel; a busy computer only makes it slow |

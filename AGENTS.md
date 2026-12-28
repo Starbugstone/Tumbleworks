@@ -140,7 +140,7 @@ Players get no ads. `src/breaks/` is a preview with pretend ads after a finished
 docker compose up --build
 docker compose exec -T dev npm run typecheck
 docker compose exec -T dev npm run lint                       # determinism rules for src/sim, src/machine, src/loop, src/puzzles
-docker compose exec -T dev npm run test:quick                 # while working: every unit test file but the long ones, half a minute (docs/development-workflow.md)
+docker compose exec -T dev npm run test:quick                 # while working: every unit test file but the long ones, under a minute (docs/development-workflow.md)
 docker compose exec -T dev npm test                           # every unit test; test:heavy runs only the long ones
 docker compose exec -T dev npm run build
 docker compose --profile e2e run --rm e2e npx playwright test

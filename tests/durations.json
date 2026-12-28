@@ -1,868 +1,450 @@
 {
  "unit": {
-  "tests/breaks/choice.test.ts": {
-   "all": 0,
-   "slowest": 0
-  },
-  "tests/breaks/pace.test.ts": {
-   "all": 0,
-   "slowest": 0
-  },
-  "tests/breaks/preview.test.ts": {
-   "all": 0,
-   "slowest": 0
-  },
-  "tests/engine/audio-assets.test.ts": {
-   "all": 0.1,
-   "slowest": 0
-  },
-  "tests/engine/audio-music.test.ts": {
-   "all": 0.5,
-   "slowest": 0.1
-  },
-  "tests/engine/audio.test.ts": {
-   "all": 1.4,
-   "slowest": 0.2
-  },
-  "tests/engine/belt-path.test.ts": {
-   "all": 0.1,
-   "slowest": 0.1
-  },
-  "tests/engine/board-surface.test.ts": {
-   "all": 0,
-   "slowest": 0
-  },
-  "tests/engine/board-village.test.ts": {
-   "all": 0,
-   "slowest": 0
-  },
-  "tests/engine/bundle-budget.test.ts": {
-   "all": 2.6,
-   "slowest": 0.4
-  },
-  "tests/engine/crowd.test.ts": {
-   "all": 0,
-   "slowest": 0
-  },
-  "tests/engine/drop-tube-solutions.test.ts": {
-   "all": 0.1,
-   "slowest": 0.1
-  },
-  "tests/engine/exact-math.test.ts": {
-   "all": 0.1,
-   "slowest": 0.1
-  },
-  "tests/engine/framing.test.ts": {
-   "all": 0,
-   "slowest": 0
-  },
-  "tests/engine/funnel-feel.test.ts": {
-   "all": 0.1,
-   "slowest": 0
-  },
-  "tests/engine/last-exit.test.ts": {
-   "all": 45,
-   "slowest": 5.8
-  },
-  "tests/engine/lint.test.ts": {
-   "all": 2.2,
-   "slowest": 0.2
-  },
-  "tests/engine/no-shipped-research.test.ts": {
-   "all": 0,
-   "slowest": 0
-  },
-  "tests/engine/pacing.test.ts": {
-   "all": 0,
-   "slowest": 0
-  },
-  "tests/engine/physics.test.ts": {
-   "all": 0.2,
-   "slowest": 0.1
-  },
-  "tests/engine/pointer.test.ts": {
-   "all": 0,
-   "slowest": 0
-  },
-  "tests/engine/preferences.test.ts": {
-   "all": 0,
-   "slowest": 0
-  },
-  "tests/engine/progress.test.ts": {
-   "all": 0,
-   "slowest": 0
-  },
-  "tests/engine/puzzle-supports.test.ts": {
-   "all": 1.5,
-   "slowest": 1.3
-  },
-  "tests/engine/rapier-inline-gzip.test.ts": {
-   "all": 2.8,
-   "slowest": 1.1
-  },
-  "tests/engine/registered-boards.test.ts": {
-   "all": 1,
-   "slowest": 0.6
-  },
-  "tests/engine/registry.test.ts": {
-   "all": 0,
-   "slowest": 0
-  },
-  "tests/engine/replay.test.ts": {
-   "all": 6.3,
-   "slowest": 2
-  },
-  "tests/engine/rounded-circuit.test.ts": {
-   "all": 0.1,
-   "slowest": 0.1
-  },
-  "tests/engine/shader-patches.test.ts": {
-   "all": 0,
-   "slowest": 0
-  },
-  "tests/engine/shadow-filter.test.ts": {
-   "all": 0,
-   "slowest": 0
-  },
-  "tests/engine/terminal-cargo.test.ts": {
-   "all": 0.3,
-   "slowest": 0.3
-  },
-  "tests/engine/verification-lifecycle.test.ts": {
-   "all": 0.4,
-   "slowest": 0.1
-  },
-  "tests/engine/win-wave.test.ts": {
-   "all": 0,
-   "slowest": 0
-  },
-  "tests/engine/world-asset-budget.test.ts": {
-   "all": 0.4,
-   "slowest": 0.1
-  },
-  "tests/engine/yard-backdrop.test.ts": {
-   "all": 12.2,
-   "slowest": 3
-  },
-  "tests/levelling/authoring-regressions.test.ts": {
-   "all": 0,
-   "slowest": 0
-  },
-  "tests/levelling/curve.test.ts": {
-   "all": 0.1,
-   "slowest": 0.1
-  },
-  "tests/levelling/expansion.test.ts": {
-   "all": 0.5,
-   "slowest": 0.4
-  },
-  "tests/levelling/funnel-lessons.test.ts": {
-   "all": 0.1,
-   "slowest": 0
-  },
-  "tests/levelling/level-source.test.ts": {
-   "all": 0.5,
-   "slowest": 0.1
-  },
-  "tests/levelling/levels.test.ts": {
-   "all": 250.4,
-   "slowest": 19.9
-  },
-  "tests/levelling/returning-players.test.ts": {
-   "all": 0,
-   "slowest": 0
-  },
-  "tests/levelling/strong.test.ts": {
-   "all": 0.2,
-   "slowest": 0.1
-  },
-  "tests/loop/crown-track.test.ts": {
-   "all": 13.7,
-   "slowest": 1.2
-  },
-  "tests/loop/features.test.ts": {
-   "all": 0.8,
-   "slowest": 0.2
-  },
-  "tests/loop/hints.test.ts": {
-   "all": 0,
-   "slowest": 0
-  },
-  "tests/loop/interleavings.test.ts": {
-   "all": 0,
-   "slowest": 0
-  },
-  "tests/loop/lorry-motion.test.ts": {
-   "all": 1.1,
-   "slowest": 0.7
-  },
-  "tests/loop/machine.test.ts": {
-   "all": 39.9,
-   "slowest": 13
-  },
-  "tests/loop/roster-layout.test.ts": {
-   "all": 0.1,
-   "slowest": 0
-  },
-  "tests/loop/rules.test.ts": {
-   "all": 1.4,
-   "slowest": 1.4
-  },
-  "tests/loop/variety.test.ts": {
-   "all": 0.7,
-   "slowest": 0.4
-  },
-  "tests/machine/crate-toss.test.ts": {
-   "all": 1.2,
-   "slowest": 1.2
-  },
-  "tests/machine/features.test.ts": {
-   "all": 2.8,
-   "slowest": 0.9
-  },
-  "tests/machine/funnel-jam-text.test.ts": {
-   "all": 0,
-   "slowest": 0
-  },
-  "tests/machine/interleavings.test.ts": {
-   "all": 0,
-   "slowest": 0
-  },
-  "tests/machine/machine.test.ts": {
-   "all": 106.3,
-   "slowest": 2.1
-  },
-  "tests/machine/pallet-model.test.ts": {
-   "all": 2.5,
-   "slowest": 2.5
-  },
-  "tests/machine/pallets.test.ts": {
-   "all": 0.9,
-   "slowest": 0.8
-  },
-  "tests/machine/rounded-layout.test.ts": {
-   "all": 1.5,
-   "slowest": 0.1
-  },
-  "tests/machine/shelf-marks.test.ts": {
-   "all": 0.2,
-   "slowest": 0
-  },
-  "tests/machine/site.test.ts": {
-   "all": 5.9,
-   "slowest": 1.2
-  },
-  "tests/machine/slot-invariants.test.ts": {
-   "all": 7.1,
-   "slowest": 2
-  },
-  "tests/machine/variety.test.ts": {
-   "all": 4.4,
-   "slowest": 2
-  },
-  "tests/puzzles/groups.test.ts": {
-   "all": 9,
-   "slowest": 1.8
-  },
-  "tests/puzzles/home-plaques.test.ts": {
-   "all": 0,
-   "slowest": 0
-  },
-  "tests/puzzles/rules.test.ts": {
-   "all": 6.2,
-   "slowest": 1.4
-  },
-  "tests/puzzles/tube-feel.test.ts": {
-   "all": 4.6,
-   "slowest": 0.7
-  },
-  "tests/puzzles/tube-rack.test.ts": {
-   "all": 0.3,
-   "slowest": 0.1
-  },
-  "tests/puzzles/tube-roles.test.ts": {
-   "all": 0.8,
-   "slowest": 0.3
-  },
-  "tests/puzzles/tube-variety.test.ts": {
-   "all": 0.3,
-   "slowest": 0.2
-  },
-  "tests/relay/backlog.test.ts": {
-   "all": 7.9,
-   "slowest": 1.1
-  },
-  "tests/relay/clearance.test.ts": {
-   "all": 60.6,
-   "slowest": 9.9
-  },
-  "tests/relay/ends.test.ts": {
-   "all": 30.1,
-   "slowest": 12.4
-  },
-  "tests/relay/fairness.test.ts": {
-   "all": 1.5,
-   "slowest": 0.6
-  },
-  "tests/relay/handover.test.ts": {
-   "all": 20.8,
-   "slowest": 6.9
-  },
-  "tests/relay/hint.test.ts": {
-   "all": 18.4,
-   "slowest": 3.6
-  },
-  "tests/relay/machine.test.ts": {
-   "all": 13.4,
-   "slowest": 1.3
-  },
-  "tests/relay/saves.test.ts": {
-   "all": 2.3,
-   "slowest": 0.6
-  },
-  "tests/relay/scene.test.ts": {
-   "all": 10.2,
-   "slowest": 1.2
-  },
-  "tests/relay/soak.test.ts": {
-   "all": 13.6,
-   "slowest": 3.9
-  },
-  "tests/relay/surfaces.test.ts": {
-   "all": 6.2,
-   "slowest": 6.2
-  },
-  "tests/relay/truth.test.ts": {
-   "all": 25,
-   "slowest": 5.5
-  },
-  "tests/relay/undo.test.ts": {
-   "all": 16.5,
-   "slowest": 3.5
-  },
-  "tests/rewards/combo.test.ts": {
-   "all": 0,
-   "slowest": 0
-  },
-  "tests/rewards/gold.test.ts": {
-   "all": 1.3,
-   "slowest": 1
-  },
-  "tests/rewards/targets-funnel-1.test.ts": {
-   "all": 40.5,
-   "slowest": 3.1
-  },
-  "tests/rewards/targets-funnel-2.test.ts": {
-   "all": 43.9,
-   "slowest": 3.6
-  },
-  "tests/rewards/targets-funnel-3.test.ts": {
-   "all": 24.5,
-   "slowest": 1.7
-  },
-  "tests/rewards/targets-funnel-4.test.ts": {
-   "all": 45.4,
-   "slowest": 3.3
-  },
-  "tests/rewards/targets-loop.test.ts": {
-   "all": 8.7,
-   "slowest": 0.3
-  },
-  "tests/rewards/targets.test.ts": {
-   "all": 1.2,
-   "slowest": 0.3
-  },
-  "tests/rewards/trims.test.ts": {
-   "all": 0,
-   "slowest": 0
-  },
-  "tests/rules/colors.test.ts": {
-   "all": 0,
-   "slowest": 0
-  },
-  "tests/rules/rules.test.ts": {
-   "all": 0.8,
-   "slowest": 0.7
-  },
-  "tests/rules/seven-colors.test.ts": {
-   "all": 0,
-   "slowest": 0
-  },
-  "tests/switch/clearance.test.ts": {
-   "all": 17.4,
-   "slowest": 3.5
-  },
-  "tests/switch/interrupt.test.ts": {
-   "all": 13.8,
-   "slowest": 1.9
-  },
-  "tests/switch/layout.test.ts": {
-   "all": 1.8,
-   "slowest": 0.8
-  },
-  "tests/switch/machine.test.ts": {
-   "all": 0.1,
-   "slowest": 0.1
-  },
-  "tests/switch/readout.test.ts": {
-   "all": 1,
-   "slowest": 0.9
-  },
-  "tests/switch/rules.test.ts": {
-   "all": 0.3,
-   "slowest": 0.1
-  },
-  "tests/switch/saves.test.ts": {
-   "all": 3.4,
-   "slowest": 0.9
-  },
-  "tests/switch/scene.test.ts": {
-   "all": 7.6,
-   "slowest": 0.5
-  },
-  "tests/world/app-film-clock.test.ts": {
-   "all": 0,
-   "slowest": 0
-  },
-  "tests/world/asset-surfaces.test.ts": {
-   "all": 1.9,
-   "slowest": 0.1
-  },
-  "tests/world/assets.test.ts": {
-   "all": 0,
-   "slowest": 0
-  },
-  "tests/world/cooperative-diagnostics.test.ts": {
-   "all": 0,
-   "slowest": 0
-  },
-  "tests/world/film-lifecycle.test.ts": {
-   "all": 2.8,
-   "slowest": 2.2
-  },
-  "tests/world/film-progress.test.ts": {
-   "all": 0,
-   "slowest": 0
-  },
-  "tests/world/gold-trail.test.ts": {
-   "all": 0,
-   "slowest": 0
-  },
-  "tests/world/harbour-shoreline.test.ts": {
-   "all": 2.5,
-   "slowest": 1.3
-  },
-  "tests/world/house-surfaces.test.ts": {
-   "all": 0.2,
-   "slowest": 0.1
-  },
-  "tests/world/inland-settlements.test.ts": {
-   "all": 4.6,
-   "slowest": 0.8
-  },
-  "tests/world/island-hoists.test.ts": {
-   "all": 3.9,
-   "slowest": 1.8
-  },
-  "tests/world/overview-layout.test.ts": {
-   "all": 0,
-   "slowest": 0
-  },
-  "tests/world/painted-land-oracle.test.ts": {
-   "all": 0,
-   "slowest": 0
-  },
-  "tests/world/painted-land-resource.test.ts": {
-   "all": 0.1,
-   "slowest": 0.1
-  },
-  "tests/world/painted-land.test.ts": {
-   "all": 0.7,
-   "slowest": 0.1
-  },
-  "tests/world/progression.test.ts": {
-   "all": 0,
-   "slowest": 0
-  },
-  "tests/world/project-rewards.test.ts": {
-   "all": 0,
-   "slowest": 0
-  },
-  "tests/world/render-lifecycle.test.ts": {
-   "all": 1.2,
-   "slowest": 1.2
-  },
-  "tests/world/scene-3d.test.ts": {
-   "all": 8.6,
-   "slowest": 1.7
-  },
-  "tests/world/startup-lifecycle.test.ts": {
-   "all": 1.6,
-   "slowest": 1.6
-  },
-  "tests/world/starwatch-terrace.test.ts": {
-   "all": 1.5,
-   "slowest": 1.2
-  },
-  "tests/world/tropical-island.test.ts": {
-   "all": 24.6,
-   "slowest": 2.9
-  },
-  "tests/world/valley-overview.test.ts": {
-   "all": 0.8,
-   "slowest": 0.1
-  },
-  "tests/world/village-cinematic-camera.test.ts": {
-   "all": 3.5,
-   "slowest": 1.2
-  },
-  "tests/world/village-cinematic-hardware.test.ts": {
-   "all": 63.4,
-   "slowest": 14.1
-  },
-  "tests/world/village-cinematic-scene.test.ts": {
-   "all": 37.8,
-   "slowest": 4.2
-  },
-  "tests/world/village-cinematic-visibility.test.ts": {
-   "all": 137.3,
-   "slowest": 32
-  },
-  "tests/world/village-cinematic.test.ts": {
-   "all": 4.4,
-   "slowest": 1.6
-  },
-  "tests/world/village-flat-land.test.ts": {
-   "all": 0.3,
-   "slowest": 0.2
-  },
-  "tests/world/village-identity.test.ts": {
-   "all": 0,
-   "slowest": 0
-  },
-  "tests/world/village-orbit.test.ts": {
-   "all": 0,
-   "slowest": 0
-  },
-  "tests/world/village-terrain.test.ts": {
-   "all": 1.7,
-   "slowest": 0.1
-  },
-  "tests/world/windward-ridge.test.ts": {
-   "all": 2.8,
-   "slowest": 0.7
-  },
-  "tests/world/workshop-building.test.ts": {
-   "all": 1.2,
-   "slowest": 1.1
-  },
-  "tests/world/workshop-marker.test.ts": {
-   "all": 1.8,
-   "slowest": 1.8
-  },
-  "tests/world/workshop-projects.test.ts": {
-   "all": 0.5,
-   "slowest": 0.2
-  },
-  "tests/world/workshop-site.test.ts": {
-   "all": 0,
-   "slowest": 0
-  }
+  "tests/breaks/choice.test.ts": { "all": 0, "slowest": 0 },
+  "tests/breaks/pace.test.ts": { "all": 0, "slowest": 0 },
+  "tests/breaks/preview.test.ts": { "all": 0, "slowest": 0 },
+  "tests/engine/audio-assets.test.ts": { "all": 0.1, "slowest": 0 },
+  "tests/engine/audio-music.test.ts": { "all": 0.2, "slowest": 0 },
+  "tests/engine/audio.test.ts": { "all": 1.2, "slowest": 0.2 },
+  "tests/engine/belt-path.test.ts": { "all": 0.1, "slowest": 0 },
+  "tests/engine/board-surface.test.ts": { "all": 0, "slowest": 0 },
+  "tests/engine/board-village.test.ts": { "all": 0, "slowest": 0 },
+  "tests/engine/bundle-budget.test.ts": { "all": 2.9, "slowest": 0.5 },
+  "tests/engine/crowd.test.ts": { "all": 0, "slowest": 0 },
+  "tests/engine/drop-tube-solutions.test.ts": { "all": 0.2, "slowest": 0.2 },
+  "tests/engine/exact-math.test.ts": { "all": 0.1, "slowest": 0.1 },
+  "tests/engine/framing.test.ts": { "all": 0, "slowest": 0 },
+  "tests/engine/funnel-feel.test.ts": { "all": 0.1, "slowest": 0 },
+  "tests/engine/last-exit.test.ts": { "all": 26.4, "slowest": 3.7 },
+  "tests/engine/lint.test.ts": { "all": 2.5, "slowest": 0.3 },
+  "tests/engine/no-shipped-research.test.ts": { "all": 0, "slowest": 0 },
+  "tests/engine/pacing.test.ts": { "all": 0, "slowest": 0 },
+  "tests/engine/physics.test.ts": { "all": 0.3, "slowest": 0.2 },
+  "tests/engine/pointer.test.ts": { "all": 0, "slowest": 0 },
+  "tests/engine/preferences.test.ts": { "all": 0, "slowest": 0 },
+  "tests/engine/progress.test.ts": { "all": 0, "slowest": 0 },
+  "tests/engine/puzzle-supports.test.ts": { "all": 1.2, "slowest": 1.1 },
+  "tests/engine/rapier-inline-gzip.test.ts": { "all": 2, "slowest": 0.8 },
+  "tests/engine/registered-boards.test.ts": { "all": 0.9, "slowest": 0.5 },
+  "tests/engine/registry.test.ts": { "all": 0, "slowest": 0 },
+  "tests/engine/replay.test.ts": { "all": 2.9, "slowest": 1 },
+  "tests/engine/rounded-circuit.test.ts": { "all": 0.1, "slowest": 0 },
+  "tests/engine/shader-patches.test.ts": { "all": 0, "slowest": 0 },
+  "tests/engine/shadow-filter.test.ts": { "all": 0, "slowest": 0 },
+  "tests/engine/terminal-cargo.test.ts": { "all": 0.3, "slowest": 0.3 },
+  "tests/engine/verification-lifecycle.test.ts": { "all": 0.4, "slowest": 0.1 },
+  "tests/engine/win-wave.test.ts": { "all": 0.1, "slowest": 0 },
+  "tests/engine/world-asset-budget.test.ts": { "all": 0.5, "slowest": 0.1 },
+  "tests/engine/yard-backdrop.test.ts": { "all": 11, "slowest": 2.6 },
+  "tests/levelling/authoring-regressions.test.ts": { "all": 0, "slowest": 0 },
+  "tests/levelling/curve.test.ts": { "all": 0.1, "slowest": 0 },
+  "tests/levelling/expansion.test.ts": { "all": 0.4, "slowest": 0.3 },
+  "tests/levelling/funnel-lessons.test.ts": { "all": 0.1, "slowest": 0 },
+  "tests/levelling/jams-funnel-1.test.ts": { "all": 38.8, "slowest": 10.1 },
+  "tests/levelling/jams-funnel-2.test.ts": { "all": 38, "slowest": 4.8 },
+  "tests/levelling/jams-funnel-3.test.ts": { "all": 37.9, "slowest": 13.1 },
+  "tests/levelling/jams-loop.test.ts": { "all": 26.6, "slowest": 2.3 },
+  "tests/levelling/level-source.test.ts": { "all": 0.4, "slowest": 0.1 },
+  "tests/levelling/levels.test.ts": { "all": 45.8, "slowest": 1.6 },
+  "tests/levelling/returning-players.test.ts": { "all": 0, "slowest": 0 },
+  "tests/levelling/strong.test.ts": { "all": 0.2, "slowest": 0.1 },
+  "tests/loop/crown-track.test.ts": { "all": 11.8, "slowest": 1 },
+  "tests/loop/features.test.ts": { "all": 0.5, "slowest": 0.1 },
+  "tests/loop/hints.test.ts": { "all": 0, "slowest": 0 },
+  "tests/loop/interleavings.test.ts": { "all": 0, "slowest": 0 },
+  "tests/loop/lorry-motion.test.ts": { "all": 0.9, "slowest": 0.6 },
+  "tests/loop/machine.test.ts": { "all": 61.4, "slowest": 19.9 },
+  "tests/loop/roster-layout.test.ts": { "all": 0.1, "slowest": 0 },
+  "tests/loop/rules.test.ts": { "all": 0.9, "slowest": 0.8 },
+  "tests/loop/variety.test.ts": { "all": 0.5, "slowest": 0.2 },
+  "tests/machine/crate-toss.test.ts": { "all": 1.1, "slowest": 1.1 },
+  "tests/machine/features.test.ts": { "all": 2.8, "slowest": 0.9 },
+  "tests/machine/funnel-jam-text.test.ts": { "all": 0, "slowest": 0 },
+  "tests/machine/interleavings.test.ts": { "all": 0, "slowest": 0 },
+  "tests/machine/machine.test.ts": { "all": 90.4, "slowest": 1.9 },
+  "tests/machine/pallet-model.test.ts": { "all": 1.2, "slowest": 1.2 },
+  "tests/machine/pallets.test.ts": { "all": 0.4, "slowest": 0.3 },
+  "tests/machine/rounded-layout.test.ts": { "all": 0.4, "slowest": 0 },
+  "tests/machine/shelf-marks.test.ts": { "all": 0.2, "slowest": 0 },
+  "tests/machine/site.test.ts": { "all": 4.6, "slowest": 1 },
+  "tests/machine/slot-invariants.test.ts": { "all": 12.5, "slowest": 2.7 },
+  "tests/machine/variety.test.ts": { "all": 2, "slowest": 0.8 },
+  "tests/puzzles/groups.test.ts": { "all": 5.5, "slowest": 1 },
+  "tests/puzzles/home-plaques.test.ts": { "all": 0, "slowest": 0 },
+  "tests/puzzles/rules.test.ts": { "all": 10.7, "slowest": 2.4 },
+  "tests/puzzles/tube-feel.test.ts": { "all": 4, "slowest": 0.5 },
+  "tests/puzzles/tube-rack.test.ts": { "all": 0.3, "slowest": 0.1 },
+  "tests/puzzles/tube-roles.test.ts": { "all": 1.3, "slowest": 0.5 },
+  "tests/puzzles/tube-variety.test.ts": { "all": 0.4, "slowest": 0.2 },
+  "tests/relay/backlog.test.ts": { "all": 11.9, "slowest": 1.4 },
+  "tests/relay/clearance.test.ts": { "all": 35.5, "slowest": 6.4 },
+  "tests/relay/ends.test.ts": { "all": 34, "slowest": 14.9 },
+  "tests/relay/fairness.test.ts": { "all": 2.3, "slowest": 0.9 },
+  "tests/relay/handover.test.ts": { "all": 35, "slowest": 12.2 },
+  "tests/relay/hint.test.ts": { "all": 11.2, "slowest": 2.3 },
+  "tests/relay/machine.test.ts": { "all": 19, "slowest": 1.9 },
+  "tests/relay/saves.test.ts": { "all": 1.7, "slowest": 0.5 },
+  "tests/relay/scene.test.ts": { "all": 10.2, "slowest": 1.4 },
+  "tests/relay/soak.test.ts": { "all": 13.3, "slowest": 4 },
+  "tests/relay/surfaces.test.ts": { "all": 2.9, "slowest": 2.9 },
+  "tests/relay/truth.test.ts": { "all": 42.9, "slowest": 9.6 },
+  "tests/relay/undo.test.ts": { "all": 18.7, "slowest": 3.5 },
+  "tests/rewards/combo.test.ts": { "all": 0, "slowest": 0 },
+  "tests/rewards/gold.test.ts": { "all": 0.9, "slowest": 0.7 },
+  "tests/rewards/targets-funnel-1.test.ts": { "all": 23.8, "slowest": 1.9 },
+  "tests/rewards/targets-funnel-2.test.ts": { "all": 36.1, "slowest": 3 },
+  "tests/rewards/targets-funnel-3.test.ts": { "all": 22.9, "slowest": 1.5 },
+  "tests/rewards/targets-funnel-4.test.ts": { "all": 42.2, "slowest": 2.8 },
+  "tests/rewards/targets-loop.test.ts": { "all": 13.4, "slowest": 0.6 },
+  "tests/rewards/targets.test.ts": { "all": 1, "slowest": 0.2 },
+  "tests/rewards/trims.test.ts": { "all": 0, "slowest": 0 },
+  "tests/rules/colors.test.ts": { "all": 0, "slowest": 0 },
+  "tests/rules/rules.test.ts": { "all": 0.5, "slowest": 0.4 },
+  "tests/rules/seven-colors.test.ts": { "all": 0, "slowest": 0 },
+  "tests/switch/clearance.test.ts": { "all": 16.8, "slowest": 3.6 },
+  "tests/switch/interrupt.test.ts": { "all": 9, "slowest": 1.4 },
+  "tests/switch/layout.test.ts": { "all": 1.1, "slowest": 0.5 },
+  "tests/switch/machine.test.ts": { "all": 0.1, "slowest": 0.1 },
+  "tests/switch/readout.test.ts": { "all": 1.5, "slowest": 1.4 },
+  "tests/switch/rules.test.ts": { "all": 0.5, "slowest": 0.2 },
+  "tests/switch/saves.test.ts": { "all": 4, "slowest": 1.3 },
+  "tests/switch/scene.test.ts": { "all": 4.6, "slowest": 0.4 },
+  "tests/world/app-film-clock.test.ts": { "all": 0, "slowest": 0 },
+  "tests/world/asset-surfaces.test.ts": { "all": 1.8, "slowest": 0.2 },
+  "tests/world/assets.test.ts": { "all": 0, "slowest": 0 },
+  "tests/world/cooperative-diagnostics.test.ts": { "all": 0, "slowest": 0 },
+  "tests/world/film-lifecycle.test.ts": { "all": 2.5, "slowest": 1.9 },
+  "tests/world/film-progress.test.ts": { "all": 0, "slowest": 0 },
+  "tests/world/gold-trail.test.ts": { "all": 0, "slowest": 0 },
+  "tests/world/harbour-shoreline.test.ts": { "all": 3.8, "slowest": 2.4 },
+  "tests/world/house-surfaces.test.ts": { "all": 0.3, "slowest": 0.2 },
+  "tests/world/inland-settlements.test.ts": { "all": 7, "slowest": 1.2 },
+  "tests/world/island-hoists.test.ts": { "all": 3.6, "slowest": 1.6 },
+  "tests/world/overview-layout.test.ts": { "all": 0, "slowest": 0 },
+  "tests/world/painted-land-oracle.test.ts": { "all": 0, "slowest": 0 },
+  "tests/world/painted-land-resource.test.ts": { "all": 0.1, "slowest": 0.1 },
+  "tests/world/painted-land.test.ts": { "all": 0.9, "slowest": 0.2 },
+  "tests/world/progression.test.ts": { "all": 0, "slowest": 0 },
+  "tests/world/project-rewards.test.ts": { "all": 0.1, "slowest": 0 },
+  "tests/world/render-lifecycle.test.ts": { "all": 1.2, "slowest": 1.2 },
+  "tests/world/scene-3d.test.ts": { "all": 4.7, "slowest": 1 },
+  "tests/world/startup-lifecycle.test.ts": { "all": 2.7, "slowest": 2.7 },
+  "tests/world/starwatch-terrace.test.ts": { "all": 0.9, "slowest": 0.7 },
+  "tests/world/tropical-island.test.ts": { "all": 22.2, "slowest": 2.3 },
+  "tests/world/valley-overview.test.ts": { "all": 1.3, "slowest": 0.2 },
+  "tests/world/village-cinematic-camera.test.ts": { "all": 5.4, "slowest": 2.1 },
+  "tests/world/village-cinematic-hardware.test.ts": { "all": 92, "slowest": 20.7 },
+  "tests/world/village-cinematic-scene.test.ts": { "all": 23.3, "slowest": 2.9 },
+  "tests/world/village-cinematic-visibility.test.ts": { "all": 26.7, "slowest": 4.5 },
+  "tests/world/village-cinematic.test.ts": { "all": 4.4, "slowest": 1.9 },
+  "tests/world/village-flat-land.test.ts": { "all": 0.2, "slowest": 0.1 },
+  "tests/world/village-identity.test.ts": { "all": 0, "slowest": 0 },
+  "tests/world/village-orbit.test.ts": { "all": 0, "slowest": 0 },
+  "tests/world/village-terrain.test.ts": { "all": 1.7, "slowest": 0.2 },
+  "tests/world/windward-ridge.test.ts": { "all": 2.3, "slowest": 0.5 },
+  "tests/world/workshop-building.test.ts": { "all": 1.8, "slowest": 1.7 },
+  "tests/world/workshop-marker.test.ts": { "all": 1, "slowest": 1 },
+  "tests/world/workshop-projects.test.ts": { "all": 0.8, "slowest": 0.5 },
+  "tests/world/workshop-site.test.ts": { "all": 0, "slowest": 0 }
  },
  "browser": {
-  "audio.spec.ts › Little Harbour plays each route cue once at its forward crossing": 10,
-  "audio.spec.ts › corrupt audio never blocks a real pour or replays a delayed cue": 15.3,
-  "audio.spec.ts › harbour ambience starts on gesture, reuses its loop, fades out and follows Sound": 6.5,
-  "audio.spec.ts › real MP3 bank loads once on a gesture, decodes cleanly and follows mute/restart/blur": 23.8,
-  "breaks-panel.spec.ts › a consent the platform has lost turns ads off": 1.2,
-  "breaks-panel.spec.ts › an ad in time shows once, covers the game and gives it back": 1,
-  "breaks-panel.spec.ts › an ad that arrives after ads were turned off is never shown": 1.4,
-  "breaks-panel.spec.ts › an ad that arrives after the player touched the map is never shown": 1.6,
-  "breaks-panel.spec.ts › an ad that arrives after the player went on is never shown": 1.2,
-  "breaks-panel.spec.ts › an ad that arrives after the tab was hidden is never shown": 1.3,
-  "breaks-panel.spec.ts › an ad that takes too long is never shown": 8,
-  "breaks-panel.spec.ts › the pretend platform admits what the browser did not keep or clear": 1.5,
+  "audio.spec.ts › Little Harbour plays each route cue once at its forward crossing": 8.2,
+  "audio.spec.ts › corrupt audio never blocks a real pour or replays a delayed cue": 11.9,
+  "audio.spec.ts › harbour ambience starts on gesture, reuses its loop, fades out and follows Sound": 10.1,
+  "audio.spec.ts › held fast forward silences Loop intake in every lane but keeps truck completions": 12,
+  "audio.spec.ts › real MP3 bank loads once on a gesture, decodes cleanly and follows mute/restart/blur": 9.8,
+  "breaks-panel.spec.ts › \"Keep off\" beats a consent window still open in another tab": 0.9,
+  "breaks-panel.spec.ts › a consent the platform has lost turns ads off": 1,
+  "breaks-panel.spec.ts › an ad in time shows once, covers the game and gives it back": 1.2,
+  "breaks-panel.spec.ts › an ad that arrives after ads were turned off is never shown": 1.2,
+  "breaks-panel.spec.ts › an ad that arrives after the player touched the map is never shown": 1.4,
+  "breaks-panel.spec.ts › an ad that arrives after the player went on is never shown": 1.3,
+  "breaks-panel.spec.ts › an ad that arrives after the tab was hidden is never shown": 1.7,
+  "breaks-panel.spec.ts › an ad that takes too long is never shown": 7.9,
+  "breaks-panel.spec.ts › every word is announced by one status that was there first": 4.3,
+  "breaks-panel.spec.ts › the pretend platform admits what the browser did not keep or clear": 1.2,
+  "breaks-release.spec.ts › a player on the production name never gets the preview, even by asking": 0,
   "breaks-release.spec.ts › a tester on the preprod name gets the question, and pretend windows only": 0,
   "breaks-release.spec.ts › preprod.tumbleworks.starbugstone.com opens relay-2 on trial": 0,
   "breaks-release.spec.ts › preprod.tumbleworks.starbugstone.com opens switch-2 on trial": 0,
   "breaks-release.spec.ts › tumbleworks.starbugstone.com does not know relay-2 on trial": 0,
   "breaks-release.spec.ts › tumbleworks.starbugstone.com does not know switch-2 on trial": 0,
-  "breaks.spec.ts › French, and the desktop layout": 76,
-  "breaks.spec.ts › a double tap on Build brings one offer, one building and every finished level": 20.2,
-  "breaks.spec.ts › a no in another tab closes the ad here": 36.4,
-  "breaks.spec.ts › allow, offer, ad and close, then withdraw in Settings": 63.5,
-  "breaks.spec.ts › an island’s last stop goes to its film without an offer after a double tap, and after a reload before Build": 100.5,
-  "breaks.spec.ts › going on before the building stands loses the offer, and a replay never brings one": 67.4,
-  "breaks.spec.ts › no ad, a slow ad and moving on": 134,
-  "breaks.spec.ts › refusing or leaving the consent window means off": 31.9,
-  "breaks.spec.ts › storage that keeps nothing of ours is never asked about": 29.3,
-  "breaks.spec.ts › the first stops say nothing; then one question, off unless allowed": 46.5,
-  "breaks.spec.ts › the offer leaves with the menu or a touch elsewhere": 93.1,
-  "campaign-loop-expansion.spec.ts › the short-truck lesson keeps a half bed, readable shares and a working touch target": 10.3,
-  "clear-glass.spec.ts › board-89: marbles keep their colour behind the glass": 23.1,
-  "clear-glass.spec.ts › tube-32: marbles keep their colour behind the glass": 17.9,
-  "colours.spec.ts › seven colours on real boards, cargo, tube rails and the picker at 375×690": 69.4,
-  "colours.spec.ts › seven-colour boards fit the existing desktop layout": 50.2,
-  "continuation.spec.ts › a player who finished all 240 levels goes straight on to level 241 with everything they earned": 26.2,
-  "continuation.spec.ts › level 300 places the last piece, plays the closing film and turns the map to gold": 18.3,
-  "drag.spec.ts › dragging from the hinted tube plays the move and dismisses the hint, as a tap does": 15,
-  "funnel-features.spec.ts › Funnel Sort 200: real phone input, rapid releases, undo, language and desktop": 8.3,
-  "funnel-features.spec.ts › Funnel Sort 201: real phone input, rapid releases, undo, language and desktop": 14.8,
-  "funnel-features.spec.ts › Funnel Sort 202: real phone input, rapid releases, undo, language and desktop": 17.1,
-  "funnel-payoff.spec.ts › Funnel lands left/right/middle and only completes on contact (reduced motion false)": 12.1,
-  "funnel-payoff.spec.ts › Funnel lands left/right/middle and only completes on contact (reduced motion true)": 9,
-  "funnel-payoff.spec.ts › held ×5 keeps only the final landing sound and Restart cancels its tail": 18.2,
-  "funnel-payoff.spec.ts › the tapped crate answers before the machine moves, loads ride their crate and box, and Undo settles it all (reduced motion false)": 10.5,
-  "gold-trail.spec.ts › a finished campaign offers the exact puzzle whose gold is missing, and comes back to its island": 43.3,
-  "gold-trail.spec.ts › the gold button waits for the last stop, fits in French and stays quiet about the missing bonus": 18.8,
-  "input-regressions.spec.ts › Hint during a Loop pour explains the wait without naming a refused truck": 14.5,
-  "input-regressions.spec.ts › Tube Sort accepts a small slid tap but keeps a drag away and back cancelled": 13.4,
-  "input-regressions.spec.ts › Tube taps and small slides agree for selection, destinations and capped sources": 31.3,
-  "input-regressions.spec.ts › a native swipe in the compact menu cannot pour the board or expose unrelated levels": 11.6,
-  "input-regressions.spec.ts › a repeated restart key does not reload a second time": 12.1,
-  "input-regressions.spec.ts › board-1: a finger sliding within its target still pours once": 10.9,
-  "input-regressions.spec.ts › same-speed keyboard and touch holds keep independent ownership in either release order": 14.9,
-  "input-regressions.spec.ts › two fingers can share a hold while another pours, and the faster hold falls back correctly": 6.8,
-  "island-ambience.spec.ts › map and film keep the current island soundtrack on every registered island": 18.2,
-  "jar.spec.ts › a new finish glows until the jar is opened, which also puts the marbles still in the air inside": 13.5,
-  "jar.spec.ts › marbles the jar has not shown yet pour in once, also after another screen cut them off": 12.3,
-  "jar.spec.ts › the jar leaves with the map and covers none of its controls": 8.4,
-  "jar.spec.ts › the jar opens a finish by touch, refuses one that is not earned, and keeps the choice": 24.1,
-  "journey.spec.ts › a campaign prefix makes the final Gardens stop playable from the map": 8.6,
-  "journey.spec.ts › each ruleset recovers from a real jam through the shared undo button": 25.4,
-  "journey.spec.ts › keyboard board selection works after clicking the level navigator": 6.7,
-  "journey.spec.ts › storage write failure still records completion and keeps round boundaries in the session": 15.5,
-  "journey.spec.ts › the whole campaign completes through real touch input › levels 1 to 15 complete and record their progress": 86,
-  "journey.spec.ts › the whole campaign completes through real touch input › levels 106 to 120 complete and record their progress": 130,
-  "journey.spec.ts › the whole campaign completes through real touch input › levels 121 to 135 complete and record their progress": 96.3,
-  "journey.spec.ts › the whole campaign completes through real touch input › levels 136 to 150 complete and record their progress": 130.6,
-  "journey.spec.ts › the whole campaign completes through real touch input › levels 151 to 165 complete and record their progress": 98.5,
-  "journey.spec.ts › the whole campaign completes through real touch input › levels 166 to 180 complete and record their progress": 126.6,
-  "journey.spec.ts › the whole campaign completes through real touch input › levels 196 to 210 complete and record their progress": 79,
-  "journey.spec.ts › the whole campaign completes through real touch input › levels 211 to 225 complete and record their progress": 115.1,
-  "journey.spec.ts › the whole campaign completes through real touch input › levels 226 to 240 complete and record their progress": 135.2,
-  "journey.spec.ts › the whole campaign completes through real touch input › levels 241 to 255 complete and record their progress": 123.5,
-  "journey.spec.ts › the whole campaign completes through real touch input › levels 256 to 270 complete and record their progress": 90.1,
-  "journey.spec.ts › the whole campaign completes through real touch input › levels 271 to 285 complete and record their progress": 108,
-  "journey.spec.ts › the whole campaign completes through real touch input › levels 286 to 300 complete and record their progress": 79.3,
-  "journey.spec.ts › the whole campaign completes through real touch input › levels 46 to 60 complete and record their progress": 118.7,
-  "journey.spec.ts › the whole campaign completes through real touch input › levels 76 to 90 complete and record their progress": 75.6,
-  "journey.spec.ts › the whole campaign completes through real touch input › levels 91 to 105 complete and record their progress": 128.2,
-  "learning.spec.ts › French is detected, changing language preserves the live puzzle, and the choice survives reload": 62.3,
-  "learning.spec.ts › existing completed levels still show an unseen animated tap guide": 19.8,
-  "learning.spec.ts › tap icons guide the first three puzzles through real actions and remember completed introductions": 23.6,
-  "learning.spec.ts › the written instruction shows only during onboarding and stays readable behind the level pill": 37.7,
-  "loop-departure.spec.ts › Undo in the middle of a departure leaves one settled lorry in every bay": 5.7,
-  "loop-departure.spec.ts › a full lorry drives off cab first with the next one behind it, and the board takes taps throughout": 13.1,
-  "loop-features.spec.ts › Loop Sort feature 200: phone input, undo and readable cards": 5.5,
-  "loop-features.spec.ts › Loop Sort feature 201: phone input, undo and readable cards": 12,
-  "loop-features.spec.ts › Loop Sort feature 202: phone input, undo and readable cards": 10.7,
-  "loop-features.spec.ts › a lorry poured while its card still grows keeps its cargo inside the rail": 11.4,
-  "loop-features.spec.ts › loop-131: a lorry keeps its cargo and numbers readable while its card grows into the dock": 7.8,
-  "loop-features.spec.ts › loop-55: a lorry keeps its cargo and numbers readable while its card grows into the dock": 11.4,
-  "loop-features.spec.ts › loop-76: a lorry keeps its cargo and numbers readable while its card grows into the dock": 7.8,
-  "loop.spec.ts › Loop Sort island 1 keeps every roster number readable and its cards clear of the controls": 50.6,
-  "loop.spec.ts › Loop Sort island 2 keeps every roster number readable and its cards clear of the controls": 33.1,
-  "loop.spec.ts › Loop Sort island 3 keeps every roster number readable and its cards clear of the controls": 65.3,
-  "loop.spec.ts › Loop Sort island 4 keeps every roster number readable and its cards clear of the controls": 55.9,
-  "loop.spec.ts › Loop Sort island 5 keeps every roster number readable and its cards clear of the controls": 60.5,
-  "loop.spec.ts › Loop Sort island 6 keeps every roster number readable and its cards clear of the controls": 43.7,
-  "loop.spec.ts › Loop Sort island 7 keeps every roster number readable and its cards clear of the controls": 56.7,
-  "loop.spec.ts › Loop Sort island 8 keeps every roster number readable and its cards clear of the controls": 41,
-  "loop.spec.ts › a level with queued lorries shows what is coming and how full each lorry is, through real taps, undo and a language change": 14.5,
-  "loop.spec.ts › all three games release GPU resources between levels": 17.9,
-  "loop.spec.ts › the ivory card pours, a waiting card answers without pouring, and a card moves up when the lorry ahead leaves": 13.7,
-  "output-watch.spec.ts › generated captures and archives never send a live-reload message": 11.8,
-  "overlap.spec.ts › tubes accept subsequent moves before earlier animation finishes": 12.3,
-  "picker.spec.ts › a late round shows its actual levels and keeps completed names readable in French": 11.4,
-  "picker.spec.ts › an unregistered trial has one actual level, without fabricated campaign neighbours": 8.3,
-  "picker.spec.ts › current level, outside touch, Escape and keyboard focus dismiss safely without changing the puzzle": 9.2,
-  "picker.spec.ts › the menu shows only the three named levels of the current round without scrolling": 11.8,
-  "polish.spec.ts › Funnel Sort controls follow exposed trays, disappear when empty and return on undo": 6.8,
-  "polish.spec.ts › a second finger can pour while the first holds fast forward": 11.9,
-  "polish.spec.ts › fast forward runs the machine three times faster only while held, and never after the level ends": 16.2,
-  "polish.spec.ts › lorry final-colour markers survive a pour and undo while the exposed colour changes": 13.6,
-  "polish.spec.ts › retired matching levels fall back safely without losing sorting progress or sound preference": 9.1,
-  "relay.spec.ts › a hint asked for under the finger goes when a wobble only chooses another tube": 8.7,
-  "relay.spec.ts › a hint asked for while a group is in the hand goes with the drop, with a tap, with Undo and with Restart": 8.5,
-  "relay.spec.ts › dragging a group, dropping it nowhere, and a refused tube": 13,
-  "relay.spec.ts › otherwise marbles are seen between two tubes or on the way from a crate to the dish": 9.7,
-  "relay.spec.ts › tabbing to a tube puts the ring on that tube, also on a board at rest": 8.5,
-  "relay.spec.ts › the card of a lost game says what to do, and one undo mends it: full en": 13.8,
-  "relay.spec.ts › the card of a lost game says what to do, and one undo mends it: full fr": 13.9,
-  "relay.spec.ts › the card of a lost game says what to do, and one undo mends it: stuck en": 9.7,
-  "relay.spec.ts › the card of a lost game says what to do, and one undo mends it: stuck fr": 11.8,
-  "relay.spec.ts › the en readout keeps up with the front boxes before, during and after a tip": 8.8,
-  "relay.spec.ts › the guide hands over to the readout": 8.2,
-  "relay.spec.ts › the other game stays when relay-trial cannot be loaded": 6.4,
-  "relay.spec.ts › the other game stays when trials cannot be loaded": 8.8,
-  "relay.spec.ts › undo, restart, hint, reload and the same number everywhere": 19.9,
-  "relay.spec.ts › with reduced motion no marble is seen between two tubes or on the way from a crate to the dish": 11,
-  "render-hygiene.spec.ts › a resting Tube Sort board is not redrawn until something moves": 8.2,
-  "render-hygiene.spec.ts › board-57: a busy scene keeps its recorded draw-call budget": 11.8,
+  "breaks.spec.ts › French, and the desktop layout": 30.4,
+  "breaks.spec.ts › a double tap on Build brings one offer, one building and every finished level": 16.8,
+  "breaks.spec.ts › a hidden tab ends an offer and never earns one": 22.6,
+  "breaks.spec.ts › a no in another tab closes the ad here": 19.6,
+  "breaks.spec.ts › a reload between the third win and Build keeps the win and the building, and brings no offer": 49.5,
+  "breaks.spec.ts › allow, offer, ad and close, then withdraw in Settings": 47.8,
+  "breaks.spec.ts › an island’s last stop goes to its film without an offer after a double tap, and after a reload before Build": 41.3,
+  "breaks.spec.ts › going on before the building stands loses the offer, and a replay never brings one": 33.8,
+  "breaks.spec.ts › no ad, a slow ad and moving on": 59,
+  "breaks.spec.ts › refusing or leaving the consent window means off": 25.7,
+  "breaks.spec.ts › storage that keeps nothing of ours is never asked about": 20.4,
+  "breaks.spec.ts › the first stops say nothing; then one question, off unless allowed": 45.2,
+  "breaks.spec.ts › the last stop of an island goes to its film": 14.5,
+  "breaks.spec.ts › the offer leaves with the menu or a touch elsewhere": 35.2,
+  "breaks.spec.ts › without the preview a finished stop is as it always was": 14.1,
+  "campaign-loop-expansion.spec.ts › the short-truck lesson keeps a half bed, readable shares and a working touch target": 12.2,
+  "clear-glass.spec.ts › board-89: marbles keep their colour behind the glass": 14.6,
+  "clear-glass.spec.ts › tube-32: marbles keep their colour behind the glass": 10.1,
+  "colours.spec.ts › seven colours on real boards, cargo, tube rails and the picker at 375×690": 47.8,
+  "colours.spec.ts › seven-colour boards fit the existing desktop layout": 32.5,
+  "continuation.spec.ts › a player who finished all 240 levels goes straight on to level 241 with everything they earned": 15.9,
+  "continuation.spec.ts › level 300 places the last piece, plays the closing film and turns the map to gold": 15.3,
+  "drag.spec.ts › a hint asked for while a group is in the hand goes with the drop, with Undo and with Restart": 11.9,
+  "drag.spec.ts › dragging from the hinted tube plays the move and dismisses the hint, as a tap does": 6.8,
+  "drag.spec.ts › touch dragging transfers a whole top group quickly and cancellation changes nothing": 9.9,
+  "funnel-features.spec.ts › Funnel Sort 200: real phone input, rapid releases, undo, language and desktop": 19.7,
+  "funnel-features.spec.ts › Funnel Sort 201: real phone input, rapid releases, undo, language and desktop": 22.7,
+  "funnel-features.spec.ts › Funnel Sort 202: real phone input, rapid releases, undo, language and desktop": 14.1,
+  "funnel-payoff.spec.ts › Funnel lands left/right/middle and only completes on contact (reduced motion false)": 10.7,
+  "funnel-payoff.spec.ts › Funnel lands left/right/middle and only completes on contact (reduced motion true)": 9.6,
+  "funnel-payoff.spec.ts › held ×5 keeps only the final landing sound and Restart cancels its tail": 8.3,
+  "funnel-payoff.spec.ts › the tapped crate answers before the machine moves, loads ride their crate and box, and Undo settles it all (reduced motion false)": 11.3,
+  "funnel-payoff.spec.ts › the tapped crate answers before the machine moves, loads ride their crate and box, and Undo settles it all (reduced motion true)": 16.7,
+  "gold-trail.spec.ts › a finished campaign offers the exact puzzle whose gold is missing, and comes back to its island": 22.7,
+  "gold-trail.spec.ts › past the last finish the jar counts the marbles of the campaign": 7.2,
+  "gold-trail.spec.ts › the gold button waits for the last stop, fits in French and stays quiet about the missing bonus": 38.6,
+  "input-regressions.spec.ts › Hint during a Loop pour explains the wait without naming a refused truck": 16.3,
+  "input-regressions.spec.ts › Tube Sort accepts a small slid tap but keeps a drag away and back cancelled": 14,
+  "input-regressions.spec.ts › Tube taps and small slides agree for selection, destinations and capped sources": 38.6,
+  "input-regressions.spec.ts › a native swipe in the compact menu cannot pour the board or expose unrelated levels": 10.2,
+  "input-regressions.spec.ts › a repeated restart key does not reload a second time": 11.7,
+  "input-regressions.spec.ts › board-1: a finger sliding within its target still pours once": 12.9,
+  "input-regressions.spec.ts › loop-1: a finger sliding within its target still pours once": 8.4,
+  "input-regressions.spec.ts › same-speed keyboard and touch holds keep independent ownership in either release order": 8.9,
+  "input-regressions.spec.ts › the densest registered Tube board keeps finger wobble inside every target": 15.2,
+  "input-regressions.spec.ts › two fingers can share a hold while another pours, and the faster hold falls back correctly": 11.9,
+  "island-ambience.spec.ts › map and film keep the current island soundtrack on every registered island": 17,
+  "jar.spec.ts › a new finish glows until the jar is opened, which also puts the marbles still in the air inside": 17.1,
+  "jar.spec.ts › marbles the jar has not shown yet pour in once, also after another screen cut them off": 8,
+  "jar.spec.ts › the jar leaves with the map and covers none of its controls": 15,
+  "jar.spec.ts › the jar opens a finish by touch, refuses one that is not earned, and keeps the choice": 20.3,
+  "journey.spec.ts › a campaign prefix makes the final Gardens stop playable from the map": 11.5,
+  "journey.spec.ts › a completed forty-round save continues into the new campaign": 22.7,
+  "journey.spec.ts › each ruleset recovers from a real jam through the shared undo button": 14.3,
+  "journey.spec.ts › hints explain current board actions without playing them; restart resets the board": 30.4,
+  "journey.spec.ts › keyboard board selection works after clicking the level navigator": 9.1,
+  "journey.spec.ts › storage write failure still records completion and keeps round boundaries in the session": 12.5,
+  "journey.spec.ts › the whole campaign completes through real touch input › levels 1 to 15 complete and record their progress": 67.3,
+  "journey.spec.ts › the whole campaign completes through real touch input › levels 106 to 120 complete and record their progress": 127.4,
+  "journey.spec.ts › the whole campaign completes through real touch input › levels 121 to 135 complete and record their progress": 115.4,
+  "journey.spec.ts › the whole campaign completes through real touch input › levels 136 to 150 complete and record their progress": 118.4,
+  "journey.spec.ts › the whole campaign completes through real touch input › levels 151 to 165 complete and record their progress": 119.4,
+  "journey.spec.ts › the whole campaign completes through real touch input › levels 16 to 30 complete and record their progress": 74.4,
+  "journey.spec.ts › the whole campaign completes through real touch input › levels 166 to 180 complete and record their progress": 86,
+  "journey.spec.ts › the whole campaign completes through real touch input › levels 181 to 195 complete and record their progress": 82.7,
+  "journey.spec.ts › the whole campaign completes through real touch input › levels 196 to 210 complete and record their progress": 93.5,
+  "journey.spec.ts › the whole campaign completes through real touch input › levels 211 to 225 complete and record their progress": 111.2,
+  "journey.spec.ts › the whole campaign completes through real touch input › levels 226 to 240 complete and record their progress": 93.6,
+  "journey.spec.ts › the whole campaign completes through real touch input › levels 241 to 255 complete and record their progress": 121.4,
+  "journey.spec.ts › the whole campaign completes through real touch input › levels 256 to 270 complete and record their progress": 92,
+  "journey.spec.ts › the whole campaign completes through real touch input › levels 271 to 285 complete and record their progress": 75.4,
+  "journey.spec.ts › the whole campaign completes through real touch input › levels 286 to 300 complete and record their progress": 77.8,
+  "journey.spec.ts › the whole campaign completes through real touch input › levels 31 to 45 complete and record their progress": 91.2,
+  "journey.spec.ts › the whole campaign completes through real touch input › levels 46 to 60 complete and record their progress": 79.9,
+  "journey.spec.ts › the whole campaign completes through real touch input › levels 61 to 75 complete and record their progress": 77,
+  "journey.spec.ts › the whole campaign completes through real touch input › levels 76 to 90 complete and record their progress": 79.3,
+  "journey.spec.ts › the whole campaign completes through real touch input › levels 91 to 105 complete and record their progress": 107,
+  "learning.spec.ts › French is detected, changing language preserves the live puzzle, and the choice survives reload": 42.3,
+  "learning.spec.ts › existing completed levels still show an unseen animated tap guide": 13.3,
+  "learning.spec.ts › tap icons guide the first three puzzles through real actions and remember completed introductions": 30.2,
+  "learning.spec.ts › the written instruction shows only during onboarding and stays readable behind the level pill": 22.6,
+  "loop-departure.spec.ts › Undo in the middle of a departure leaves one settled lorry in every bay": 5.6,
+  "loop-departure.spec.ts › Undo puts every lorry card back at once, so a tap finds the lorry it shows": 9.6,
+  "loop-departure.spec.ts › a full lorry drives off cab first with the next one behind it, and the board takes taps throughout": 9.1,
+  "loop-departure.spec.ts › with reduced motion › the bay changes hands without either lorry travelling": 9.3,
+  "loop-features.spec.ts › Loop Sort feature 200: phone input, undo and readable cards": 11.8,
+  "loop-features.spec.ts › Loop Sort feature 201: phone input, undo and readable cards": 14.8,
+  "loop-features.spec.ts › Loop Sort feature 202: phone input, undo and readable cards": 5.7,
+  "loop-features.spec.ts › a lorry poured while its card still grows keeps its cargo inside the rail": 6.3,
+  "loop-features.spec.ts › loop-131: a lorry keeps its cargo and numbers readable while its card grows into the dock": 12.3,
+  "loop-features.spec.ts › loop-55: a lorry keeps its cargo and numbers readable while its card grows into the dock": 11.1,
+  "loop-features.spec.ts › loop-76: a lorry keeps its cargo and numbers readable while its card grows into the dock": 5.2,
+  "loop.spec.ts › Loop Sort explains a refused tap: a full loop, a pour in progress, or a one-color truck": 18.8,
+  "loop.spec.ts › Loop Sort island 1 keeps every roster number readable and its cards clear of the controls": 26.1,
+  "loop.spec.ts › Loop Sort island 10 keeps every roster number readable and its cards clear of the controls": 57,
+  "loop.spec.ts › Loop Sort island 2 keeps every roster number readable and its cards clear of the controls": 29.5,
+  "loop.spec.ts › Loop Sort island 3 keeps every roster number readable and its cards clear of the controls": 51.6,
+  "loop.spec.ts › Loop Sort island 4 keeps every roster number readable and its cards clear of the controls": 32.6,
+  "loop.spec.ts › Loop Sort island 5 keeps every roster number readable and its cards clear of the controls": 33.5,
+  "loop.spec.ts › Loop Sort island 6 keeps every roster number readable and its cards clear of the controls": 45.2,
+  "loop.spec.ts › Loop Sort island 7 keeps every roster number readable and its cards clear of the controls": 29,
+  "loop.spec.ts › Loop Sort island 8 keeps every roster number readable and its cards clear of the controls": 39.7,
+  "loop.spec.ts › Loop Sort island 9 keeps every roster number readable and its cards clear of the controls": 31.8,
+  "loop.spec.ts › a level with queued lorries shows what is coming and how full each lorry is, through real taps, undo and a language change": 8.3,
+  "loop.spec.ts › a lorry folded behind a +n tile shows its numbers on one tap": 9,
+  "loop.spec.ts › all three games release GPU resources between levels": 21.9,
+  "loop.spec.ts › the ivory card pours, a waiting card answers without pouring, and a card moves up when the lorry ahead leaves": 10.2,
+  "output-watch.spec.ts › generated captures and archives never send a live-reload message": 9.6,
+  "overlap.spec.ts › tubes accept subsequent moves before earlier animation finishes": 7.7,
+  "picker.spec.ts › a late round shows its actual levels and keeps completed names readable in French": 22.8,
+  "picker.spec.ts › an unregistered trial has one actual level, without fabricated campaign neighbours": 5.4,
+  "picker.spec.ts › current level, outside touch, Escape and keyboard focus dismiss safely without changing the puzzle": 8,
+  "picker.spec.ts › returning from an older round opens that round’s village": 8.5,
+  "picker.spec.ts › the menu shows only the three named levels of the current round without scrolling": 7.7,
+  "picker.spec.ts › the next map stop resumes its first unfinished game": 18.3,
+  "polish.spec.ts › Funnel Sort controls follow exposed trays, disappear when empty and return on undo": 12.3,
+  "polish.spec.ts › a second finger can pour while the first holds fast forward": 13.9,
+  "polish.spec.ts › fast forward runs the machine three times faster only while held, and never after the level ends": 15.9,
+  "polish.spec.ts › lorry final-colour markers survive a pour and undo while the exposed colour changes": 8.8,
+  "polish.spec.ts › retired matching levels fall back safely without losing sorting progress or sound preference": 8.6,
+  "relay.spec.ts › a hint asked for under the finger goes when a wobble only chooses another tube": 7.9,
+  "relay.spec.ts › a hint asked for while a group is in the hand goes with the drop, with a tap, with Undo and with Restart": 8.6,
+  "relay.spec.ts › an existing save keeps its village, its gold and its place": 18.2,
+  "relay.spec.ts › dragging a group, dropping it nowhere, and a refused tube": 12.4,
+  "relay.spec.ts › opens from its address with an empty save, teaches with a hand, and leads through all three to the Workshop, where each can be played again": 25,
+  "relay.spec.ts › otherwise marbles are seen between two tubes or on the way from a crate to the dish": 8.9,
+  "relay.spec.ts › tabbing to a tube puts the ring on that tube, also on a board at rest": 5,
+  "relay.spec.ts › the card of a lost game says what to do, and one undo mends it: full en": 10.4,
+  "relay.spec.ts › the card of a lost game says what to do, and one undo mends it: full fr": 16,
+  "relay.spec.ts › the card of a lost game says what to do, and one undo mends it: stuck en": 8.9,
+  "relay.spec.ts › the card of a lost game says what to do, and one undo mends it: stuck fr": 8.8,
+  "relay.spec.ts › the en readout keeps up with the front boxes before, during and after a tip": 8.9,
+  "relay.spec.ts › the fr readout keeps up with the front boxes before, during and after a tip": 10,
+  "relay.spec.ts › the guide hands over to the readout": 7.6,
+  "relay.spec.ts › the keys take a hint over: its ring becomes their own cursor, which stays": 13.5,
+  "relay.spec.ts › the other game stays when relay-trial cannot be loaded": 11.6,
+  "relay.spec.ts › the other game stays when trials cannot be loaded": 13.2,
+  "relay.spec.ts › undo, restart, hint, reload and the same number everywhere": 16.3,
+  "relay.spec.ts › with reduced motion no marble is seen between two tubes or on the way from a crate to the dish": 9.7,
+  "render-hygiene.spec.ts › a resting Tube Sort board is not redrawn until something moves": 8.1,
+  "render-hygiene.spec.ts › board-57: a busy scene keeps its recorded draw-call budget": 10.8,
   "render-hygiene.spec.ts › conveyor (297): every shader is ready at load and none is looked up again each frame": 7.5,
-  "render-hygiene.spec.ts › loop-70: a busy scene keeps its recorded draw-call budget": 15.6,
+  "render-hygiene.spec.ts › loop (298): every shader is ready at load and none is looked up again each frame": 7,
+  "render-hygiene.spec.ts › loop-70: a busy scene keeps its recorded draw-call budget": 10.2,
+  "render-hygiene.spec.ts › the decks’ formula for the studio light still matches the studio": 9.1,
   "render-hygiene.spec.ts › tube (299): every shader is ready at load and none is looked up again each frame": 7.3,
-  "replay.spec.ts › a game played by touch and copied from the picker replays to the same physics": 31.2,
-  "reservoir.spec.ts › Funnel Sort accepts every crate before animation, keeps the overflow in the funnel, and jams honestly": 15.8,
-  "smoke.spec.ts › the site boots, draws the toy and takes a real tap": 42.3,
-  "switch.spec.ts › a skipped guide hands over to the readout at once, on a board that rests": 9.6,
-  "switch.spec.ts › a wrong run stops at the fork that lost the group, and the next tap already answers": 15.4,
-  "switch.spec.ts › an existing save keeps its village, its gold and its place": 15.2,
-  "switch.spec.ts › one press on the triangle runs again, also while a mistake is on show or running back": 13.1,
-  "switch.spec.ts › the en readout is the machine's own, never the guide of the level loaded before it": 7.9,
-  "switch.spec.ts › the fr readout is the machine's own, never the guide of the level loaded before it": 13.3,
-  "switch.spec.ts › the picker and the counter give a puzzle on trial the same number": 12.8,
-  "switch.spec.ts › the win sheet counts runs, in both languages": 14.5,
-  "switch.spec.ts › undo, restart, hint and reload": 14.9,
-  "switch.spec.ts › with reduced motion groups step from fork to fork, a mistake is still marked, and the win arrives": 14.5,
-  "tube-roles.spec.ts › cap rejects taps, opens during a move, accepts a rapid pour and undoes its latch": 13.5,
-  "tube-roles.spec.ts › lessons stay readable in grayscale and on the existing desktop layout": 27,
-  "variety-motion.spec.ts › shared pallet lift stays local and reduced motion removes it while retaining joint departure": 12.9,
-  "village-cinematic.spec.ts › cinematic 0: phone normal and desktop replay": 30,
-  "village-cinematic.spec.ts › cinematic 0: phone reduced and desktop replay": 26.3,
-  "village-cinematic.spec.ts › cinematic 1: phone normal and desktop replay": 30.5,
-  "village-cinematic.spec.ts › cinematic 1: phone reduced and desktop replay": 20.3,
-  "village-cinematic.spec.ts › cinematic 2: phone normal and desktop replay": 27.8,
-  "village-cinematic.spec.ts › cinematic 2: phone reduced and desktop replay": 17.4,
-  "village-cinematic.spec.ts › cinematic 3: phone reduced and desktop replay": 25.6,
-  "village-cinematic.spec.ts › cinematic 4: phone reduced and desktop replay": 12.8,
-  "village-cinematic.spec.ts › cinematic 5: phone normal and desktop replay": 29.7,
-  "village-cinematic.spec.ts › cinematic 5: phone reduced and desktop replay": 19.4,
-  "village-cinematic.spec.ts › cinematic 6: phone normal and desktop replay": 38.4,
-  "village-cinematic.spec.ts › cinematic 6: phone reduced and desktop replay": 13.9,
-  "village-cinematic.spec.ts › cinematic 7: phone normal and desktop replay": 23.3,
-  "village-cinematic.spec.ts › cinematic 7: phone reduced and desktop replay": 13.1,
-  "village-cinematic.spec.ts › cinematic 8: phone reduced and desktop replay": 20.3,
-  "village-cinematic.spec.ts › cinematic 9: phone reduced and desktop replay": 10.4,
-  "village-inspection.spec.ts › French reduced-motion inspection and desktop wheel zoom stay direct and bounded": 15,
-  "village-inspection.spec.ts › all campaign islands and earned buildings render through an orbit sweep": 169.3,
-  "village-inspection.spec.ts › native touch orbits from a marker, pinches, pans, cancels and resets without replaying a level": 53.7,
-  "win-clock.spec.ts › the win sequence and footer keep time through three missed frame intervals": 7.1,
-  "win-sheet.spec.ts › Tube Sort counts moves against its target in the pill, and a hint costs only its own marble": 9.8,
-  "win-sheet.spec.ts › a chain that grows while the last lorry leaves is saved at once, and undo clears the leaving card": 6.4,
-  "win-sheet.spec.ts › a hint costs one marble, a replay without it wins it back, and the best result stays": 11.3,
-  "win-sheet.spec.ts › a tap on the toy skips to the end state": 4,
-  "win-sheet.spec.ts › a win in a hidden tab is already at rest when the player comes back, however soon": 8.1,
-  "win-sheet.spec.ts › a win is saved before its last marbles land, the open menu keeps the focus, and a finished stop is built first after a replay": 11.1,
-  "win-sheet.spec.ts › board-1 ends with every place empty, also when the exit is skipped": 12.6,
-  "win-sheet.spec.ts › board-46: one log earns the same chain at normal speed, held at ×5 and on a slow phone": 11.1,
-  "win-sheet.spec.ts › close finishes build a combo in the counter pill, which drains, and undo clears it": 10.9,
-  "win-sheet.spec.ts › finishing a stop waits on Build, which survives a replay and then constructs on the map": 8.9,
-  "win-sheet.spec.ts › loop-41: one log earns the same chain at normal speed, held at ×5 and on a slow phone": 13.8,
-  "win-sheet.spec.ts › skipping to the result leaves no Funnel Sort box in the air": 6.1,
-  "win-sheet.spec.ts › the sheet rises, seats three marbles in turn, and Play next works from its first frame": 13.3,
-  "win-sheet.spec.ts › the three target dots are all lit only when the target was reached": 8.9,
-  "workshop-building.spec.ts › the labelled Workshop footer opens the current island projects and keeps Back in reach": 15.3,
-  "workshop-building.spec.ts › the visible 3D hammer sign responds to the passing marble in both motion modes": 15.4,
-  "workshop-demo.spec.ts › Little Harbour draws its buildings in the film and map with fx=0": 14.3,
-  "workshop-demo.spec.ts › Little Harbour draws its buildings in the film and map with fx=1": 9.8,
-  "workshop-demo.spec.ts › cold and warm demo navigation shares a document and returns to its island": 14.2,
-  "workshop-demo.spec.ts › the staggered five-tube rack accepts a cross-row drag and its complete solution": 22,
-  "workshop-demo.spec.ts › the warm demo launcher opens the Little Harbour film after Tube Sort": 13.3,
-  "workshop-projects.spec.ts › French project cards retain real previews, check marks and reachable actions in grayscale with reduced motion": 15.1,
-  "workshop-projects.spec.ts › a true project win adds its visible village reward before reload and preserves campaign and film progress": 34.3,
-  "workshop-projects.spec.ts › finishing the third real puzzle builds the second stop and unlocks its project at the exact boundary": 13.5,
-  "workshop-projects.spec.ts › locked project deep link with 0 campaign completions opens the Workshop and refuses a real touch": 9.9,
-  "workshop-projects.spec.ts › locked project deep link with 5 campaign completions opens the Workshop and refuses a real touch": 7.1,
-  "workshop-variety.spec.ts › board-210 Workshop real input, causal rules, undo, jam and win": 41,
-  "workshop-variety.spec.ts › board-212 Workshop real input, causal rules, undo, jam and win": 22.1,
-  "workshop-variety.spec.ts › loop-210 Workshop real input, causal rules, undo, jam and win": 42.8,
-  "workshop-variety.spec.ts › loop-211 Workshop real input, causal rules, undo, jam and win": 39.3,
-  "workshop-variety.spec.ts › tube-210 Workshop real input, causal rules, undo, jam and win": 43.2,
-  "workshop-variety.spec.ts › tube-211 Workshop real input, causal rules, undo, jam and win": 22,
-  "world-navigation.spec.ts › French overview labels wrap without clipping on the phone and existing desktop layout": 15.8,
-  "world-navigation.spec.ts › a returning player with 180 wins can finish the pending film and resume the next island": 20.6,
-  "world-navigation.spec.ts › a returning player with 240 wins can finish the pending film and resume the next island": 30.7,
-  "world-navigation.spec.ts › available villages, keyboard navigation and built-stop replay retain their destinations": 8.7,
-  "world-navigation.spec.ts › returning players can pan the island chart and enter the new campaign stops": 14.5,
-  "world-navigation.spec.ts › the phone overview shows six compact village labels over resting 3D terrain and explains a locked tap": 11.9,
-  "world-navigation.spec.ts › visiting the wider valley preserves an unfinished puzzle and its Undo state": 14.3,
-  "world-rube.spec.ts › village 10: its actual marble causes its own mechanisms and replay is identical": 13.7,
-  "world-rube.spec.ts › village 10: reduced film uses its compiled still shots on phone and desktop": 16.3,
-  "world-rube.spec.ts › village 1: its actual marble causes its own mechanisms and replay is identical": 22.1,
-  "world-rube.spec.ts › village 2: its actual marble causes its own mechanisms and replay is identical": 31.4,
-  "world-rube.spec.ts › village 3: its actual marble causes its own mechanisms and replay is identical": 16.6,
-  "world-rube.spec.ts › village 3: reduced film uses its compiled still shots on phone and desktop": 21.5,
-  "world-rube.spec.ts › village 4: its actual marble causes its own mechanisms and replay is identical": 23,
-  "world-rube.spec.ts › village 4: reduced film uses its compiled still shots on phone and desktop": 26.9,
-  "world-rube.spec.ts › village 5: its actual marble causes its own mechanisms and replay is identical": 18.1,
-  "world-rube.spec.ts › village 5: reduced film uses its compiled still shots on phone and desktop": 23.7,
-  "world-rube.spec.ts › village 6: its actual marble causes its own mechanisms and replay is identical": 17.8,
-  "world-rube.spec.ts › village 7: its actual marble causes its own mechanisms and replay is identical": 21.9,
-  "world-rube.spec.ts › village 8: its actual marble causes its own mechanisms and replay is identical": 17.6,
-  "world-rube.spec.ts › village 8: reduced film uses its compiled still shots on phone and desktop": 21,
-  "world-rube.spec.ts › village 9: its actual marble causes its own mechanisms and replay is identical": 18.8,
-  "world-rube.spec.ts › village 9: reduced film uses its compiled still shots on phone and desktop": 15.6,
-  "world-startup.spec.ts › boot skips an unseen canvas capture while later visible transitions still capture": 11.7,
-  "world-startup.spec.ts › offers Retry during a stalled boot and retries the same campaign URL": 0.9,
-  "world-ui-regressions.spec.ts › an unseen tutorial keeps its tap hand inside the puzzle, including after a Workshop visit": 9.8,
-  "world.spec.ts › Workshop deep links and the village Back button keep reloads in the chosen source": 39.2,
-  "world.spec.ts › a map visit preserves an unfinished puzzle and its exact undo history": 7.3,
-  "world.spec.ts › a partial old save resumes its missing game and retains retired completion": 22.2,
-  "world.spec.ts › desktop and French map navigation preserve the campaign and phone-independent controls": 40.6,
-  "world.spec.ts › finishing a location earns its film, skip connects to the next location, and replay survives reload": 33.2,
-  "world.spec.ts › reduced motion keeps a chapter replay still until Play film is explicitly tapped": 13.7,
-  "world.spec.ts › the phone map has ten reachable targets, explains locked taps, and rests with reduced motion": 9,
-  "world.spec.ts › three actual games construct one stop and require a new map touch": 18.4,
-  "zoom.spec.ts › loop-1: the puzzle and picker cancel Safari gesture events": 11.2,
-  "zoom.spec.ts › tube-1: the puzzle and picker cancel Safari gesture events": 4.4,
-  "breaks-panel.spec.ts › every word is announced by one status that was there first": 3.8,
-  "audio.spec.ts › held fast forward silences Loop intake in every lane but keeps truck completions": 7.6,
-  "breaks.spec.ts › the last stop of an island goes to its film": 26.2,
-  "breaks.spec.ts › a hidden tab ends an offer and never earns one": 30.9,
-  "drag.spec.ts › a hint asked for while a group is in the hand goes with the drop, with Undo and with Restart": 6.7,
-  "funnel-payoff.spec.ts › the tapped crate answers before the machine moves, loads ride their crate and box, and Undo settles it all (reduced motion true)": 7.4,
-  "input-regressions.spec.ts › loop-1: a finger sliding within its target still pours once": 7.6,
-  "journey.spec.ts › the whole campaign completes through real touch input › levels 16 to 30 complete and record their progress": 48.8,
-  "journey.spec.ts › the whole campaign completes through real touch input › levels 31 to 45 complete and record their progress": 45.9,
-  "loop-departure.spec.ts › Undo puts every lorry card back at once, so a tap finds the lorry it shows": 3.2,
-  "loop.spec.ts › Loop Sort explains a refused tap: a full loop, a pour in progress, or a one-color truck": 5.7,
-  "loop.spec.ts › Loop Sort island 9 keeps every roster number readable and its cards clear of the controls": 15.6,
-  "picker.spec.ts › returning from an older round opens that round’s village": 5.6,
-  "relay.spec.ts › the fr readout keeps up with the front boxes before, during and after a tip": 4.5,
-  "relay.spec.ts › an existing save keeps its village, its gold and its place": 6.9,
-  "render-hygiene.spec.ts › loop (298): every shader is ready at load and none is looked up again each frame": 3.4,
-  "switch.spec.ts › keyboard and mouse play it as well": 3.1,
-  "tube-roles.spec.ts › cup handles drags, cancellation, closure, blocked feedback, undo and a touch win": 4.5,
-  "village-cinematic.spec.ts › cinematic 3: phone normal and desktop replay": 9.5,
-  "village-cinematic.spec.ts › cinematic 8: phone normal and desktop replay": 7.7,
-  "win-sheet.spec.ts › loop-1 ends with every place empty, also when the exit is skipped": 3.0,
-  "win-sheet.spec.ts › a double tap on Build shows the building rise instead of starting the next stop": 4.0,
-  "workshop-demo.spec.ts › closing the demo level menu by its button keeps the win that arrived behind it": 3.6,
-  "workshop-projects.spec.ts › old completed projects keep every reward and replay without constructing main stops or unlocking villages": 25.5,
-  "world-navigation.spec.ts › a returning player with 210 wins can finish the pending film and resume the next island": 9.3,
-  "world-rube.spec.ts › village 1: reduced film uses its compiled still shots on phone and desktop": 8.5,
-  "world-rube.spec.ts › village 6: reduced film uses its compiled still shots on phone and desktop": 8.3,
-  "world.spec.ts › Play continues from an earlier location in English and French with Film secondary": 9.7,
-  "zoom.spec.ts › board-1: the puzzle and picker cancel Safari gesture events": 4.0,
-  "breaks-panel.spec.ts › \"Keep off\" beats a consent window still open in another tab": 0.981,
-  "breaks.spec.ts › without the preview a finished stop is as it always was": 29.7,
-  "drag.spec.ts › touch dragging transfers a whole top group quickly and cancellation changes nothing": 14.2,
-  "gold-trail.spec.ts › past the last finish the jar counts the marbles of the campaign": 12.7,
-  "input-regressions.spec.ts › the densest registered Tube board keeps finger wobble inside every target": 12.1,
-  "breaks.spec.ts › a reload between the third win and Build keeps the win and the building, and brings no offer": 72.0,
-  "journey.spec.ts › the whole campaign completes through real touch input › levels 181 to 195 complete and record their progress": 120.0,
-  "journey.spec.ts › the whole campaign completes through real touch input › levels 61 to 75 complete and record their progress": 132.0,
-  "loop-departure.spec.ts › with reduced motion › the bay changes hands without either lorry travelling": 10.4,
-  "journey.spec.ts › hints explain current board actions without playing them; restart resets the board": 30.7,
-  "loop.spec.ts › a lorry folded behind a +n tile shows its numbers on one tap": 11.6,
-  "picker.spec.ts › the next map stop resumes its first unfinished game": 14.4,
-  "loop.spec.ts › Loop Sort island 10 keeps every roster number readable and its cards clear of the controls": 60.0,
-  "relay.spec.ts › opens from its address with an empty save, teaches with a hand, and leads through all three to the Workshop, where each can be played again": 21.8,
-  "relay.spec.ts › the keys take a hint over: its ring becomes their own cursor, which stays": 13.0,
-  "render-hygiene.spec.ts › the decks’ formula for the studio light still matches the studio": 14.6,
-  "variety-motion.spec.ts › reduced motion snaps the spare opening and the later cup fold, and suppresses their bursts": 10.5,
-  "switch.spec.ts › opens from its address with an empty save, teaches with a hand, and leads through all three to the Workshop": 17.8,
-  "village-cinematic.spec.ts › cinematic 9: phone normal and desktop replay": 20.1,
-  "village-cinematic.spec.ts › cinematic 4: phone normal and desktop replay": 28.2,
-  "win-sheet.spec.ts › a tap on the sheet skips to the end state": 10.1,
-  "win-sheet.spec.ts › reduced motion waits for the full hold and shows a still sheet": 9.5,
-  "world-navigation.spec.ts › a returning player with 270 wins can finish the pending film and resume the next island": 30.1,
-  "world-rube.spec.ts › village 2: reduced film uses its compiled still shots on phone and desktop": 27.2,
-  "workshop-demo.spec.ts › the Wi-Fi demo opens the registered boards and keeps a win in the demo save": 72.0,
-  "world.spec.ts › a completed campaign with every gold marble makes its film the single primary action": 10.4,
-  "world-rube.spec.ts › village 7: reduced film uses its compiled still shots on phone and desktop": 25.1,
-  "workshop-variety.spec.ts › board-211 Workshop real input, causal rules, undo, jam and win": 33.2
+  "replay.spec.ts › a game played by touch and copied from the picker replays to the same physics": 25.7,
+  "reservoir.spec.ts › Funnel Sort accepts every crate before animation, keeps the overflow in the funnel, and jams honestly": 12.3,
+  "smoke.spec.ts › the site boots, draws the toy and takes a real tap": 47.6,
+  "switch.spec.ts › a skipped guide hands over to the readout at once, on a board that rests": 7.3,
+  "switch.spec.ts › a wrong run stops at the fork that lost the group, and the next tap already answers": 12.1,
+  "switch.spec.ts › an existing save keeps its village, its gold and its place": 13.5,
+  "switch.spec.ts › keyboard and mouse play it as well": 5.8,
+  "switch.spec.ts › one press on the triangle runs again, also while a mistake is on show or running back": 5.9,
+  "switch.spec.ts › opens from its address with an empty save, teaches with a hand, and leads through all three to the Workshop": 11.3,
+  "switch.spec.ts › the en readout is the machine's own, never the guide of the level loaded before it": 7.4,
+  "switch.spec.ts › the fr readout is the machine's own, never the guide of the level loaded before it": 10.2,
+  "switch.spec.ts › the picker and the counter give a puzzle on trial the same number": 5.8,
+  "switch.spec.ts › the win sheet counts runs, in both languages": 6.3,
+  "switch.spec.ts › undo, restart, hint and reload": 18.2,
+  "switch.spec.ts › with reduced motion groups step from fork to fork, a mistake is still marked, and the win arrives": 11.1,
+  "tube-roles.spec.ts › cap rejects taps, opens during a move, accepts a rapid pour and undoes its latch": 12.4,
+  "tube-roles.spec.ts › cup handles drags, cancellation, closure, blocked feedback, undo and a touch win": 17.2,
+  "tube-roles.spec.ts › lessons stay readable in grayscale and on the existing desktop layout": 17.1,
+  "undrawn.spec.ts › nothing lands on the canvas until a screenshot asks for it, on the map and on a board": 30.3,
+  "variety-motion.spec.ts › reduced motion snaps the spare opening and the later cup fold, and suppresses their bursts": 7.4,
+  "variety-motion.spec.ts › shared pallet lift stays local and reduced motion removes it while retaining joint departure": 26.5,
+  "village-cinematic.spec.ts › cinematic 0: phone normal and desktop replay": 21.6,
+  "village-cinematic.spec.ts › cinematic 0: phone reduced and desktop replay": 21,
+  "village-cinematic.spec.ts › cinematic 1: phone normal and desktop replay": 29.7,
+  "village-cinematic.spec.ts › cinematic 1: phone reduced and desktop replay": 26.9,
+  "village-cinematic.spec.ts › cinematic 2: phone normal and desktop replay": 41.2,
+  "village-cinematic.spec.ts › cinematic 2: phone reduced and desktop replay": 15.2,
+  "village-cinematic.spec.ts › cinematic 3: phone normal and desktop replay": 16.5,
+  "village-cinematic.spec.ts › cinematic 3: phone reduced and desktop replay": 14.8,
+  "village-cinematic.spec.ts › cinematic 4: phone normal and desktop replay": 23.9,
+  "village-cinematic.spec.ts › cinematic 4: phone reduced and desktop replay": 16.6,
+  "village-cinematic.spec.ts › cinematic 5: phone normal and desktop replay": 14.1,
+  "village-cinematic.spec.ts › cinematic 5: phone reduced and desktop replay": 22.2,
+  "village-cinematic.spec.ts › cinematic 6: phone normal and desktop replay": 21.2,
+  "village-cinematic.spec.ts › cinematic 6: phone reduced and desktop replay": 12.2,
+  "village-cinematic.spec.ts › cinematic 7: phone normal and desktop replay": 16,
+  "village-cinematic.spec.ts › cinematic 7: phone reduced and desktop replay": 17.1,
+  "village-cinematic.spec.ts › cinematic 8: phone normal and desktop replay": 24.5,
+  "village-cinematic.spec.ts › cinematic 8: phone reduced and desktop replay": 18.3,
+  "village-cinematic.spec.ts › cinematic 9: phone normal and desktop replay": 10.2,
+  "village-cinematic.spec.ts › cinematic 9: phone reduced and desktop replay": 13.8,
+  "village-inspection.spec.ts › French reduced-motion inspection and desktop wheel zoom stay direct and bounded": 8.2,
+  "village-inspection.spec.ts › all campaign islands and earned buildings render through an orbit sweep": 88.8,
+  "village-inspection.spec.ts › native touch orbits from a marker, pinches, pans, cancels and resets without replaying a level": 17.1,
+  "win-clock.spec.ts › the win sequence and footer keep time through three missed frame intervals": 9.9,
+  "win-sheet.spec.ts › Tube Sort counts moves against its target in the pill, and a hint costs only its own marble": 9.4,
+  "win-sheet.spec.ts › a chain that grows while the last lorry leaves is saved at once, and undo clears the leaving card": 5.3,
+  "win-sheet.spec.ts › a double tap on Build shows the building rise instead of starting the next stop": 9.5,
+  "win-sheet.spec.ts › a hint costs one marble, a replay without it wins it back, and the best result stays": 5.9,
+  "win-sheet.spec.ts › a tap on the sheet skips to the end state": 7.6,
+  "win-sheet.spec.ts › a tap on the toy skips to the end state": 6,
+  "win-sheet.spec.ts › a win in a hidden tab is already at rest when the player comes back, however soon": 10.8,
+  "win-sheet.spec.ts › a win is saved before its last marbles land, the open menu keeps the focus, and a finished stop is built first after a replay": 7.6,
+  "win-sheet.spec.ts › board-1 ends with every place empty, also when the exit is skipped": 7.4,
+  "win-sheet.spec.ts › board-46: one log earns the same chain at normal speed, held at ×5 and on a slow phone": 9.4,
+  "win-sheet.spec.ts › close finishes build a combo in the counter pill, which drains, and undo clears it": 9.8,
+  "win-sheet.spec.ts › finishing a stop waits on Build, which survives a replay and then constructs on the map": 11,
+  "win-sheet.spec.ts › loop-1 ends with every place empty, also when the exit is skipped": 6.5,
+  "win-sheet.spec.ts › loop-41: one log earns the same chain at normal speed, held at ×5 and on a slow phone": 7.7,
+  "win-sheet.spec.ts › reduced motion waits for the full hold and shows a still sheet": 4.9,
+  "win-sheet.spec.ts › skipping to the result leaves no Funnel Sort box in the air": 6.9,
+  "win-sheet.spec.ts › the sheet rises, seats three marbles in turn, and Play next works from its first frame": 7.6,
+  "win-sheet.spec.ts › the three target dots are all lit only when the target was reached": 5.8,
+  "workshop-building.spec.ts › the labelled Workshop footer opens the current island projects and keeps Back in reach": 9.7,
+  "workshop-building.spec.ts › the visible 3D hammer sign responds to the passing marble in both motion modes": 19.2,
+  "workshop-demo.spec.ts › Little Harbour draws its buildings in the film and map with fx=0": 7.2,
+  "workshop-demo.spec.ts › Little Harbour draws its buildings in the film and map with fx=1": 15.6,
+  "workshop-demo.spec.ts › closing the demo level menu by its button keeps the win that arrived behind it": 5.5,
+  "workshop-demo.spec.ts › cold and warm demo navigation shares a document and returns to its island": 6.4,
+  "workshop-demo.spec.ts › the Wi-Fi demo opens the registered boards and keeps a win in the demo save": 48.5,
+  "workshop-demo.spec.ts › the staggered five-tube rack accepts a cross-row drag and its complete solution": 8.1,
+  "workshop-demo.spec.ts › the warm demo launcher opens the Little Harbour film after Tube Sort": 8.4,
+  "workshop-projects.spec.ts › French project cards retain real previews, check marks and reachable actions in grayscale with reduced motion": 11.4,
+  "workshop-projects.spec.ts › a true project win adds its visible village reward before reload and preserves campaign and film progress": 19.9,
+  "workshop-projects.spec.ts › finishing the third real puzzle builds the second stop and unlocks its project at the exact boundary": 11.3,
+  "workshop-projects.spec.ts › locked project deep link with 0 campaign completions opens the Workshop and refuses a real touch": 5.2,
+  "workshop-projects.spec.ts › locked project deep link with 5 campaign completions opens the Workshop and refuses a real touch": 7,
+  "workshop-projects.spec.ts › old completed projects keep every reward and replay without constructing main stops or unlocking villages": 36.7,
+  "workshop-variety.spec.ts › board-210 Workshop real input, causal rules, undo, jam and win": 29,
+  "workshop-variety.spec.ts › board-211 Workshop real input, causal rules, undo, jam and win": 33.1,
+  "workshop-variety.spec.ts › board-212 Workshop real input, causal rules, undo, jam and win": 36.7,
+  "workshop-variety.spec.ts › loop-210 Workshop real input, causal rules, undo, jam and win": 26,
+  "workshop-variety.spec.ts › loop-211 Workshop real input, causal rules, undo, jam and win": 27.2,
+  "workshop-variety.spec.ts › tube-210 Workshop real input, causal rules, undo, jam and win": 30.8,
+  "workshop-variety.spec.ts › tube-211 Workshop real input, causal rules, undo, jam and win": 21.1,
+  "world-navigation.spec.ts › French overview labels wrap without clipping on the phone and existing desktop layout": 10.9,
+  "world-navigation.spec.ts › a returning player with 180 wins can finish the pending film and resume the next island": 16.9,
+  "world-navigation.spec.ts › a returning player with 210 wins can finish the pending film and resume the next island": 27.7,
+  "world-navigation.spec.ts › a returning player with 240 wins can finish the pending film and resume the next island": 16.6,
+  "world-navigation.spec.ts › a returning player with 270 wins can finish the pending film and resume the next island": 18.7,
+  "world-navigation.spec.ts › available villages, keyboard navigation and built-stop replay retain their destinations": 9.1,
+  "world-navigation.spec.ts › returning players can pan the island chart and enter the new campaign stops": 7.6,
+  "world-navigation.spec.ts › the phone overview shows six compact village labels over resting 3D terrain and explains a locked tap": 8.6,
+  "world-navigation.spec.ts › visiting the wider valley preserves an unfinished puzzle and its Undo state": 15.1,
+  "world-rube.spec.ts › village 10: its actual marble causes its own mechanisms and replay is identical": 19.2,
+  "world-rube.spec.ts › village 10: reduced film uses its compiled still shots on phone and desktop": 17.2,
+  "world-rube.spec.ts › village 1: its actual marble causes its own mechanisms and replay is identical": 22.5,
+  "world-rube.spec.ts › village 1: reduced film uses its compiled still shots on phone and desktop": 18.2,
+  "world-rube.spec.ts › village 2: its actual marble causes its own mechanisms and replay is identical": 19.1,
+  "world-rube.spec.ts › village 2: reduced film uses its compiled still shots on phone and desktop": 16.1,
+  "world-rube.spec.ts › village 3: its actual marble causes its own mechanisms and replay is identical": 23.2,
+  "world-rube.spec.ts › village 3: reduced film uses its compiled still shots on phone and desktop": 14.8,
+  "world-rube.spec.ts › village 4: its actual marble causes its own mechanisms and replay is identical": 26.7,
+  "world-rube.spec.ts › village 4: reduced film uses its compiled still shots on phone and desktop": 20,
+  "world-rube.spec.ts › village 5: its actual marble causes its own mechanisms and replay is identical": 17.5,
+  "world-rube.spec.ts › village 5: reduced film uses its compiled still shots on phone and desktop": 24.8,
+  "world-rube.spec.ts › village 6: its actual marble causes its own mechanisms and replay is identical": 14.7,
+  "world-rube.spec.ts › village 6: reduced film uses its compiled still shots on phone and desktop": 19.8,
+  "world-rube.spec.ts › village 7: its actual marble causes its own mechanisms and replay is identical": 14.8,
+  "world-rube.spec.ts › village 7: reduced film uses its compiled still shots on phone and desktop": 14.8,
+  "world-rube.spec.ts › village 8: its actual marble causes its own mechanisms and replay is identical": 15.1,
+  "world-rube.spec.ts › village 8: reduced film uses its compiled still shots on phone and desktop": 17.4,
+  "world-rube.spec.ts › village 9: its actual marble causes its own mechanisms and replay is identical": 12.7,
+  "world-rube.spec.ts › village 9: reduced film uses its compiled still shots on phone and desktop": 9.4,
+  "world-startup.spec.ts › boot skips an unseen canvas capture while later visible transitions still capture": 15.8,
+  "world-startup.spec.ts › offers Retry during a stalled boot and retries the same campaign URL": 10.3,
+  "world-ui-regressions.spec.ts › an unseen tutorial keeps its tap hand inside the puzzle, including after a Workshop visit": 8.1,
+  "world.spec.ts › Play continues from an earlier location in English and French with Film secondary": 43,
+  "world.spec.ts › Workshop deep links and the village Back button keep reloads in the chosen source": 40.4,
+  "world.spec.ts › a completed campaign with every gold marble makes its film the single primary action": 10.3,
+  "world.spec.ts › a map visit preserves an unfinished puzzle and its exact undo history": 10.1,
+  "world.spec.ts › a partial old save resumes its missing game and retains retired completion": 21.2,
+  "world.spec.ts › desktop and French map navigation preserve the campaign and phone-independent controls": 27,
+  "world.spec.ts › finishing a location earns its film, skip connects to the next location, and replay survives reload": 22.2,
+  "world.spec.ts › reduced motion keeps a chapter replay still until Play film is explicitly tapped": 11.1,
+  "world.spec.ts › the phone map has ten reachable targets, explains locked taps, and rests with reduced motion": 10.3,
+  "world.spec.ts › three actual games construct one stop and require a new map touch": 27.4,
+  "zoom.spec.ts › board-1: the puzzle and picker cancel Safari gesture events": 7.6,
+  "zoom.spec.ts › loop-1: the puzzle and picker cancel Safari gesture events": 5,
+  "zoom.spec.ts › the puzzle gesture guard does not cancel gestures on the village": 12.4,
+  "zoom.spec.ts › tube-1: the puzzle and picker cancel Safari gesture events": 6.2
  }
 }
