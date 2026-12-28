@@ -15,6 +15,8 @@ const PROGRESS = 'tumbleworks.progress.v1';
 const OURS = 'tumbleworks.breaks.preview.';
 const SHOTS = 'output/current/breaks';
 const SOLUTIONS = Object.fromEntries(TUBE_BOARDS.map(board => [board.id, board.solution]));
+/** Every board that ends a stop here, and the levels won before it. Each is sorted once by finger, below; only then may the tests about ads be quick with it. */
+const BOARDS: Record<string, number> = { 'tube-32': 8, 'tube-38': 11, 'tube-39': 14, 'tube-44': 29 };
 
 const panel = (page: Page) => page.locator('.stop-break');
 const consent = (page: Page) => page.locator('#pretend-consent');
@@ -61,23 +63,25 @@ async function finishStop(page: Page): Promise<void> {
   await page.locator('#win-next').tap({ timeout: 30_000 });
   await expect.poll(async () => (await app(page)).screen, { timeout: 30_000 }).not.toBe('game');
 }
-async function playTube(page: Page): Promise<void> {
+/** The ads care about the win, not about the sorting: a finger makes the last move, the rest are put in at once. */
+async function playTube(page: Page, by: 'finger' | 'last move' = 'last move'): Promise<void> {
   await expect.poll(async () => { const now = await app(page); return now.screen === 'game' && now.kind === 'tube' && !now.busy; }, { timeout: 60_000 }).toBe(true);
   await expect(page.locator('#journey-transition')).toBeHidden();
-  // The ads care about the win, not about the sorting: a finger makes the last move, the rest are put in at once.
-  const last = await page.evaluate((solutions) => {
-    const { app } = (window as unknown as GameWindow).tumbleworks, moves = solutions[String(app.debugState()['levelId'])]!;
-    for (const { from, to } of moves.slice(0, -1)) {
+  const board = String((await app(page)).levelId), moves = SOLUTIONS[board]!, quick = by === 'finger' ? 0 : moves.length - 1;
+  expect(Object.keys(BOARDS), 'a finger sorts this board too').toContain(board);
+  await page.evaluate((moves) => {
+    const { app } = (window as unknown as GameWindow).tumbleworks;
+    for (const { from, to } of moves) {
       app['activate'](`tube${from}`); app['activate'](`tube${to}`);
       for (let tick = 0; tick < 90; tick++) app.advance(1 / 60, false);
     }
-    return moves.at(-1)!;
-  }, SOLUTIONS);
-  for (const tube of [last.from, last.to]) {
+  }, moves.slice(0, quick));
+  for (const { from, to } of moves.slice(quick)) {
     const { points } = await app(page);
-    await page.touchscreen.tap(points[`tube${tube}`]!.x, points[`tube${tube}`]!.y);
+    for (const tube of [from, to]) await page.touchscreen.tap(points[`tube${tube}`]!.x, points[`tube${tube}`]!.y);
+    await expect.poll(async () => (await app(page)).busy, { timeout: 20_000 }).toBe(false);
   }
-  await expect.poll(async () => { const now = await app(page); return now.status === 'won' && !now.busy; }, { timeout: 20_000 }).toBe(true);
+  await expect.poll(async () => (await app(page)).status, { timeout: 20_000 }).toBe('won');
 }
 async function closeMenu(page: Page): Promise<void> {
   await page.locator('#menu-close').click();
@@ -87,6 +91,14 @@ const saved = (page: Page) => page.evaluate(ours => ({
   progress: JSON.parse(localStorage.getItem('tumbleworks.progress.v1')!) as { completed: string[]; current: string | null },
   ours: Object.keys(localStorage).filter(key => key.startsWith(ours)).map(key => key.slice(ours.length)).sort(),
 }), OURS);
+
+for (const [board, completed] of Object.entries(BOARDS)) test(`fingers sort ${board} from the first tap to the last`, async ({ page }) => {
+  await open(page, '', completed);
+  await play(page).tap();
+  await playTube(page, 'finger');
+  expect((await app(page)).levelId).toBe(board);
+  expect((await saved(page)).progress.completed).toContain(board);
+});
 
 test('without the preview a finished stop is as it always was', async ({ page }) => {
   const scripts: string[] = [];
@@ -464,12 +476,30 @@ test('a no in another tab closes the ad here', async ({ page, context }) => {
   await settled(other);
   await openMenuSettings(other);
   await other.locator('#break-setting button', { hasText: 'Off' }).tap();
+  await expect(ad(page)).toHaveCount(0);
+  // This page heard it from the other: nobody has come back to it or opened its menu, which would look again.
+  await expect(page.locator('#break-setting button', { hasText: 'Off' })).toHaveAttribute('aria-pressed', 'true');
   await other.close();
   await page.bringToFront();
-  await expect(ad(page)).toHaveCount(0);
   await expect(panel(page)).toHaveCount(0);
   await openMenuSettings(page);
   await expect(page.locator('#break-setting button', { hasText: 'Off' })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('a no in another tab takes the offer away here', async ({ page, context }) => {
+  await allowed(page);
+  await open(page, '?ads=preview&pace=every', 11);
+  const other = await context.newPage();
+  await other.goto('/?ads=preview');
+  await settled(other);
+  await openMenuSettings(other);
+  await page.bringToFront();
+  await finishStop(page);
+  await expect(panel(page).getByRole('button', { name: 'Show ad' })).toBeVisible({ timeout: 60_000 });
+  // Pressed without going there, so this page is never left and never looks again by itself.
+  await other.evaluate(() => [...document.querySelectorAll<HTMLElement>('#break-setting button')].find(button => button.textContent === 'Off')!.click());
+  await expect(panel(page)).toHaveCount(0);
+  await expect(ad(page)).toHaveCount(0);
 });
 
 test('storage that keeps nothing of ours is never asked about', async ({ page }) => {
