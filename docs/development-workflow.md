@@ -105,6 +105,9 @@ Refresh it from a green full run when the parts drift apart:
 gh run download <run id> --pattern 'timings-*' --dir output/timings && npm run test:timings output/timings
 ```
 
+GitHub’s machines vary by about 15% from run to run, and a slow run moves quick files out of the everyday run. Refresh the times
+when the parts have drifted apart or tests were added, not after every run, and undo it if files that nobody touched change lanes.
+
 **Browser tests draw only what somebody looks at.** There is no graphics card behind them, so filling the canvas used to
 take most of their time, and slowed the game itself to a few frames a second. A spec imports `test` from
 [tests/fixtures/undrawn.ts](../tests/fixtures/undrawn.ts): scenes, poses, shaders and draw calls run on every frame, the
