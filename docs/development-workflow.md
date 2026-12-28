@@ -118,7 +118,7 @@ take most of their time, and slowed the game itself to a few frames a second. A 
 only the pixels of the visible canvas are left out. `page.screenshot` replays the last frame the game drew by itself and never
 asks it for one, so a redraw the game forgot is missing from the picture too. If the game has since changed a texture, mesh
 or shader behind that frame without drawing again, the screenshot fails and says so: let the game draw, or use Playwright's
-own `test`. The first frame of a scene, every frame with the finishing pass (`?fx=1`) and every frame after a lost context
+own `test`. The first frame of a scene or at a new size, every frame with the finishing pass (`?fx=1`) and every frame after a lost context
 are drawn for real. Import Playwright's own `test` where the pixels or their cost
 are the subject, as [clear-glass](../tests/e2e/clear-glass.spec.ts), [smoke](../tests/e2e/smoke.spec.ts) and the
 performance specs do. Reach the state under test directly, through the rules and `app.advance`, and spend real touches on

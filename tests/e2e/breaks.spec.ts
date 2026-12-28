@@ -68,7 +68,7 @@ async function playTube(page: Page): Promise<void> {
   for (const { from, to } of SOLUTIONS[String((await app(page)).levelId)]!) {
     const { points } = await app(page);
     for (const tube of [from, to]) await page.touchscreen.tap(points[`tube${tube}`]!.x, points[`tube${tube}`]!.y);
-    await expect.poll(async () => (await app(page)).busy, { timeout: 20_000 }).toBe(false);
+    await expect.poll(async () => (await app(page)).busy, { timeout: 20_000, intervals: [100] }).toBe(false);
   }
   await expect.poll(async () => (await app(page)).status, { timeout: 20_000 }).toBe('won');
 }

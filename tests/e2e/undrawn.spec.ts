@@ -63,6 +63,8 @@ const open = async (page: Page, screen: string) => {
   await expect(page.locator('#boot')).toBeHidden({ timeout: 90_000 });
   if (screen !== 'map') await enterGame(page);
   await page.evaluate(() => { (window as unknown as Game).tumbleworks.app.manualClock = true; });
+  // Only the canvas is compared: the instructions over it leave by themselves after a few seconds.
+  await page.addStyleTag({ content: 'body * { visibility: hidden !important; } #scene { visibility: visible !important; }' });
   expect(await page.evaluate(() => Boolean((window as unknown as Game).tumbleworks.app['stage']['finish']))).toBe(screen.includes('pass'));
 };
 

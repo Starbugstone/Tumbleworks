@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 import { CAMPAIGN } from '../../src/campaign';
 import type { App } from '../../src/view/App';
 import type { ValleyOverview } from '../../src/view/valley-overview';
-import { DESKTOP, PHONE } from '../fixtures/viewports';
+import { resizeHeld, DESKTOP, PHONE } from '../fixtures/viewports';
 import { expect, test } from '../fixtures/undrawn';
 
 type ValleyApp = Pick<App, 'stage' | 'runtime' | 'advance' | 'debugState' | 'debugTargets' | 'manualClock' | 'replay'> & {
@@ -168,7 +168,7 @@ test('French overview labels wrap without clipping on the phone and existing des
   await expect(label(7)).toHaveAccessibleName('Les coteaux des potiers, verrouillée');
   await labelsFit(page);
   await label(7).focus();
-  await page.setViewportSize(DESKTOP);
+  await resizeHeld(page, DESKTOP);
   await labelsFit(page);
   await expect(label(7)).toBeFocused();
   await label(7).hover();

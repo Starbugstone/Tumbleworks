@@ -17,7 +17,7 @@ export type Undrawn = Window & { canvasDrawn: boolean; paintLastFrame(): void };
  * The notes point at the game's textures, meshes and shaders; once any of those has changed and no new frame followed,
  * the old one cannot be shown any more, and the screenshot fails and says so.
  *
- * The first frame of a scene is simply drawn. So is every frame with the finishing pass, which shows the scene through a
+ * The first frame of a scene, or at a new size, is simply drawn. So is every frame with the finishing pass, which shows the scene through a
  * texture, and every frame after a lost context.
  *
  * Use Playwright's own `test` where the pixels, or the time they take, are what is checked.
@@ -49,10 +49,10 @@ function leaveCanvasUndrawn(): void {
     /** The call that last set each piece of drawing state: Three.js repeats none that would change nothing. */
     state: Map<unknown, Call>;
     /** The last frame: every call since it began, and the state each piece had before the first of them changed it. */
-    frame: { before: Map<unknown, Call | undefined>; calls: Call[]; /** The first call since that changed something it may have been drawn from. */ changed?: string } | null;
+    frame: { before: Map<unknown, Call | undefined>; calls: Call[]; /** Whether anything but a clear is on it yet. */ used: boolean; /** The first call since that changed something it may have been drawn from. */ changed?: string } | null;
     /** From here on the canvas is drawn like any other, and nothing is noted. */
     real: boolean;
-    /** When the last frame began, and whether something was made since: the first frame of a scene fills its textures as it goes, and is drawn. */
+    /** When the last frame began, and whether the next is the first of a new scene, which comes with a shadow map of its own, or of a new size: that one rewrites textures between its draws, and is drawn. */
     time: unknown; fresh: boolean;
     /** How often the canvas was drawn on, and how often it had been when each texture, buffer and the like was made. */
     draws: number; made: WeakMap<object, number>;
@@ -121,7 +121,7 @@ function leaveCanvasUndrawn(): void {
   /** What a call is about to change. Something made since the canvas was last drawn on cannot be part of the picture. */
   const change = (context: Context, name: string, thing: unknown): void => {
     const canvas = canvasOf(context);
-    if (!canvas.frame || (thing && canvas.made.get(thing) === canvas.draws)) return;
+    if (!canvas.frame?.used || (thing && canvas.made.get(thing) === canvas.draws)) return;
     canvas.frame.changed ??= name;
   };
   const changes = (names: string[], thing: (context: Context, args: unknown[]) => unknown): void => {
@@ -132,7 +132,7 @@ function leaveCanvasUndrawn(): void {
   };
   for (const name of ['createTexture', 'createBuffer', 'createVertexArray', 'createProgram', 'createFramebuffer']) {
     const make = methods[name] as unknown as (this: Context) => object;
-    methods[name] = function (this: Context) { const thing = make.call(this), canvas = canvasOf(this); canvas.made.set(thing, canvas.draws); canvas.fresh = true; return thing; };
+    methods[name] = function (this: Context) { const thing = make.call(this), canvas = canvasOf(this); canvas.made.set(thing, canvas.draws); canvas.fresh ||= name === 'createFramebuffer'; return thing; };
   }
   const { TEXTURE_2D, TEXTURE_3D, TEXTURE_2D_ARRAY, TEXTURE_BINDING_2D, TEXTURE_BINDING_3D, TEXTURE_BINDING_2D_ARRAY, TEXTURE_BINDING_CUBE_MAP } = gl;
   const textures = new Map<unknown, number>([[TEXTURE_2D, TEXTURE_BINDING_2D], [TEXTURE_3D, TEXTURE_BINDING_3D], [TEXTURE_2D_ARRAY, TEXTURE_BINDING_2D_ARRAY]]);
@@ -178,11 +178,11 @@ function leaveCanvasUndrawn(): void {
         // The browser empties the canvas between frames, and a full clear covers what this one drew before.
         const time = document.timeline.currentTime, whole = name === 'clear' && (Number(args[0]) & this.COLOR_BUFFER_BIT) !== 0 && canvas.state.get(`capability ${this.SCISSOR_TEST}`)?.run !== enable;
         if (canvas.time !== time || whole) {
-          canvas.frame = canvas.real || canvas.fresh ? null : { before: new Map(), calls: [] };
+          canvas.frame = canvas.real || canvas.fresh ? null : { before: new Map(), calls: [], used: false };
           canvas.time = time; canvas.fresh = false;
         }
         canvas.draws++;
-        canvas.frame?.calls.push({ run, args });
+        if (canvas.frame) { canvas.frame.calls.push({ run, args }); canvas.frame.used ||= name !== 'clear'; }
         if (canvas.frame && !page.canvasDrawn) return;
       }
       run.apply(this, args);
@@ -194,7 +194,7 @@ function leaveCanvasUndrawn(): void {
     const property = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, side)!;
     Object.defineProperty(HTMLCanvasElement.prototype, side, { ...property, set(this: HTMLCanvasElement, value: number) {
       const canvas = canvases.get(this);
-      if (canvas) canvas.frame = null;
+      if (canvas) { canvas.frame = null; canvas.fresh = true; }
       property.set!.call(this, value);
     } });
   }
