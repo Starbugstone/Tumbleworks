@@ -5,14 +5,14 @@ import { WinWave, waveOrder } from '../../src/view/win-wave';
 
 afterEach(() => vi.unstubAllGlobals());
 
-it('visits every finished container once and resolves on the final load in under a second', () => {
+it('answers from the place of the final load outward, every container once, in half a second', () => {
   for (const count of [1, 2, 4, 7, 50]) {
     const points = Array.from({ length: count }, (_, index) => ({ index, x: index % 3, y: index % 5 }));
     const last = Math.min(2, count - 1);
     const beats = waveOrder(points, last);
     expect(beats.map(b => b.index).sort((a, b) => a - b)).toEqual(points.map(p => p.index));
-    expect(beats.at(-1)!.delay).toBeLessThan(.9);
-    expect(beats.at(-1)!.index).toBe(last);
+    expect(beats.at(-1)!.delay).toBeLessThan(.5);
+    expect(beats[0]!.index).toBe(last);
   }
 });
 
@@ -66,7 +66,7 @@ it('settles immediately for reduced motion and cancels future beats on skip', ()
   expect(wave.active).toBe(false);
   expect(wave.progress(1)).toBe(1);
   wave.start(pieces, [], camera, sparks, 1, false);
-  wave.step(.30, sparks);
+  wave.step(.10, sparks);
   expect(land).toHaveBeenCalledTimes(1);
   wave.clear();
   wave.step(.9, sparks);
@@ -81,10 +81,10 @@ it('ages each glint from its own beat when a frame arrives late', () => {
   const land = vi.spyOn(sparks, 'land');
   const pieces = [0, 1, 2].map(index => ({ index, at: { x: index, y: 0, z: 0 }, tint: 0xddaa66 }));
   wave.start(pieces, [], camera, sparks, 1, false);
-  wave.step(.4, sparks);
-  wave.step(.44, sparks);
-  // The second frame spans both .42 and .78. Their glints must reach the screen at different ages.
-  expect(land.mock.calls.map(call => call[2])).toEqual([expect.closeTo(.06), expect.closeTo(.02), expect.closeTo(.38)]);
+  wave.step(.2, sparks);
+  wave.step(.3, sparks);
+  // The second frame spans both .26 and .46. Their glints must reach the screen at different ages.
+  expect(land.mock.calls.map(call => call[2])).toEqual([expect.closeTo(.06), expect.closeTo(.06), expect.closeTo(.26)]);
   sparks.dispose();
 });
 

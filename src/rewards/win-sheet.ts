@@ -5,7 +5,7 @@ import type { Gold } from './gold';
 import './rewards.css';
 
 /** Seconds after the win. The marbles are let go on these beats and land `FALL` later, with their note. */
-const RISE = 0.6;
+export const RISE = 0.6;
 const DROPS = [0.76, 0.94, 1.12];
 const FALL = 0.13;
 /** A note further behind than this is dropped: a stalled page never plays the three in one clump. */

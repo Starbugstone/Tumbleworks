@@ -8,6 +8,7 @@ import { dockPlace, QUEUE, queuePlace } from '../relay/layout';
 import type { Color } from '../sim/types';
 import { COLORS, containerHex, decal } from './art';
 import { APRON, BOX_FILL_ORDER, boxApron, boxShell } from './box-mould';
+import { boxExit, type LastExit } from './last-exit';
 import { boxLeap, LEAP_SECONDS, type Leap } from './funnel-feel';
 
 /** Funnel Sort's pockets are a little narrower than a marble, which sinks into their rims. Here one goes in without touching, down to the floor. */
@@ -126,9 +127,12 @@ export class RelayBoxes {
   top(dock: number): Point3 { const { x, y, z } = dockPlace(dock); return { x, y: y + BOX.height + 0.28, z }; }
   /** The boxes that jammed the belt knock once. */
   refuse(): void { if (!this.still) for (const box of this.boxes) if (box.along === 1 && box.leap < 0) box.shaken = 0; }
-  /** A finished machine bows, one box after another. */
-  bow(age: number): void { this.bowed = age; }
-  private bowed = -1;
+  /** The last box on its way out: it is presented as in Funnel Sort. */
+  exit: LastExit | null = null;
+  present(camera: THREE.Camera, share: number): number {
+    const last = this.boxes.filter(({ shown, leap }) => shown && leap < 0).map((box) => ({ ...dockPlace(box.dock), ...box }));
+    return (this.exit = boxExit(camera, last, this.boxes, share, this.still)).burstsIn;
+  }
 
   /** Where the marble in this pocket sits, in the box as it was last drawn. */
   cargo(dock: number, index: number, slot: number, into: THREE.Vector3): { size: number; tall: number } | null {
@@ -157,8 +161,6 @@ export class RelayBoxes {
       group.position.set(from.x + (dock.x - from.x) * t + shake, dock.y + (this.still ? 0 : 0.14 * Math.sin(Math.PI * t)), waiting + (dock.z - waiting) * t);
       group.rotation.set(0, 0, 0);
       group.scale.set(size * (1 - press * 0.35), size * (1 + press), size * (1 - press * 0.35));
-      const bow = (this.bowed - 0.1 - box.dock * 0.14) / 0.34;
-      if (bow > 0 && bow < 1) group.position.y += 0.5 * Math.sin(Math.PI * bow);
       if (box.leap >= 0) {
         const age = this.age(box, alpha), side = Math.sign(dock.x), leap = boxLeap(age, box.gain, side, false, this.leaping);
         group.position.set(dock.x + leap.x * ASIDE[box.index % 2]! + side * OUTWARD * ease(age / OUT_IN), dock.y + leap.y, dock.z + leap.z * FORWARD);
@@ -169,6 +171,7 @@ export class RelayBoxes {
         if (left <= 0) { group.visible = false; continue; }
         group.scale.multiplyScalar(left);
       }
+      if (this.exit?.place(box.dock, box.index, group) && !group.visible) continue;
       // Waiting, a box shows its pattern large on top; at its dock it slides down onto the label facing the player.
       badge.position.set(0, (BOX.height + 0.02) * (1 - label) + 0.276 * label + 0.3 * Math.sin(Math.PI * label), 0.778 * label);
       badge.rotation.x = -Math.PI / 2 + (Math.PI / 2 + APRON.lean) * label;

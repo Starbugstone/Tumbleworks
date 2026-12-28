@@ -32,7 +32,7 @@ export function openTube(id: string): { runtime: TubeRuntime; view: TubeProbe; t
 export const browser = (reduced = false) => ({
   window: { matchMedia: () => ({ matches: reduced }), innerWidth: 375, innerHeight: 690 },
   matchMedia: () => ({ matches: reduced }), innerWidth: 375, innerHeight: 690,
-  document: { createElement: () => ({ width: 0, height: 0, getContext: () => blank() }) },
+  document: { documentElement: blank(), head: blank(), body: blank(), getElementById: () => blank(), createElement: () => new Proxy({ width: 0, height: 0, getContext: () => blank() }, { get: (known, key) => key in known ? known[key as keyof typeof known] : blank() }) },
 });
 
 /** The room left between marbles, between a marble and its glass, and under a lid; negative is one plastic inside another. */

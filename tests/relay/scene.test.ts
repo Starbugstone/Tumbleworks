@@ -23,7 +23,7 @@ function open(id: string, reduced = false) {
 
 describe.each([false, true])('with reduced motion %s', (reduced) => {
   it.each(RELAY_BOARDS.map(({ id }) => id))('%s plays from rest to a win and comes to rest again', (id) => {
-    const { runtime, run, play, game } = open(id, reduced);
+    const { runtime, run, play, game, view } = open(id, reduced);
     run(3);
     expect(runtime.still, 'a board nobody touches is not drawn again').toBe(true);
     let finishes = 0;
@@ -36,6 +36,7 @@ describe.each([false, true])('with reduced motion %s', (reduced) => {
     expect(game.machine.recoveries).toEqual({ nudges: 0, teleports: 0, bounces: 0 });
     runtime.celebrate(1); runtime.advanceCelebration(1); runtime.finishCelebration(); runtime.render(0, 0);
     expect(runtime.still).toBe(true);
+    expect(view.boxes.shells.count, 'no box is left standing').toBe(0);
     runtime.dispose();
   });
 

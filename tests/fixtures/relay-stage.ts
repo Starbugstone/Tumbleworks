@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { OBB } from 'three/examples/jsm/math/OBB.js';
-import { vi } from 'vitest';
 import type { GameServices } from '../../src/engine/contracts';
 import type { Stage } from '../../src/engine/stage';
 import { RelayRuntime } from '../../src/gameplays/relay';
@@ -9,7 +8,7 @@ import { RADIUS } from '../../src/relay/layout';
 import type { RelayMarbles } from '../../src/view/relay-marbles';
 import { RelayScene } from '../../src/view/relay-scene';
 import type { RelayEvent, RelayMachine } from '../../src/relay/machine';
-import { browser } from './tube-stage';
+import { stillStage } from './still-stage';
 
 interface Seen { readonly dropped: boolean; readonly flown: number; readonly flownBefore: number; readonly dock: number; readonly box: number; readonly slot: number }
 /** What the checks read of the running view. */
@@ -51,12 +50,7 @@ export function picture(view: RelayProbe, alpha: number): Record<string, unknown
 
 /** The real runtime and view on a stage that draws nothing. Every marble drawn notes whose it is. */
 export function openRelay(board: string | RelayDef, reduced = false) {
-  const known = browser(reduced);
-  // The physics engine reads the clock from the window it finds.
-  for (const [name, value] of Object.entries({ ...known, window: { ...known.window, performance } })) vi.stubGlobal(name, value);
-  const canvas = { clientWidth: 375, clientHeight: 690 };
-  const renderer = new Proxy({}, { get: (_, key) => key === 'getClearColor' ? (into: THREE.Color) => into : key === 'domElement' ? canvas : () => 0 });
-  const stage = { canvas, renderer, rect: { left: 0, top: 0, width: 375, height: 690 }, createScene: () => new THREE.Scene(), disposeScene: () => undefined, lightFrom: () => undefined, fitShadows: () => undefined, draw: () => undefined };
+  const stage = stillStage(reduced);
   const runtime = new RelayRuntime(typeof board === 'string' ? RELAY_BOARDS.find(({ id }) => id === board)! : board, { stage } as unknown as GameServices);
   return { runtime, view: noted((runtime as unknown as { view: RelayProbe }).view), game: runtime.machine, stage: stage as unknown as Stage };
 }

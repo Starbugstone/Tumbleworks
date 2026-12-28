@@ -490,6 +490,11 @@ class Sfx {
     this.play('final', 0.72, 0.75, true);
     this.play('win', 0.95, 1, true, 0.18);
   }
+  /** The last box or lorry bursts: the finish everybody has heard all level, three steps lower and with a full body. */
+  lastBurst(): void {
+    this.play('truck', 0.6, 2 ** (-3 / 12), true);
+    this.play('final', 0.5, 0.9, true);
+  }
 }
 
 export const sfx = new Sfx();

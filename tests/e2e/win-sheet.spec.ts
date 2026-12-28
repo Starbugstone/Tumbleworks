@@ -44,9 +44,9 @@ test('the sheet rises, seats three marbles in turn, and Play next works from its
   await open(page, 'loop-1', ['board-1']);
   await win(page, 'loop-1');
   const seated = page.locator('#win .socket.in');
-  await after(page, 0.58);
+  await after(page, 0.88); // the last lorry is still being shown
   await expect(page.locator('#win')).toBeHidden();
-  for (const [seconds, count] of [[0.61, 0], [0.77, 1], [0.95, 2], [1.13, 3]] as const) {
+  for (const [seconds, count] of [[0.91, 0], [1.07, 1], [1.25, 2], [1.43, 3]] as const) {
     await after(page, seconds);
     await expect(page.locator('#win')).toBeVisible();
     await expect(seated).toHaveCount(count);
@@ -56,7 +56,7 @@ test('the sheet rises, seats three marbles in turn, and Play next works from its
   expect(box.width).toBe(page.viewportSize()!.width - 24);
   await page.evaluate(() => (window as unknown as GameWindow).tumbleworks.app['loadBoard'](1));
   await win(page, 'loop-1');
-  await after(page, 0.61);
+  await after(page, 0.91);
   await expect(seated).toHaveCount(0);
   await page.getByRole('button', { name: 'Play next', exact: true }).tap();
   expect(await page.evaluate(() => (window as unknown as GameWindow).tumbleworks.app.debugState()['levelId'])).toBe('tube-1');
@@ -79,7 +79,7 @@ test('the three target dots are all lit only when the target was reached', async
 for (const surface of ['sheet', 'toy'] as const) test(`a tap on the ${surface} skips to the end state`, async ({ page }) => {
   await open(page, 'loop-1');
   await win(page, 'loop-1');
-  await after(page, surface === 'sheet' ? 0.61 : 0.2);
+  await after(page, surface === 'sheet' ? 0.91 : 0.2);
   if (surface === 'sheet') await page.locator('#win .win-stop').tap(); else await page.touchscreen.tap(187, 250);
   await expect(page.locator('#win')).toHaveClass(/settled/);
   await expect(page.locator('#win .socket.in')).toHaveCount(3);
@@ -143,13 +143,13 @@ test('reduced motion waits for the full hold and shows a still sheet', async ({ 
   expect(await page.locator('#win').evaluate((element) => element.getAnimations({ subtree: true }).length)).toBe(0);
 });
 
-test('a win in a hidden tab is already at rest when the player comes back', async ({ page }) => {
+test('a win in a hidden tab is already at rest when the player comes back, however soon', async ({ page }) => {
   await open(page, 'loop-1');
   await win(page, 'loop-1');
+  await after(page, 0.25);
   await page.evaluate(() => {
     Object.defineProperty(document, 'hidden', { configurable: true, value: true });
     document.dispatchEvent(new Event('visibilitychange'));
-    (window as unknown as GameWindow).tumbleworks.app['finishWin']('timeout');
   });
   await expect(page.locator('#win')).toHaveClass(/settled/);
   await expect(page.locator('#win .socket.in')).toHaveCount(3);
@@ -244,10 +244,42 @@ test('a win is saved before its last marbles land, the open menu keeps the focus
   expect(await page.evaluate(() => document.activeElement!.closest('#levels') !== null)).toBe(true);
   await page.locator('#levels .chip[data-kind="loop"]').tap();
   await win(page, 'loop-1');
-  await after(page, 1.2);
+  await after(page, 1.5);
   await expect(page.locator('#win-action')).toHaveText('Build');
   await page.locator('#win-next').tap();
   await expect(page.locator('body')).toHaveAttribute('data-screen', 'map');
+});
+
+for (const id of ['board-1', 'loop-1'] as const) test(`${id} ends with every place empty, also when the exit is skipped`, async ({ page }) => {
+  await open(page, id);
+  const seen = await page.evaluate(({ order, target }) => {
+    const { app } = (window as unknown as GameWindow).tumbleworks;
+    type View = { boxes?: Map<string, { group: { visible: boolean } }>; trucks?: Map<string, { group: { visible: boolean } }>; dispatch: { visible: boolean; children: { visible: boolean; scale: { x: number } }[] } };
+    const play = (until: number | 'skip') => {
+      document.getElementById('restart')!.click();
+      const { rules } = app.runtime.game as unknown as { rules: { funnelCount?: number; pending?: number; canDrain(): boolean } }, view = (app.runtime as unknown as { view: View }).view;
+      let next = 0;
+      for (let tick = 0; tick < 12_000 && app['ending'] !== 'won'; tick++) {
+        app.advance(1 / 60, false);
+        if (next < order.length && tick % 10 === 0 && (rules.funnelCount ?? (rules.pending! + Number(rules.canDrain()))) === 0) {
+          const before = app.runtime.game.actions.length;
+          app['activate'](`${target}${order[next]}`);
+          if (app.runtime.game.actions.length > before) next++;
+        }
+      }
+      clearTimeout(app['winTimer']);
+      const pieces = () => { app.runtime.render(0, 0); return [...(view.boxes ?? view.trucks)!.values()].filter(({ group }) => group.visible).length; };
+      const standing = pieces();
+      if (until === 'skip') { app.advance(0.1); app['finishWin']('skip'); } else app.advance(until - app['winElapsed']);
+      return { ending: app['ending'], standing, left: pieces(), plates: view.dispatch.visible && view.dispatch.children.every(({ visible, scale }) => visible && Math.abs(scale.x - 1) < 0.01) };
+    };
+    return [play(1.9), play('skip')];
+  }, { order: [...(FUNNEL_WITNESSES[id] ?? LOOP_WITNESSES[id])!].map((letter) => letter.charCodeAt(0) - 65), target: id === 'board-1' ? 'supply' : 'lane' });
+  for (const { ending, standing, left, plates } of seen) {
+    expect(ending).toBe('won');
+    expect(standing, 'the last piece is there to be shown').toBeGreaterThan(0);
+    expect({ left, plates }).toEqual({ left: 0, plates: true });
+  }
 });
 
 test('skipping to the result leaves no Funnel Sort box in the air', async ({ page }) => {
@@ -257,8 +289,8 @@ test('skipping to the result leaves no Funnel Sort box in the air', async ({ pag
     // The belt ran while the page loaded: from tick 0 the last box always leaves at the same moment.
     document.getElementById('restart')!.click();
     const { rules } = app.runtime.game as unknown as { rules: { funnelCount: number } };
-    const { boxes } = (app.runtime as unknown as { view: { boxes: Map<string, { leapAge: number; group: { visible: boolean } }> } }).view;
-    const leaping = () => [...boxes.values()].filter(({ leapAge, group }) => leapAge >= 0 && group.visible).length;
+    const { boxes } = (app.runtime as unknown as { view: { boxes: Map<string, { leap: number; group: { visible: boolean } }> } }).view;
+    const leaping = () => [...boxes.values()].filter(({ leap, group }) => leap >= 0 && group.visible).length;
     let next = 0;
     for (let tick = 0; tick < 12_000 && app['ending'] !== 'won'; tick++) {
       app.advance(1 / 60, false);
@@ -333,7 +365,7 @@ test('a chain that grows while the last lorry leaves is saved at once, and undo 
 test('a double tap on Build shows the building rise instead of starting the next stop', async ({ page }) => {
   await open(page, 'loop-1', ['board-1', 'tube-1']);
   await win(page, 'loop-1');
-  await after(page, 1.2);
+  await after(page, 1.5);
   await page.locator('#win-next').click({ trial: true }); // the sheet has stopped rising
   const button = (await page.locator('#win-next').boundingBox())!, at = [button.x + button.width / 2, button.y + button.height / 2] as const;
   const other = await page.evaluate(([x, y]) => {
