@@ -2,7 +2,7 @@
 
 A push to `main` goes live on <https://tumbleworks.starbugstone.com> by itself, once CI has passed on that commit. The first half of this page explains how; the [first-time setup](#first-time-setup) and [maintenance](#maintenance) sections are the commands to run on the host.
 
-Anything pushed to `main` reaches players after CI. The `preprod` branch goes to a second host for testing, through a controller of its own: see [Preprod](#preprod).
+Anything pushed to `main` reaches players after CI. The `develop` branch goes to a second host, preprod, for testing, through a controller of its own: see [Preprod](#preprod).
 
 ## How a release goes live
 
@@ -155,7 +155,7 @@ Expected: `Deployed <release id>` once CI has passed and the build has finished,
 
 ## Preprod
 
-A push to `preprod` goes live on <https://preprod.tumbleworks.starbugstone.com> the same way: CI must pass on that exact commit, as a push to `preprod`. A pull request's run or a run on `main` doesn't count. Preprod shares no directory, checkout, configuration, lock or cron job with production, and each host keeps its own saves.
+A push to `develop` goes live on <https://preprod.tumbleworks.starbugstone.com> the same way: CI must pass on that exact commit, as a push to `develop`. A pull request's run or a run on `main` doesn't count. Preprod shares no directory, checkout, configuration, lock or cron job with production, and each host keeps its own saves.
 
 | Setting | Value |
 | --- | --- |
@@ -163,12 +163,12 @@ A push to `preprod` goes live on <https://preprod.tumbleworks.starbugstone.com> 
 | Deployment root | `$HOME/apps/tumbleworks-preprod` |
 | Document root | `$HOME/apps/tumbleworks-preprod/current/public` |
 | Git checkout | `$HOME/repositories/tumbleworks-preprod` |
-| Branch, workflow | `preprod`, `ci.yml` |
+| Branch, workflow | `develop`, `ci.yml` |
 | Everything else | As production |
 
 ### Set it up once
 
-Run this in cPanel's Terminal as your cPanel user, after CI has passed on `preprod`. It changes nothing in production.
+Run this in cPanel's Terminal as your cPanel user, after CI has passed on `develop`. It changes nothing in production.
 
 1. Clone the branch and install. Do this before creating the subdomain, because `current` must be a symlink.
 
@@ -176,7 +176,7 @@ Run this in cPanel's Terminal as your cPanel user, after CI has passed on `prepr
    project_php=/opt/alt/php83/usr/bin/php
    project_root="$HOME/apps/tumbleworks-preprod"
    project_checkout="$HOME/repositories/tumbleworks-preprod"
-   git clone --branch preprod https://github.com/Starbugstone/Tumbleworks.git "$project_checkout"
+   git clone --branch develop https://github.com/Starbugstone/Tumbleworks.git "$project_checkout"
    bash "$project_checkout/scripts/preprod/install.sh" "$project_php"
    ```
 
@@ -192,10 +192,10 @@ Run this in cPanel's Terminal as your cPanel user, after CI has passed on `prepr
 
 3. In cPanel's **Domains** tool, create `preprod.tumbleworks.starbugstone.com` with the document root `apps/tumbleworks-preprod/current/public`, not shared with the main domain. If DNS is managed elsewhere, add the same A record as `tumbleworks.starbugstone.com`. Opening the site over HTTP should show **Awaiting first deployment**.
 4. In **Let's Encrypt SSL**, issue a certificate for this subdomain only, with **http-01** validation. Skip **Force HTTPS Redirect**.
-5. Deploy once by hand, as in [step 5](#5-deploy-once-by-hand), with the variables above. `/release.txt` must start with the head commit of `preprod`.
+5. Deploy once by hand, as in [step 5](#5-deploy-once-by-hand), with the variables above. `/release.txt` must start with the head commit of `develop`.
 6. Turn on polling and add the cron job, every minute, as in [step 6](#6-turn-on-automation). The saved line reads `/bin/bash /home/USER/apps/tumbleworks-preprod/control/run.sh /opt/alt/php83/usr/bin/php poll`.
 
-The commands under [Maintenance](#maintenance), rollback included, work on preprod with these variables. To update its controller, pull `preprod` instead of `main` and run `scripts/preprod/install.sh` again.
+The commands under [Maintenance](#maintenance), rollback included, work on preprod with these variables. To update its controller, pull `develop` instead of `main` and run `scripts/preprod/install.sh` again.
 
 To remove preprod, run `disable`, then delete the cron job, the subdomain and the two directories above.
 

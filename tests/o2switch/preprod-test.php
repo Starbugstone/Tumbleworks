@@ -20,7 +20,7 @@ class RoutedDeployer extends HostingDeployer
         [$workflow, $query] = explode('?', $path, 2);
         parse_str($query, $asked);
         check($workflow === '/actions/workflows/ci.yml/runs', 'Wrong workflow asked');
-        check($asked === ['branch' => 'preprod', 'event' => 'push', 'head_sha' => $this->sha, 'per_page' => '1'], 'The gate must ask for the preprod push run of this exact commit');
+        check($asked === ['branch' => 'develop', 'event' => 'push', 'head_sha' => $this->sha, 'per_page' => '1'], 'The gate must ask for the develop push run of this exact commit');
         return ['workflow_runs' => [$this->run]];
     }
     protected function build(string $sha, string $id): void
@@ -59,7 +59,7 @@ try {
     $config = HostingDeployer::readJson("$root/control/config.json");
     check($config === preprodTarget($home, PHP_BINARY), 'A fresh installation must get exactly the preprod settings');
     check((fileperms("$root/control/config.json") & 0777) === 0600, 'The configuration must stay private');
-    check($config['branch'] === 'preprod' && $config['url'] === 'https://preprod.tumbleworks.starbugstone.com', 'Wrong branch or host');
+    check($config['branch'] === 'develop' && $config['url'] === 'https://preprod.tumbleworks.starbugstone.com', 'Wrong branch or host');
     configurePreprod($home, PHP_BINARY);
     check(HostingDeployer::readJson("$root/control/config.json") === $config, 'A second installation must keep the settings');
 
@@ -73,14 +73,14 @@ try {
 
     $deployer = new RoutedDeployer($config);
     $current = fn (): ?string => is_link("$root/current") ? basename(readlink("$root/current")) : null;
-    $green = fn (string $sha): array => ['head_sha' => $sha, 'head_branch' => 'preprod', 'event' => 'push', 'status' => 'completed', 'conclusion' => 'success', 'head_repository' => ['full_name' => 'Starbugstone/Tumbleworks']];
+    $green = fn (string $sha): array => ['head_sha' => $sha, 'head_branch' => 'develop', 'event' => 'push', 'status' => 'completed', 'conclusion' => 'success', 'head_repository' => ['full_name' => 'Starbugstone/Tumbleworks']];
     $deployer->sha = str_repeat('a', 40);
     $deployer->run = $green($deployer->sha);
     $deployer->command('poll');
     check($current() === null, 'Polling must start disabled');
     $deployer->command('enable');
     foreach ([
-        'main CI on the same commit' => ['head_branch' => 'main'], 'a pull request run' => ['event' => 'pull_request'],
+        'main CI on the same commit' => ['head_branch' => 'main'], 'CI on the retired preprod branch' => ['head_branch' => 'preprod'], 'a pull request run' => ['event' => 'pull_request'],
         'a run by hand' => ['event' => 'workflow_dispatch'], 'a failed run' => ['conclusion' => 'failure'],
         'an unfinished run' => ['status' => 'in_progress', 'conclusion' => null], 'another commit' => ['head_sha' => str_repeat('f', 40)],
         'a fork' => ['head_repository' => ['full_name' => 'someone/Tumbleworks']],

@@ -1,12 +1,12 @@
 # Two o2switch controllers deploy from this workflow: production follows main, preprod follows
-# preprod. Each needs a successful push run for its own branch and exact commit, so every job
+# develop. Each needs a successful push run for its own branch and exact commit, so every job
 # here gates deployment. See docs/deployment.md.
 name: CI
 
 on:
   pull_request:
   push:
-    branches: [main, preprod]
+    branches: [main, develop]
   workflow_dispatch:
 
 permissions:
