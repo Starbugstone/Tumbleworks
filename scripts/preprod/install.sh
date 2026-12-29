@@ -9,7 +9,7 @@ php=${1:?Usage: bash scripts/preprod/install.sh /absolute/path/to/php}
 here=$(cd "$(dirname "$0")" && pwd)
 root="$HOME/apps/tumbleworks-preprod"
 checkout="$HOME/repositories/tumbleworks-preprod"
-[[ -d "$checkout/.git" ]] || { echo "Clone the preprod branch into $checkout first." >&2; exit 1; }
+[[ -d "$checkout/.git" ]] || { echo "Clone the develop branch into $checkout first." >&2; exit 1; }
 # cPanel makes a real directory when the subdomain comes first; the controller needs a symlink.
 [[ ! -e "$root/current" || -L "$root/current" ]] || { echo "$root/current is a real directory. Move it away and run this again." >&2; exit 1; }
 bash "$here/../o2switch/install.sh" "$root" >/dev/null

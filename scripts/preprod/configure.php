@@ -1,6 +1,6 @@
 <?php
 /**
- * Routes the unchanged controller in scripts/o2switch to preprod's own branch, host and directories.
+ * Routes the unchanged controller in scripts/o2switch to preprod's own branch (develop), host and directories.
  * install.sh runs it: php configure.php /home/USER. It never reads or writes production's files.
  */
 declare(strict_types=1);
@@ -14,7 +14,7 @@ function preprodTarget(string $home, string $php): array
         'root' => $root,
         'repository_path' => "$home/repositories/tumbleworks-preprod",
         'github_repository' => 'Starbugstone/Tumbleworks',
-        'branch' => 'preprod',
+        'branch' => 'develop',
         'workflow' => 'ci.yml',
         'token_file' => "$root/shared/github-token",
         'php_bin' => $php,
