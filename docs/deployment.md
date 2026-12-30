@@ -231,7 +231,7 @@ Then enable polling again. The installer keeps the configuration, the token and 
 
 ## Where the files come from
 
-These are unchanged copies from [`Starbugstone/test-auto-deploy`](https://github.com/Starbugstone/test-auto-deploy) at commit `9e94f20`, the same controller Prospect Hollow runs. Fix problems there first, then copy them here:
+These are copies from [`Starbugstone/test-auto-deploy`](https://github.com/Starbugstone/test-auto-deploy) at commit `9e94f20`, the same controller Prospect Hollow runs. `deploy.php` and `deploy-test.php` also have later fixes for links and log files: a commit with a link that leads outside the repository or to nothing isn't deployed. The other files are unchanged. Fix problems there first, then copy them here:
 
 - `scripts/o2switch/`
 - `tests/o2switch/` `deploy-test.php`, `health-test.php`, `setup-test.php`, `install-test.sh`, `setup-terminal-test.py`
